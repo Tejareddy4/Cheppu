@@ -1,4 +1,4 @@
-# Build context is the project root: docker build -f backend/Dockerfile .
+# Build from the project root so the frontend and backend are both available.
 
 # Stage 1: build the frontend
 FROM node:20-slim AS frontend

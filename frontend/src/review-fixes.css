@@ -40,3 +40,8 @@
 .lang-grid,.choices,.summary-grid,.done-actions,.take,.pdf-preview,.confirm-value,.caption{width:100%;max-width:100%}
 .stage-start{padding-top:calc(env(safe-area-inset-top) + 10px);justify-content:flex-start}
 .lang-btn{padding:0 4px;text-align:center;overflow:hidden}
+.language-switcher{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 72px) 16px calc(env(safe-area-inset-bottom) + 16px);background:rgb(18 42 39 / 88%);backdrop-filter:blur(8px)}
+.language-switcher .lang-grid{width:min(100%,480px);gap:8px}
+.language-switcher .lang-btn{height:clamp(54px,8vh,72px);background:#fff;color:#174d48}
+.language-switcher .lang-btn[aria-pressed=true]{background:#d8efe5;border-color:#a2e1c4;box-shadow:inset 0 0 0 2px #23834c}
+.language-switcher-close{position:absolute;z-index:1;top:calc(env(safe-area-inset-top) + 12px);right:16px;width:56px;height:56px;border:1px solid #ffffff80;border-radius:50%;background:#ffffff20;color:white;font-size:36px;line-height:1}

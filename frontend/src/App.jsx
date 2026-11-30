@@ -34,7 +34,10 @@ export default function App() {
   const [fullscreenTried, setFullscreenTried] = useState(false);
   const [pdfFailed, setPdfFailed] = useState(false);
   const [speech, setSpeech] = useState('');
+  const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   const levelRef = useRef(0);
+  const languageTriggerRef = useRef(null);
+  const languagePickerRef = useRef(null);
   const phase = status === 'paused' ? 'paused' : status;
   const step = data?.step || 'START';
   const done = step === 'DONE';
@@ -63,6 +66,17 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', requestLock);
   }, []);
 
+  useEffect(() => {
+    if (!languagePickerOpen) return undefined;
+    languagePickerRef.current?.querySelector('[aria-pressed="true"]')?.focus();
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setLanguagePickerOpen(false); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      languageTriggerRef.current?.focus();
+    };
+  }, [languagePickerOpen]);
+
   function onFirstPointer() {
     if (fullscreenTried) return;
     setFullscreenTried(true);
@@ -74,7 +88,7 @@ export default function App() {
   const action = () => { onFirstPointer(); s.onMic(); };
   const choose = (value) => { onFirstPointer(); s.choose(value); };
   const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
-  const rootClick = (e) => { if (e.target.closest('button, a, details, iframe, input, .debug')) return; action(); };
+  const rootClick = (e) => { if (e.target.closest('button, a, details, iframe, input, .debug, .language-switcher')) return; action(); };
   let typeIcon = '📄';
   if (data?.request_type) typeIcon = TYPE_ICONS[data.request_type] || iconForType(data.request_type);
   const confirmedField = data?.fields?.find((f) => f.value && !f.confirmed) || data?.fields?.filter((f) => f.value).at(-1);
@@ -83,6 +97,13 @@ export default function App() {
 
   return <main className="app" data-phase={phase} onPointerUp={rootClick}>
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
+      {sessionId && <button ref={languageTriggerRef} type="button" className="corner globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label="Change language" aria-expanded={languagePickerOpen}>🌐</button>}
+      {sessionId && languagePickerOpen && <div ref={languagePickerRef} className="language-switcher" role="dialog" aria-modal="true" aria-label="Choose language">
+        <button type="button" className="language-switcher-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label="Close language menu">×</button>
+        <div className="lang-grid lang-grid-switch">
+          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}</button>)}
+        </div>
+      </div>}
       {!sessionId && !s.loading ? <>
         <div className="brand"><span lang="te">చెప్పు</span></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
