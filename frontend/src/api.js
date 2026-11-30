@@ -30,11 +30,12 @@ export const createSession = (lang) => req('/session', json('POST', { lang }));
 export const getSession = (id) => req(`/session/${id}`);
 export const sendText = (id, text, event = 'text', lang) =>
   req(`/session/${id}/text`, json('POST', { text, event, ...(lang && { lang }) }));
+export const getTranscript = (id) => req(`/session/${id}/transcript`);
 export const deleteSession = (id) => req(`/session/${id}`, { method: 'DELETE' });
 export const letterUrl = (id) => `${BASE}/session/${id}/letter.pdf`;
 
 export function sendAudio(id, blob) {
   const fd = new FormData();
-  fd.append('file', blob, 'speech.webm');
+  fd.append('file', blob, 'speech.wav');
   return req(`/session/${id}/audio`, { method: 'POST', body: fd });
 }

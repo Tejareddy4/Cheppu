@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import { tr } from '../languages';
+import { getTranscript } from '../api';
+import { turnsToText } from './Transcript';
 
 const FILE = 'application-letter.pdf';
 
@@ -12,7 +14,7 @@ function saveBlob(blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-export default function DoneActions({ url, checklist, office, lang }) {
+export default function DoneActions({ url, sessionId, checklist, office, lang }) {
   const [msg, setMsg] = useState('');
   const lbl = (k) => { const [n, e] = tr(lang, k); return n === e ? e : `${n} / ${e}`; };
 
@@ -20,6 +22,17 @@ export default function DoneActions({ url, checklist, office, lang }) {
     const w = window.open(url, '_blank');
     if (!w) return setMsg('పాప్-అప్ అనుమతించండి / Please allow pop-ups');
     try { w.addEventListener('load', () => w.print()); } catch { /* viewer opened; user can print there */ }
+  }
+
+  async function downloadChat() {
+    try {
+      const r = await getTranscript(sessionId);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([turnsToText(r.turns)], { type: 'text/plain;charset=utf-8' }));
+      a.download = 'conversation.txt';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch { setMsg('డౌన్‌లోడ్ కాలేదు / Could not download'); }
   }
 
   async function share() {
@@ -48,6 +61,11 @@ export default function DoneActions({ url, checklist, office, lang }) {
           </button>
         </div>
       )}
+      <div className="actions">
+        <button type="button" className="btn" onClick={downloadChat} aria-label={lbl('downloadChat')}>
+          {lbl('downloadChat')}
+        </button>
+      </div>
       {msg && <p className="notice" role="alert">{msg}</p>}
       {office && (
         <p className="office" lang={lang}>

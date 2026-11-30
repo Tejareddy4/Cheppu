@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import * as api from '../api';
-import { useRecorder } from './useRecorder';
+import { useRecorder, playEarcon } from './useRecorder';
 import { DEFAULT_LANG, bcp, iso2 } from '../languages';
 
 const KEY = 'cheppu_session_id';
@@ -68,6 +68,7 @@ export function useVoiceSession() {
   const [needsTap, setNeedsTap] = useState(false); // resumed session waiting for a user gesture
   const [lang, setLang] = useState(langStore.get); // current conversation language
   const [gesture, setGesture] = useState(null); // { type: nod | shake | laugh, id } for the avatar
+  const [heard, setHeard] = useState(false); // local end-of-speech fired: show "…" until the reply arrives
 
   const rec = useRecorder();
   // Everything async reads state through refs so closures from older renders stay correct.
@@ -90,6 +91,8 @@ export function useVoiceSession() {
     langStore.set(l);
     setLang(l);
   }
+
+  useEffect(() => { if (status !== 'thinking') setHeard(false); }, [status]);
 
   useEffect(() => { document.documentElement.lang = iso2(lang); }, [lang]);
 
@@ -162,7 +165,15 @@ export function useVoiceSession() {
         out = await listenSR(srRef, langRef.current);
       } else {
         setStatus('listening');
-        out = await rec.record();
+        out = await rec.record({
+          onEnd: () => { // instant "got it" before the upload starts
+            if (run !== runRef.current) return;
+            playEarcon();
+            setHeard(true);
+            setStatus('thinking');
+            setGesture({ type: 'nod', id: ++gestureId.current });
+          },
+        });
       }
       if (run !== runRef.current || out.cancelled) return;
       const id = sidRef.current;
@@ -306,7 +317,7 @@ export function useVoiceSession() {
   }
 
   return {
-    data, sessionId, status, loading, banner, micError, needsTap, lang, gesture, speech,
+    data, sessionId, status, heard, loading, banner, micError, needsTap, lang, gesture, speech,
     srMissing: !!data?.mock && !SR,
     onMic,
     choose: (value) => sendText(value, 'text'),

@@ -6,6 +6,7 @@ import Avatar from './components/Avatar';
 import Captions from './components/Captions';
 import ProgressBar from './components/ProgressBar';
 import FieldSummary from './components/FieldSummary';
+import Transcript from './components/Transcript';
 import ChoiceButtons from './components/ChoiceButtons';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
@@ -52,7 +53,7 @@ export default function App() {
         </select>
         <ProgressBar value={data?.progress} />
         <Avatar status={status} gesture={s.gesture} speech={s.speech} happy={done} />
-        <Captions reply={data?.reply} transcript={data?.transcript} lang={lang} />
+        <Captions reply={s.heard ? '…' : data?.reply} transcript={data?.transcript} lang={lang} />
         {data?.error && <p className="notice" role="alert">{data.error}</p>}
         {s.micError && (
           <p className="notice" role="alert" lang="te">
@@ -69,8 +70,10 @@ export default function App() {
         <MicButton status={status} lang={lang} onClick={s.onMic} />
         <ChoiceButtons choices={data?.choices} onChoose={s.choose} disabled={busy} lang={lang} />
         <FieldSummary fields={data?.fields} lang={lang} />
-        {done && (data?.letter_ready || data?.checklist?.length > 0 || data?.office) && (
+        <Transcript sessionId={sessionId} data={data} lang={lang} />
+        {done && (
           <DoneActions
+            sessionId={sessionId}
             url={data.letter_ready ? data.letter_url || letterUrl(sessionId) : null}
             checklist={data.checklist}
             office={data.office}
