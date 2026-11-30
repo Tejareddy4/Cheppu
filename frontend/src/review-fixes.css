@@ -45,3 +45,14 @@
 .language-switcher .lang-btn{height:clamp(54px,8vh,72px);background:#fff;color:#174d48}
 .language-switcher .lang-btn[aria-pressed=true]{background:#d8efe5;border-color:#a2e1c4;box-shadow:inset 0 0 0 2px #23834c}
 .language-switcher-close{position:absolute;z-index:1;top:calc(env(safe-area-inset-top) + 12px);right:16px;width:56px;height:56px;border:1px solid #ffffff80;border-radius:50%;background:#ffffff20;color:white;font-size:36px;line-height:1}
+/* Keep the spoken answer in audio; the stage shows only its short visual cue. */
+.app{background:#123331}
+.stage{width:min(100%,620px);background:var(--stage-bg);padding-inline:clamp(18px,4vw,48px);box-shadow:0 0 0 1px #ffffff1a,0 20px 80px #061a1950}
+.caption{flex:none;min-height:0;max-height:2.65em;line-height:1.28;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.stage:not(.stage-start):not(.stage-done) .avatar{height:min(29vh,260px)}
+.choices{flex:none;margin-bottom:8px}
+.choice-card{min-width:0;overflow:hidden;padding:8px}
+.choice-card small{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;overflow-wrap:anywhere}
+.orb{margin-bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-height:720px){.stage:not(.stage-start):not(.stage-done) .avatar{height:24vh}.choices{margin-bottom:0}.choice-card{height:clamp(76px,12vh,105px)}.orb{width:clamp(110px,17vh,145px);height:clamp(110px,17vh,145px)}}
+@media(max-width:620px){.stage{box-shadow:none}}

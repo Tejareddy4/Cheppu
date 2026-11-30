@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app import config
 from app.graph.planner import run_turn
+from app.graph.question import display_prompt
 from app.graph.state import Conv
 from app.services import i18n, store, tts
 from app.services.privacy import redact
@@ -51,6 +52,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "session_id": c.id,
         "step": c.step,
         "reply": reply,
+        "display_prompt": display_prompt(c),
         "transcript": transcript,
         "audio": audio,
         "audio_mime": "audio/wav" if audio else None,
@@ -64,7 +66,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "request_title": rt["title"] if rt else None,
         "lang": c.lang,
         "letter_lang": c.letter_lang,
-        "mock": config.MOCK_MODE or not config.sarvam_ok,  # true -> browser does speech in/out
+        "mock": not config.speech_available(),  # browser handles speech while provider quota cools down
         "paused": c.paused,
         "deleted": deleted,
         "letter_ready": done,

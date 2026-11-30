@@ -34,6 +34,19 @@ def summary_text(c: Conv) -> str:
     return " ".join(f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {c.fields.get(f['key'], '-')}." for f in c.field_defs())
 
 
+def display_prompt(c: Conv) -> str:
+    """A short visual cue; the full reply remains available to the voice channel."""
+    if c.step in ("GREET", "DESCRIBE"):
+        return i18n.ui(c.lang, "ask_problem")
+    if c.step == "CONFIRM_TYPE" and c.request_type:
+        return i18n.rtype(c.lang, c.request_type)["title"]
+    if c.step == "COLLECT" and c.request_type:
+        return i18n.rtype(c.lang, c.request_type)["fields"][c.current_field]["question"]
+    if c.step == "LETTER_LANG":
+        return i18n.ui(c.lang, "letter_lang_question")
+    return ""
+
+
 def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
     L = c.lang
     ex = s.get("ask_example", False)
