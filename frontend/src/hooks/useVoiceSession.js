@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import * as api from '../api';
 import { useRecorder, playEarcon } from './useRecorder';
-import { DEFAULT_LANG, bcp, iso2 } from '../languages';
+import { DEFAULT_LANG, bcp, iso2, STATUS } from '../languages';
 import { useLiveVoice } from './useLiveVoice';
 
 const KEY = 'cheppu_session_id';
@@ -216,7 +216,11 @@ export function useVoiceSession() {
       const id = sidRef.current;
       if (out.text) send(() => api.sendText(id, out.text, 'text'));
       else if (out.blob) send(() => api.sendAudio(id, out.blob));
-      else send(() => api.sendText(id, '', 'silence'));
+      else send(async () => {
+        const resp = await api.sendText(id, '', 'silence');
+        const labels = STATUS[langRef.current] || STATUS['en-IN'];
+        return { ...resp, error: 'stt_failed', reply: labels.didNotHear };
+      });
     } catch (e) {
       if (run !== runRef.current) return;
       setStatus('idle');

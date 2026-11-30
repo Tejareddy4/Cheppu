@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl } from './api';
-import { LANGS } from './languages';
+import { LANGS, STATUS } from './languages';
+import './review-fixes.css';
 import Avatar from './components/Avatar';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
@@ -21,7 +22,7 @@ const iconForType = (value) => {
 
 function Orb({ status, level = 0, onClick, disabled, start = false, label }) {
   return <button type="button" className={`orb orb-${status}${start ? ' orb-start' : ''}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
-    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">🎙️</span>}
+    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">{status === 'speaking' ? '🔊' : '🎙️'}</span>}
   </button>;
 }
 
@@ -39,7 +40,7 @@ export default function App() {
   const step = data?.step || 'START';
   const done = step === 'DONE';
   const currentChoices = data?.choices || [];
-  const fields = (data?.fields || []).filter((f) => f.value).slice(0, 6);
+  const fields = (data?.fields || []).filter((f) => f.value);
   const url = data?.letter_ready ? data.letter_url || (sessionId ? letterUrl(sessionId) : null) : null;
 
   useEffect(() => {
@@ -77,7 +78,9 @@ export default function App() {
   const rootClick = (e) => { if (e.target.closest('button, a, details, iframe, input, .debug')) return; action(); };
   let typeIcon = '📄';
   if (data?.request_type) typeIcon = TYPE_ICONS[data.request_type] || iconForType(data.request_type);
-  const fieldIcon = data?.fields?.find((f) => f.value)?.key;
+  const confirmedField = data?.fields?.find((f) => f.value && !f.confirmed) || data?.fields?.filter((f) => f.value).at(-1);
+  const fieldIcon = confirmedField?.key;
+  const labels = STATUS[s.lang] || STATUS['en-IN'];
 
   return <main className="app" data-phase={phase} onPointerUp={rootClick}>
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
@@ -94,20 +97,21 @@ export default function App() {
         <div className="step-dots" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n <= stepNumber(step) ? 'active' : ''} />)}</div>
         {done ? <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} happy />
-          <p className="caption" aria-live="polite" lang={s.lang}>{data?.reply?.slice(0, 90)}</p>
+          <p className="caption" aria-live="polite" lang={s.lang}>{labels.letterReady}</p>
           {url && !pdfFailed ? <iframe className="pdf-preview" title="Letter preview" src={url} onError={() => setPdfFailed(true)} /> : <div className="document-icon" aria-hidden="true">📄</div>}
-          <DoneActions url={url} sessionId={sessionId} checklist={data?.checklist} office={data?.office} lang={s.lang} />
+          <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
           <div className="done-tools">
             <button className="corner replay" onPointerUp={(e) => { e.stopPropagation(); if (data?.reply) { setSpeech(data.reply); window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
-            <button className="corner restart" onPointerUp={(e) => { e.stopPropagation(); choose('__restart__'); }} aria-label="Start over">🔄</button>
-            <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onPointerUp={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={deleteArmed ? 'Confirm delete data' : 'Delete my data'}>🗑️</button>
+            <button className="corner restart" onPointerUp={(e) => { e.stopPropagation(); choose('__restart__'); }} aria-label={labels.startOver}>🔄</button>
+            <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onPointerUp={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={deleteArmed ? labels.deleteData : labels.deleteData}>🗑️</button>
           </div>
-          {(data?.checklist?.length || data?.office) ? <details className="take" open={takeOpen} onToggle={(e) => setTakeOpen(e.currentTarget.open)}><summary>🧳 <span>What to take</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>✓ {item}</p>)}</details> : null}
+          {(data?.checklist?.length || data?.office) ? <details className="take" open={takeOpen} onToggle={(e) => setTakeOpen(e.currentTarget.open)}><summary>🧳 <span>{labels.whatToTake}</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
         </> : <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} />
-          <p className="caption" aria-live="polite" lang={s.lang}>{s.heard ? '' : data?.reply?.slice(0, 90)}</p>
+          <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : ['REVIEW','DONE'].includes(step) ? labels.letterReady : step === 'SUMMARY' ? '' : data?.reply || ''}</p>
           {s.micError && <div className="mic-error" role="alert">🚫 🎙️</div>}
-          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{data?.fields?.find((f) => !f.confirmed)?.value || data?.fields?.at(-1)?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} className={`answer ${i ? 'no' : 'yes'}`} onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}>{isYesNo ? (i ? '✗' : '✓') : c.label}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" onPointerUp={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.map((c) => <button key={c.value} className="summary-ok" onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} className="choice-card" onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : iconForType(c.value)}</span>{!isYesNo && <small>{c.label}</small>}</button>)}</div> : null}
+          {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
+          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}>{isYesNo ? (i ? '✗' : '✓') : c.label}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onPointerUp={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : step === 'REVIEW' ? (i ? '✏️' : '✓') : iconForType(c.value)}</span>{!isYesNo && <small>{step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small>}</button>)}</div> : null}
           <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={status === 'listening' ? 'Stop listening' : status === 'speaking' ? 'Interrupt speech' : 'Speak'} />
           {s.banner && <button className="retry" onPointerUp={(e) => { e.stopPropagation(); s.retry(); }}>Retry</button>}
         </>}
