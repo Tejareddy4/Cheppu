@@ -23,7 +23,12 @@ FONT_FILES = {
 
 @lru_cache(maxsize=1)
 def _all() -> dict:
-    return json.loads((APP_DIR / "data" / "i18n.json").read_text(encoding="utf-8"))
+    """Built-in Telugu + English, overridden by the full 11-language file when present."""
+    data = json.loads((APP_DIR / "data" / "i18n_base.json").read_text(encoding="utf-8"))
+    full = APP_DIR / "data" / "i18n.json"
+    if full.exists():
+        data.update(json.loads(full.read_text(encoding="utf-8")))
+    return data
 
 
 def pack(lang: str | None) -> dict:
