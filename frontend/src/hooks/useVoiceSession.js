@@ -2,12 +2,14 @@ import { useState, useRef, useEffect } from 'react';
 import * as api from '../api';
 import { useRecorder, playEarcon } from './useRecorder';
 import { DEFAULT_LANG, bcp, iso2 } from '../languages';
+import { useLiveVoice } from './useLiveVoice';
 
 const KEY = 'cheppu_session_id';
 const LANG_KEY = 'cheppu_lang';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR_NO_SPEECH_MS = 8000;
 const CONFIRM_STEPS = ['CONFIRM_VALUE', 'CONFIRM_TYPE'];
+const LIVE_LANGS = ['te-IN', 'hi-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'en-IN'];
 
 // Avatar gesture for a new reply: laugh when the letter is ready, shake when not heard / user said no
 // (same confirm step asked again), nod when a confirmation moved the flow forward.
@@ -84,6 +86,25 @@ export function useVoiceSession() {
   const speech = useRef({ audio: null, synth: false, boundaryAt: 0 });
   const gestureId = useRef(0);
   const quietRef = useRef(false); // skip the gesture for the next reply (language switch re-asks the same step)
+  const liveModeRef = useRef(false);
+  const liveAllowed = new URLSearchParams(window.location.search).get('live') !== '0';
+  const liveToolWait = useRef(null);
+  const live = useLiveVoice({
+    speech,
+    onStatus: setStatus,
+    onLevel: (value) => { rec.level.current = value; },
+    onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current && dataRef.current?.step !== 'DONE') listen(); },
+    onTool: async (call, respond) => {
+      clearTimeout(liveToolWait.current);
+      try {
+        const resp = await api.sendText(sidRef.current, call.args?.utterance || '', 'text');
+        await apply(resp, ++runRef.current, false);
+        respond({ say: resp.reply, step: resp.step, choices: (resp.choices || []).map((c) => c.label) });
+      } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }
+    },
+  });
+  const liveRef = useRef(live);
+  liveRef.current = live;
 
   function changeLang(l) {
     if (!l) return;
@@ -152,6 +173,7 @@ export function useVoiceSession() {
     stopPlayRef.current?.();
     srRef.current?.abort();
     rec.cancel();
+    liveRef.current?.close(); liveModeRef.current = false;
   }
 
   async function listen() {
@@ -188,7 +210,7 @@ export function useVoiceSession() {
   }
 
   // ---- turn handling -----------------------------------------------------
-  async function apply(resp, run) {
+  async function apply(resp, run, speak = true) {
     mockRef.current = !!resp.mock;
     const g = quietRef.current ? null : pickGesture(dataRef.current, resp);
     quietRef.current = false;
@@ -206,11 +228,12 @@ export function useVoiceSession() {
       sidRef.current = resp.session_id;
       setSessionId(resp.session_id);
     }
-    setStatus('speaking');
-    await play(resp);
+    setStatus(speak ? 'speaking' : (liveModeRef.current ? 'thinking' : 'idle'));
+    if (speak && !liveModeRef.current) await play(resp);
     if (run !== runRef.current) return;
     if (resp.deleted) return setStatus('idle');
     if (resp.paused) return setStatus('paused');
+    if (liveModeRef.current) return;
     setStatus('idle');
     if (resp.step !== 'DONE') listen();
   }
@@ -238,7 +261,13 @@ export function useVoiceSession() {
     }
     if (run !== runRef.current) return;
     redoRef.current = null; // drop any retained audio blob
-    await apply(resp, run);
+    if (liveAllowed && LIVE_LANGS.includes(resp.lang) && resp.session_id && !liveModeRef.current) {
+      try {
+        const token = await api.getLive(resp.session_id);
+        if (token.enabled && await live.start(token, resp.reply, resp.session_id)) liveModeRef.current = true;
+      } catch { /* retain HTTP voice fallback */ }
+    }
+    await apply(resp, run, !liveModeRef.current);
   }
 
   async function resume() {
@@ -273,14 +302,35 @@ export function useVoiceSession() {
   function onMic() {
     if (needsTap) {
       setNeedsTap(false);
+      if (liveModeRef.current) { live.say(dataRef.current?.reply || ''); return; }
+      if (liveAllowed && LIVE_LANGS.includes(langRef.current) && sidRef.current) {
+        api.getLive(sidRef.current).then(async (token) => {
+          if (token.enabled && await live.start(token, dataRef.current?.reply || '', sidRef.current)) liveModeRef.current = true;
+          else apply(dataRef.current, ++runRef.current);
+        }).catch(() => apply(dataRef.current, ++runRef.current));
+        return;
+      }
       return apply(dataRef.current, ++runRef.current);
     }
-    if (status === 'listening') return mockRef.current ? srRef.current?.stop() : rec.stop();
-    if (status === 'speaking') return stopPlayRef.current?.(); // skip speech, continue loop
+    if (status === 'listening') return liveModeRef.current ? live.pause() : mockRef.current ? srRef.current?.stop() : rec.stop();
+    if (status === 'speaking') return liveModeRef.current ? live.interrupt() : stopPlayRef.current?.(); // skip speech, continue loop
     if (status === 'idle' || status === 'paused') listen();
   }
 
   function sendText(text, event = 'text') {
+    if (liveModeRef.current) {
+      live.interrupt();
+      setNeedsTap(false);
+      const run = ++runRef.current;
+      setStatus('thinking'); setBanner(false);
+      const id = sidRef.current;
+      api.sendText(id, text, event).then(async (resp) => {
+        if (run !== runRef.current) return;
+        await apply(resp, run, false);
+        live.say(resp.reply || '');
+      }).catch(() => { if (run === runRef.current) { setBanner(true); setStatus('idle'); } });
+      return;
+    }
     interrupt();
     setNeedsTap(false);
     const id = sidRef.current;

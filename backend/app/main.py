@@ -7,13 +7,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import letter, session, voice
+from app.api import letter, live, session, voice
 
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="Cheppu")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(session.router)
+app.include_router(live.router)
 app.include_router(voice.router)
 app.include_router(letter.router)
 

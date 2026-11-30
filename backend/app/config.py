@@ -29,6 +29,7 @@ GEMINI_TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemin
 # Fastest accurate batch STT in Tourism_bot benchmarks (1.67 s); 3.8-flash as backup.
 GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 GEMINI_VOICE = "Kore"
+LIVE_MODEL = "gemini-3.8-live"
 # Speech in/out: Gemini when its key is set (user choice), else Sarvam.
 SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
 # Gemini when its key is set, else Claude.
