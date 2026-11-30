@@ -92,7 +92,7 @@ _cache: dict[tuple[str, str], str] = {}  # ponytail: in-memory per process; fine
 
 
 def speak(text: str, lang: str = "te-IN") -> str | None:
-    if not config.USE_SARVAM or not config.sarvam_ok or not text.strip():
+    if not config.speech_available() or not text.strip():
         return None
     if (text, lang) in _cache:
         return _cache[(text, lang)]
@@ -104,5 +104,8 @@ def speak(text: str, lang: str = "te-IN") -> str | None:
         _cache[(text, lang)] = audio
         return audio
     except Exception as e:
+        from app.services.llm import GeminiQuotaError
+        if isinstance(e, GeminiQuotaError) and config.SPEECH_PROVIDER == "gemini":
+            config.gemini_speech_exhausted()
         log.warning("TTS failed, browser will speak: %s", e)
         return None

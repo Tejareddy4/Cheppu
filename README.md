@@ -23,7 +23,9 @@ The LangGraph planner and its classifier, extractor, confirmer, question and dra
                                       (Sarvam/Anthropic can be used instead; browser speech is last resort)
 ```
 
-The HTTP voice flow uses Gemini speech recognition, language model calls and speech synthesis when `GEMINI_API_KEY` is set. Gemini model calls have failover models for overload and timeouts. Sarvam speech services and Anthropic text models are optional alternatives. If provider keys are unavailable, `MOCK_MODE` is automatic: the planner uses its mock behavior and the browser handles speech where supported.
+The HTTP voice flow uses Gemini speech recognition, language model calls and speech synthesis when `GEMINI_API_KEY` is set. The free-tier defaults use Gemini 3.5 Flash-Lite for frequent classification, extraction and transcription; Gemini 3.8 Flash for the final letter draft; Gemini 3.8 Flash-Lite TTS for spoken HTTP replies; and Gemini 3.8 Live for live conversation. On quota errors, text planning falls back to local rules and speech falls back to the browser where supported. Sarvam speech services and Anthropic text models are optional alternatives. If provider keys are unavailable, `MOCK_MODE` is automatic.
+
+Gemini limits are per project, model and usage tier. Check the project's current RPM, TPM and RPD in [Google AI Studio](https://aistudio.google.com/rate-limit?timeRange=last-28-days); the published limits can change. `GEMINI_TEXT_MODEL`, `GEMINI_DRAFT_MODEL`, `GEMINI_STT_MODEL`, `GEMINI_TTS_MODEL` and `GEMINI_LIVE_MODEL` can be set in `.env` after checking model availability for that project. The Live Transcribe and Live Translate models serve specialized speech tasks and are not used for Cheppu's conversation agent. Daily quotas reset at midnight Pacific time.
 
 Gemini Live currently starts for Telugu, Hindi, Tamil, Kannada, Malayalam and English. Other supported languages use the HTTP voice flow.
 
@@ -36,6 +38,10 @@ docker compose up --build
 ```
 
 Open <http://localhost:8000>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
+
+### Shared demo device
+
+The app opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
 
 ### Local development without Docker
 

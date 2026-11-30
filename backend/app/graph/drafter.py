@@ -97,7 +97,7 @@ def draft_llm(c: Conv) -> Letter:
         f"Letter type: {i18n.rtype('en-IN', c.request_type)['title']}\nAddressed to: {tmpl.to}\nConfirmed facts (JSON): {facts}\n"
         f"Reference letter you may improve but must stay faithful to:\nSubject: {tmpl.subject}\n{tmpl.body}"
     )
-    d = llm.json_call(system, user, LLMDraft, max_tokens=2000)
+    d = llm.json_call(system, user, LLMDraft, max_tokens=2000, models=config.GEMINI_DRAFT_MODELS)
     allowed = _digits(" ".join(c.fields.values())) | _digits(tmpl.to)
     if _digits(d.subject + d.body + d.readback + " ".join(d.from_lines)) - allowed:
         raise ValueError("draft introduced numbers not in the confirmed facts")

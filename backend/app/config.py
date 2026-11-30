@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
@@ -23,21 +24,22 @@ _load_dotenv()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "") or "claude-sonnet-5-5"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-# Newest stable first; on overload (503/429) or timeout the next one is tried.
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"]  # fast first: each voice turn waits on this
-GEMINI_TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]
-# Fastest accurate batch STT in Tourism_bot benchmarks (1.67 s); 3.8-flash as backup.
-GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+# A single small model per task keeps prototype usage predictable on a free-tier project.
+# Override these from the environment if AI Studio shows different limits for the project.
+GEMINI_MODELS = [os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite")]
+GEMINI_DRAFT_MODELS = [os.getenv("GEMINI_DRAFT_MODEL", "gemini-3.8-flash")]
+GEMINI_TTS_MODELS = [os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")]
+GEMINI_STT_MODELS = [os.getenv("GEMINI_STT_MODEL", "gemini-3.5-flash-lite")]
 GEMINI_VOICE = "Kore"
-LIVE_MODEL = "gemini-3.8-live"
-# Speech in/out: Gemini when its key is set (user choice), else Sarvam.
-SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
-# Gemini when its key is set, else Claude.
-LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
+LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
 SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
+# Speech in/out: Gemini when its key is set (user choice), else Sarvam.
+SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
+# Gemini when its key is set, else Claude.
+LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
 
 _mock = os.getenv("MOCK_MODE", "").strip().lower()
 # Empty MOCK_MODE: mock when keys are missing.
@@ -46,6 +48,16 @@ USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
 USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # server-side speech (Gemini or Sarvam) is on
 # Turned off at runtime when Sarvam says the key is out of credits or invalid; the browser takes over speech.
 sarvam_ok = True
+gemini_speech_cooldown_until = 0.0
+
+
+def speech_available() -> bool:
+    return USE_SARVAM and sarvam_ok and time.monotonic() >= gemini_speech_cooldown_until
+
+
+def gemini_speech_exhausted() -> None:
+    global gemini_speech_cooldown_until
+    gemini_speech_cooldown_until = time.monotonic() + 600
 
 
 def sarvam_failed(status: int) -> None:
