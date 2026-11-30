@@ -1,121 +1,121 @@
+import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl } from './api';
-import { LANGS, tr } from './languages';
-import MicButton from './components/MicButton';
+import { LANGS } from './languages';
 import Avatar from './components/Avatar';
-import Captions from './components/Captions';
-import ProgressBar from './components/ProgressBar';
-import FieldSummary from './components/FieldSummary';
-import Transcript from './components/Transcript';
-import ChoiceButtons from './components/ChoiceButtons';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
 
 const debug = new URLSearchParams(window.location.search).get('debug') === '1';
+const FIELD_ICONS = { applicant_name: '👤', beneficiary_name: '👵', village: '🏘️', mandal: '📍', district: '📍', since_when: '📅', survey_number: '🔢', description: '💬', location_detail: '🛣️' };
+const TYPE_ICONS = { pension_stopped: '💰', water_or_streetlight_complaint: '🚰💡', land_record_correction: '🌾📜' };
+const TYPE_NAMES = ['pension', 'water', 'streetlight', 'land', 'record'];
+const yesWords = /^(yes|అవును|हाँ|होय|ஆம்|ಹೌದು|അതെ|હા|হ্যাঁ|ହଁ|ਹਾਂ)$/iu;
+const noWords = /^(no|కాదు|नहीं|नाही|இல்லை|ಇಲ್ಲ|ഇല്ല|ના|না|ନାହିଁ|ਨਹੀਂ)$/iu;
+const YES_NO = [yesWords, noWords];
+const stepNumber = (step) => ({ DESCRIBE: 1, CONFIRM_TYPE: 1, COLLECT: 2, CONFIRM_VALUE: 2, SUMMARY: 2, LETTER_LANG: 3, DRAFT: 3, REVIEW: 3, DONE: 4 }[step] || 1);
+const iconForType = (value) => {
+  const found = Object.keys(TYPE_ICONS).find((key) => TYPE_NAMES.some((word) => key.includes(word) && String(value).toLowerCase().includes(word)));
+  return TYPE_ICONS[found] || '📄';
+};
+
+function Orb({ status, level = 0, onClick, disabled, start = false, label }) {
+  return <button type="button" className={`orb orb-${status}${start ? ' orb-start' : ''}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
+    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">🎙️</span>}
+  </button>;
+}
 
 export default function App() {
   const s = useVoiceSession();
   const { data, sessionId, status } = s;
-  const busy = status === 'thinking';
-  const lang = s.lang;
-  const lbl = (k) => { const [n, e] = tr(lang, k); return n === e ? e : `${n} / ${e}`; };
+  const [storedLang] = useState(() => { try { return localStorage.getItem('cheppu_lang'); } catch { return null; } });
+  const [langGrid, setLangGrid] = useState(false);
+  const [level, setLevel] = useState(0);
+  const [takeOpen, setTakeOpen] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [fullscreenTried, setFullscreenTried] = useState(false);
+  const [pdfFailed, setPdfFailed] = useState(false);
+  const [speech, setSpeech] = useState('');
+  const levelRef = useRef(0);
+  const phase = status === 'paused' ? 'paused' : status;
+  const step = data?.step || 'START';
+  const done = step === 'DONE';
+  const currentChoices = data?.choices || [];
+  const fields = (data?.fields || []).filter((f) => f.value).slice(0, 6);
+  const url = data?.letter_ready ? data.letter_url || (sessionId ? letterUrl(sessionId) : null) : null;
 
-  let body;
-  if (s.loading) {
-    body = <p className="status">…</p>;
-  } else if (!sessionId) {
-    body = (
-      <>
-        {data?.deleted && <Captions reply={data.reply} lang={lang} />}
-        <div className="lang-grid" role="group" aria-label="Language">
-          {LANGS.map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              className={`lang-btn${l.code === lang ? ' last' : ''}`}
-              onClick={() => s.startSession(l.code)}
-              disabled={busy}
-              aria-label={`${l.name} / ${l.en}`}
-            >
-              <span className="lang-native" lang={l.code.slice(0, 2).replace('od', 'or')}>{l.name}</span>
-              <span className="lang-en">{l.en}</span>
-            </button>
-          ))}
-        </div>
-      </>
-    );
-  } else {
-    const done = data?.step === 'DONE';
-    body = (
-      <>
-        <select className="lang-switch" value={lang} onChange={(e) => s.switchLang(e.target.value)} disabled={busy} aria-label="Language">
-          {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name} / {l.en}</option>)}
-        </select>
-        <ProgressBar value={data?.progress} />
-        <Avatar status={status} gesture={s.gesture} speech={s.speech} happy={done} />
-        <Captions reply={s.heard ? '…' : data?.reply} transcript={data?.transcript} lang={lang} />
-        {data?.error && <p className="notice" role="alert">{data.error}</p>}
-        {s.micError && (
-          <p className="notice" role="alert" lang="te">
-            {s.micError === 'NotAllowedError'
-              ? 'మైక్ అనుమతి ఇవ్వండి / Please allow microphone'
-              : 'మైక్ అందుబాటులో లేదు / Microphone unavailable'}
-          </p>
-        )}
-        {s.srMissing && (
-          <p className="notice" role="alert">
-            ఈ బ్రౌజర్‌లో వాయిస్ గుర్తింపు లేదు, బటన్లు వాడండి / Speech recognition is not supported here, use the buttons
-          </p>
-        )}
-        <MicButton status={status} lang={lang} onClick={s.onMic} />
-        <ChoiceButtons choices={data?.choices} onChoose={s.choose} disabled={busy} lang={lang} />
-        <FieldSummary fields={data?.fields} lang={lang} />
-        <Transcript sessionId={sessionId} data={data} lang={lang} />
-        {done && (
-          <DoneActions
-            sessionId={sessionId}
-            url={data.letter_ready ? data.letter_url || letterUrl(sessionId) : null}
-            checklist={data.checklist}
-            office={data.office}
-            lang={lang}
-          />
-        )}
-      </>
-    );
+  useEffect(() => {
+    if (status !== 'listening' && status !== 'speaking') { levelRef.current *= 0.75; setLevel(levelRef.current); return undefined; }
+    let raf;
+    const tick = () => { const target = status === 'speaking' ? (s.speech.current?.level || 0) : (s.level?.current || 0); levelRef.current += (target - levelRef.current) * (target > levelRef.current ? 0.6 : 0.08); setLevel(levelRef.current); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [status, s.level]);
+
+  useEffect(() => {
+    if (!s.speech) return;
+    let last = '';
+    const poll = setInterval(() => { const next = s.speech.current?.audio; if (next && next !== last) { last = next; next.addEventListener('ended', () => setSpeech(''), { once: true }); } }, 250);
+    return () => clearInterval(poll);
+  }, [s.speech]);
+
+  useEffect(() => {
+    const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
+    document.addEventListener('visibilitychange', requestLock);
+    return () => document.removeEventListener('visibilitychange', requestLock);
+  }, []);
+
+  function onFirstPointer() {
+    if (fullscreenTried) return;
+    setFullscreenTried(true);
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) { try { const context = new Ctx(); context.resume?.().catch(() => {}); } catch {} }
+    navigator.wakeLock?.request?.('screen').catch(() => {});
   }
+  const action = () => { onFirstPointer(); s.onMic(); };
+  const choose = (value) => { onFirstPointer(); s.choose(value); };
+  const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
+  const rootClick = (e) => { if (e.target.closest('button, a, details, iframe, input, .debug')) return; action(); };
+  let typeIcon = '📄';
+  if (data?.request_type) typeIcon = TYPE_ICONS[data.request_type] || iconForType(data.request_type);
+  const fieldIcon = data?.fields?.find((f) => f.value)?.key;
 
-  return (
-    <main className="app">
-      <header>
-        <h1><span lang="te">చెప్పు</span> / Cheppu</h1>
-      </header>
-
-      {s.banner && (
-        <div className="banner" role="alert">
-          <span lang="te">నెట్‌వర్క్ సమస్య, మళ్ళీ ప్రయత్నించండి</span>
-          <button type="button" onClick={s.retry} aria-label="మళ్ళీ ప్రయత్నించండి / Retry">
-            Retry
-          </button>
-        </div>
-      )}
-
-      {body}
-
-      {sessionId && (
-        <button type="button" className="link" onClick={s.deleteData} aria-label={lbl('deleteData')}>
-          {lbl('deleteData')}
-        </button>
-      )}
-
-      {debug && (
-        <DebugPanel
-          data={data}
-          sessionId={sessionId}
-          onSend={(t) => s.sendText(t, 'text')}
-          onSilence={s.silence}
-          onNew={() => s.startSession(lang)}
-        />
-      )}
-    </main>
-  );
+  return <main className="app" data-phase={phase} onPointerUp={rootClick}>
+    <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
+      {!sessionId && !s.loading ? <>
+        <div className="brand"><span lang="te">చెప్పు</span></div>
+        <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
+        {(!storedLang || langGrid) ? <div className="lang-grid" role="group" aria-label="Choose language">
+          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onPointerUp={(e) => { e.stopPropagation(); onFirstPointer(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
+        </div> : <Orb status="idle" start onClick={() => { onFirstPointer(); s.startSession(s.lang); }} label="Start speaking" />}
+        {storedLang && <button className="corner globe" onPointerUp={(e) => { e.stopPropagation(); setLangGrid(true); }} aria-label="Change language">🌐</button>}
+      </> : s.loading ? <div className="loader" aria-label="Loading" /> : s.needsTap ? <>
+        <Avatar status={status} gesture={s.gesture} speech={s.speech} />
+        <Orb status="idle" start onClick={action} label="Continue" />
+      </> : <>
+        <div className="step-dots" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n <= stepNumber(step) ? 'active' : ''} />)}</div>
+        {done ? <>
+          <Avatar status={status} gesture={s.gesture} speech={s.speech} happy />
+          <p className="caption" aria-live="polite" lang={s.lang}>{data?.reply?.slice(0, 90)}</p>
+          {url && !pdfFailed ? <iframe className="pdf-preview" title="Letter preview" src={url} onError={() => setPdfFailed(true)} /> : <div className="document-icon" aria-hidden="true">📄</div>}
+          <DoneActions url={url} sessionId={sessionId} checklist={data?.checklist} office={data?.office} lang={s.lang} />
+          <div className="done-tools">
+            <button className="corner replay" onPointerUp={(e) => { e.stopPropagation(); if (data?.reply) { setSpeech(data.reply); window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
+            <button className="corner restart" onPointerUp={(e) => { e.stopPropagation(); choose('__restart__'); }} aria-label="Start over">🔄</button>
+            <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onPointerUp={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={deleteArmed ? 'Confirm delete data' : 'Delete my data'}>🗑️</button>
+          </div>
+          {(data?.checklist?.length || data?.office) ? <details className="take" open={takeOpen} onToggle={(e) => setTakeOpen(e.currentTarget.open)}><summary>🧳 <span>What to take</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>✓ {item}</p>)}</details> : null}
+        </> : <>
+          <Avatar status={status} gesture={s.gesture} speech={s.speech} />
+          <p className="caption" aria-live="polite" lang={s.lang}>{s.heard ? '' : data?.reply?.slice(0, 90)}</p>
+          {s.micError && <div className="mic-error" role="alert">🚫 🎙️</div>}
+          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{data?.fields?.find((f) => !f.confirmed)?.value || data?.fields?.at(-1)?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} className={`answer ${i ? 'no' : 'yes'}`} onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}>{isYesNo ? (i ? '✗' : '✓') : c.label}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" onPointerUp={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.map((c) => <button key={c.value} className="summary-ok" onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} className="choice-card" onPointerUp={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : iconForType(c.value)}</span>{!isYesNo && <small>{c.label}</small>}</button>)}</div> : null}
+          <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={status === 'listening' ? 'Stop listening' : status === 'speaking' ? 'Interrupt speech' : 'Speak'} />
+          {s.banner && <button className="retry" onPointerUp={(e) => { e.stopPropagation(); s.retry(); }}>Retry</button>}
+        </>}
+      </>}
+    </section>
+    {debug && <DebugPanel data={data} sessionId={sessionId} onSend={(t) => s.sendText(t, 'text')} onSilence={s.silence} onNew={() => s.startSession(s.lang)} />}
+  </main>;
 }

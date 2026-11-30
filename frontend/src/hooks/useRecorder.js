@@ -74,6 +74,7 @@ function encodeWav(chunks, rate) {
 // Audio lives only in memory for the duration of the call; nothing is persisted.
 export function useRecorder() {
   const stopRef = useRef(null);
+  const level = useRef(0);
 
   const record = useCallback(async ({ onEnd } = {}) => {
     if (!navigator.mediaDevices?.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) {
@@ -114,6 +115,7 @@ export function useRecorder() {
         let s = 0;
         for (let i = 0; i < d.length; i++) s += d[i] * d[i];
         const rms = Math.sqrt(s / d.length);
+        level.current = rms;
         const ms = (d.length / ctx.sampleRate) * 1000;
         chunks.push(new Float32Array(d));
         total += ms;
@@ -134,5 +136,5 @@ export function useRecorder() {
 
   const stop = useCallback(() => stopRef.current?.('manual'), []);
   const cancel = useCallback(() => stopRef.current?.('cancel'), []);
-  return { record, stop, cancel };
+  return { record, stop, cancel, level };
 }

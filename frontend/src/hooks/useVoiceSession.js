@@ -317,7 +317,7 @@ export function useVoiceSession() {
   }
 
   return {
-    data, sessionId, status, heard, loading, banner, micError, needsTap, lang, gesture, speech,
+    data, sessionId, status, heard, loading, banner, micError, needsTap, lang, gesture, speech, level: rec.level,
     srMissing: !!data?.mock && !SR,
     onMic,
     choose: (value) => sendText(value, 'text'),
