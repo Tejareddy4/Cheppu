@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from app import config
 from app.config import REQUEST_TYPES
 from app.graph.state import TurnState
-from app.services import llm
+from app.services import i18n, llm
 
 log = logging.getLogger("cheppu.classifier")
 
@@ -20,7 +20,8 @@ def classify_rules(text: str) -> Classification:
     low = text.lower()
     hits = []
     for key, rt in REQUEST_TYPES.items():
-        pos = [low.find(k.lower()) for k in rt["keywords"] if k.lower() in low]
+        kws = set(rt["keywords"]) | set(i18n.all_keywords(key))
+        pos = [low.find(k.lower()) for k in kws if k and k.lower() in low]
         if pos:
             hits.append((min(pos), key))
     return Classification(types=[k for _, k in sorted(hits)], unsupported=not hits)
@@ -29,7 +30,7 @@ def classify_rules(text: str) -> Classification:
 def classify_llm(text: str) -> Classification:
     options = "\n".join(f"- {k}: {v['title_en']}" for k, v in REQUEST_TYPES.items())
     system = (
-        "You classify a citizen's spoken problem (Telugu, Telangana dialect, possibly mixed with English, Hindi or Urdu words) "
+        "You classify a citizen's spoken problem (any Indian language, dialects, often mixed with English, Hindi or Urdu words) "
         "into supported application-letter types. Interpret by meaning, not exact words. Supported types:\n"
         f"{options}\nReturn every supported type the user mentions, in the order mentioned. "
         "If the problem is not one of these, return types=[] and unsupported=true."

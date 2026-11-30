@@ -1,23 +1,40 @@
 import { useState, useRef, useEffect } from 'react';
 import * as api from '../api';
 import { useRecorder } from './useRecorder';
+import { DEFAULT_LANG, bcp, iso2 } from '../languages';
 
 const KEY = 'cheppu_session_id';
+const LANG_KEY = 'cheppu_lang';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR_NO_SPEECH_MS = 8000;
+const CONFIRM_STEPS = ['CONFIRM_VALUE', 'CONFIRM_TYPE'];
+
+// Avatar gesture for a new reply: laugh when the letter is ready, shake when not heard / user said no
+// (same confirm step asked again), nod when a confirmation moved the flow forward.
+function pickGesture(prev, resp) {
+  if (!prev || prev === resp || prev.session_id !== resp.session_id || resp.deleted) return null;
+  if (resp.step === 'DONE' && prev.step !== 'DONE') return 'laugh';
+  if (resp.error) return 'shake';
+  if (CONFIRM_STEPS.includes(prev.step)) return resp.step === prev.step ? 'shake' : 'nod';
+  return null;
+}
 
 const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
   set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } },
   clear: () => { try { localStorage.removeItem(KEY); } catch { /* private mode */ } },
 };
+const langStore = {
+  get: () => { try { return localStorage.getItem(LANG_KEY) || DEFAULT_LANG; } catch { return DEFAULT_LANG; } },
+  set: (v) => { try { localStorage.setItem(LANG_KEY, v); } catch { /* private mode */ } },
+};
 
 // Browser speech recognition (mock mode). Resolves { text } | { silence: true }.
-function listenSR(srRef) {
+function listenSR(srRef, lang) {
   return new Promise((resolve, reject) => {
     const r = new SR();
     srRef.current = r;
-    r.lang = 'te-IN';
+    r.lang = bcp(lang);
     r.interimResults = false;
     r.maxAlternatives = 1;
     let text = '';
@@ -49,6 +66,8 @@ export function useVoiceSession() {
   const [banner, setBanner] = useState(false); // network error
   const [micError, setMicError] = useState(null); // error name
   const [needsTap, setNeedsTap] = useState(false); // resumed session waiting for a user gesture
+  const [lang, setLang] = useState(langStore.get); // current conversation language
+  const [gesture, setGesture] = useState(null); // { type: nod | shake | laugh, id } for the avatar
 
   const rec = useRecorder();
   // Everything async reads state through refs so closures from older renders stay correct.
@@ -59,6 +78,20 @@ export function useVoiceSession() {
   const srRef = useRef(null);
   const stopPlayRef = useRef(null);
   const redoRef = useRef(null);
+  const langRef = useRef(lang);
+  // What the avatar animates the mouth from: the playing <audio> (real mode) or speechSynthesis boundaries (mock).
+  const speech = useRef({ audio: null, synth: false, boundaryAt: 0 });
+  const gestureId = useRef(0);
+  const quietRef = useRef(false); // skip the gesture for the next reply (language switch re-asks the same step)
+
+  function changeLang(l) {
+    if (!l) return;
+    langRef.current = l;
+    langStore.set(l);
+    setLang(l);
+  }
+
+  useEffect(() => { document.documentElement.lang = iso2(lang); }, [lang]);
 
   // ---- speaking ----------------------------------------------------------
   function play(resp) {
@@ -70,6 +103,7 @@ export function useVoiceSession() {
         if (done) return;
         done = true;
         clearTimeout(guard);
+        speech.current = { audio: null, synth: false, boundaryAt: 0 };
         stopPlayRef.current = null;
         resolve();
       };
@@ -83,11 +117,14 @@ export function useVoiceSession() {
         const ss = window.speechSynthesis;
         if (!ss || !resp.reply) return finish();
         const u = new SpeechSynthesisUtterance(resp.reply);
-        u.lang = 'te-IN';
-        const v = ss.getVoices().find((x) => x.lang.toLowerCase().startsWith('te'));
+        const l = bcp(resp.lang || langRef.current);
+        u.lang = l;
+        const v = ss.getVoices().find((x) => x.lang.toLowerCase().replace('_', '-').startsWith(l.slice(0, 2)));
         if (v) u.voice = v;
         u.onend = finish;
         u.onerror = finish;
+        u.onboundary = () => { speech.current.boundaryAt = performance.now(); };
+        speech.current = { audio: null, synth: true, boundaryAt: 0 };
         ss.cancel();
         ss.speak(u);
         // some browsers never fire onend for long text
@@ -98,6 +135,7 @@ export function useVoiceSession() {
         audio = new Audio(`data:${resp.audio_mime || 'audio/wav'};base64,${resp.audio}`);
         audio.onended = finish;
         audio.onerror = () => { audio = null; synth(); };
+        speech.current = { audio, synth: false, boundaryAt: 0 };
         audio.play().catch(() => { audio = null; synth(); });
       } else {
         synth();
@@ -121,7 +159,7 @@ export function useVoiceSession() {
       if (mockRef.current) {
         if (!SR) { setStatus('idle'); return; }
         setStatus('listening');
-        out = await listenSR(srRef);
+        out = await listenSR(srRef, langRef.current);
       } else {
         setStatus('listening');
         out = await rec.record();
@@ -141,8 +179,12 @@ export function useVoiceSession() {
   // ---- turn handling -----------------------------------------------------
   async function apply(resp, run) {
     mockRef.current = !!resp.mock;
+    const g = quietRef.current ? null : pickGesture(dataRef.current, resp);
+    quietRef.current = false;
+    if (g) setGesture({ type: g, id: ++gestureId.current });
     dataRef.current = resp;
     setData(resp);
+    changeLang(resp.lang);
     if (resp.deleted) {
       store.clear();
       sidRef.current = null;
@@ -199,6 +241,7 @@ export function useVoiceSession() {
       mockRef.current = !!r.mock;
       sidRef.current = r.session_id;
       dataRef.current = r;
+      changeLang(r.lang);
       setSessionId(r.session_id);
       setData(r);
       setNeedsTap(true); // browsers need a gesture before audio can play
@@ -233,10 +276,21 @@ export function useVoiceSession() {
     send(() => api.sendText(id, text, event));
   }
 
-  function startSession() {
+  function startSession(l = langRef.current) {
     interrupt();
     store.clear();
-    send(() => api.createSession());
+    changeLang(l);
+    send(() => api.createSession(l));
+  }
+
+  function switchLang(l) {
+    if (!sidRef.current || l === langRef.current) return;
+    interrupt();
+    setNeedsTap(false);
+    changeLang(l);
+    quietRef.current = true;
+    const id = sidRef.current;
+    send(() => api.sendText(id, '', 'lang', l));
   }
 
   async function deleteData() {
@@ -252,7 +306,7 @@ export function useVoiceSession() {
   }
 
   return {
-    data, sessionId, status, loading, banner, micError, needsTap,
+    data, sessionId, status, loading, banner, micError, needsTap, lang, gesture, speech,
     srMissing: !!data?.mock && !SR,
     onMic,
     choose: (value) => sendText(value, 'text'),
@@ -260,6 +314,7 @@ export function useVoiceSession() {
     silence: () => sendText('', 'silence'),
     retry: () => redoRef.current?.(),
     startSession,
+    switchLang,
     deleteData,
   };
 }

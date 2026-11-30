@@ -20,7 +20,7 @@ app.include_router(letter.router)
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "sarvam": config.USE_SARVAM}
+    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM}
 
 
 # Serve the built frontend when present (docker image or after `npm run build`).

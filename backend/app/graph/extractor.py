@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app import config
 from app.config import field_def
 from app.graph.state import Conv, TurnState
-from app.services import llm, village_match
+from app.services import i18n, llm, village_match
 
 log = logging.getLogger("cheppu.extractor")
 
@@ -36,7 +36,7 @@ _RELATIONS = {
     "తాత": "తాతగారు", "తాతకు": "తాతగారు", "నానమ్మ": "నానమ్మ", "నానమ్మకు": "నానమ్మ", "అమ్మమ్మ": "అమ్మమ్మ",
     "అమ్మమ్మకు": "అమ్మమ్మ", "అవ్వ": "అవ్వ", "అవ్వకు": "అవ్వ",
 }
-_LIGHT_WORDS = ("లైట్", "light", "దీప", "బత్తి", "batti", "స్తంభం")
+_LIGHT_WORDS = ("లైట్", "light", "దీప", "బత్తి", "batti", "స్తంభం", "बत्ती", "लाइट", "बिजली का खंभा", "விளக்கு", "ದೀಪ", "വിളക്ക", "দীপ", "বাতি", "ਬੱਤੀ", "ଆଲୋକ", "લાઇટ", "दिवा")
 _VILLAGE_PAT = re.compile(r"(?:మా\s+)?(?:ఊరు|గ్రామం)\s+(\S+)|(\S+)\s+(?:గ్రామంలో|ఊరిలో|ఊర్లో|ఊళ్ళో|గ్రామం)")
 _NOTHING_MORE = {"ఏమీ లేదు", "లేదు", "అంతే", "ఏం లేదు", "ఏమి లేదు", "no", "nothing", "అంతే అండి", "లేదండి"}
 
@@ -80,7 +80,7 @@ def _description_extras(text: str, rtype: str) -> dict:
         extras["self"] = "1"
     if rtype == "water_or_streetlight_complaint":
         light = any(w in text.lower() for w in _LIGHT_WORDS)
-        extras["issue_phrase"] = "వీధి దీపాలు వెలగని సమస్య" if light else "నీటి సరఫరా సమస్య"
+        extras["issue_kind"] = "light" if light else "water"
     return extras
 
 
@@ -103,7 +103,8 @@ def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
     out: dict = {"fields": {}, "extras": {}}
     if fd["kind"] == "free":
         val = latest_value(text).strip()
-        if key == "description" and text.strip(" .") in _NOTHING_MORE:
+        nothing = _NOTHING_MORE | {w.lower() for w in i18n.words(conv.lang, "nothing_more")}
+        if key == "description" and text.strip(" .।").lower() in nothing:
             val = conv.extras.get("original") or "-"
     elif fd["kind"] == "number":
         nums = re.findall(r"\d+", latest_value(text))
@@ -128,10 +129,10 @@ def _extract_llm(text: str, rtype: str, keys: list[str]) -> dict:
     defs = [field_def(rtype, k) for k in keys]
     spec = "\n".join(f"- {d['key']}: {d['label_en']} (e.g. {d['example']})" for d in defs)
     system = (
-        "You extract facts from a Telugu citizen's speech (Telangana dialect, may mix English/Hindi/Urdu words). "
+        "You extract facts from an Indian citizen's speech (any Indian language or dialect, may mix English/Hindi/Urdu words). "
         "Interpret by meaning. Only fill a field when the speaker clearly stated it; otherwise null. Never guess or invent "
         "names, places, dates or numbers. If the speaker corrects themselves, use the latest value. Write names and places "
-        "in Telugu script as spoken. since_when should be a short Telugu phrase like 'రెండు నెలల నుంచి'. "
+        "in the speaker's own script as spoken. since_when should be a short phrase in the speaker's language, e.g. 'రెండు నెలల నుంచి'. "
         "Never output Aadhaar, bank account or OTP numbers.\nFields:\n" + spec
     )
     r = llm.json_call(system, text, LLMExtraction, max_tokens=600)
@@ -145,7 +146,7 @@ def _extract_llm(text: str, rtype: str, keys: list[str]) -> dict:
     if r.is_self:
         out["extras"]["self"] = "1"
     if r.issue_kind:
-        out["extras"]["issue_phrase"] = "వీధి దీపాలు వెలగని సమస్య" if r.issue_kind == "streetlight" else "నీటి సరఫరా సమస్య"
+        out["extras"]["issue_kind"] = "light" if r.issue_kind == "streetlight" else "water"
     return out
 
 

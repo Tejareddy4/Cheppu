@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { tr } from '../languages';
+
 const FILE = 'application-letter.pdf';
 
 function saveBlob(blob) {
@@ -10,8 +12,9 @@ function saveBlob(blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-export default function DoneActions({ url, checklist, office }) {
+export default function DoneActions({ url, checklist, office, lang }) {
   const [msg, setMsg] = useState('');
+  const lbl = (k) => { const [n, e] = tr(lang, k); return n === e ? e : `${n} / ${e}`; };
 
   function print() {
     const w = window.open(url, '_blank');
@@ -34,27 +37,27 @@ export default function DoneActions({ url, checklist, office }) {
     <section className="done" aria-label="లేఖ / Letter">
       {url && (
         <div className="actions">
-          <a className="btn primary" href={url} download={FILE} aria-label="డౌన్‌లోడ్ / Download">
-            డౌన్‌లోడ్ / Download
+          <a className="btn primary" href={url} download={FILE} aria-label={lbl('download')}>
+            {lbl('download')}
           </a>
-          <button type="button" className="btn" onClick={print} aria-label="ప్రింట్ / Print">
-            ప్రింట్ / Print
+          <button type="button" className="btn" onClick={print} aria-label={lbl('print')}>
+            {lbl('print')}
           </button>
-          <button type="button" className="btn" onClick={share} aria-label="షేర్ / Share">
-            షేర్ / Share
+          <button type="button" className="btn" onClick={share} aria-label={lbl('share')}>
+            {lbl('share')}
           </button>
         </div>
       )}
       {msg && <p className="notice" role="alert">{msg}</p>}
       {office && (
-        <p className="office" lang="te">
+        <p className="office" lang={lang}>
           <strong>కార్యాలయం / Office:</strong> {office}
         </p>
       )}
       {checklist?.length > 0 && (
         <>
           <h2>తీసుకెళ్ళాల్సినవి / Checklist</h2>
-          <ul className="checklist" lang="te">
+          <ul className="checklist" lang={lang}>
             {checklist.map((c, i) => <li key={i}>{c}</li>)}
           </ul>
         </>

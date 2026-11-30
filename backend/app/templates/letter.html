@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="te">
+<html lang="{{ letter.lang[:2] }}">
 <head>
 <meta charset="utf-8">
 <style>
-  @font-face { font-family: "Noto Sans Telugu"; src: url(data:font/ttf;base64,{{ font_b64 }}) format("truetype"); font-weight: 100 900; }
+  {% for f in fonts %}@font-face { font-family: "Noto {{ loop.index }}"; src: url(data:font/ttf;base64,{{ f }}) format("truetype"); font-weight: 100 900; }
+  {% endfor %}
   @page { size: A4; margin: 22mm 20mm; }
-  body { font-family: "Noto Sans Telugu", sans-serif; font-size: 13pt; line-height: 1.7; color: #111; }
+  body { font-family: {% for f in fonts %}"Noto {{ loop.index }}", {% endfor %}"Noto Sans", Arial, sans-serif; font-size: 13pt; line-height: 1.7; color: #111; }
   .row { display: flex; justify-content: space-between; align-items: flex-start; }
   .label { font-weight: 700; }
   .block { margin: 0 0 14px; }
@@ -19,39 +20,39 @@
 <body>
   <div class="row">
     <div class="block">
-      <div class="label">పంపువారు:</div>
+      <div class="label">{{ t.from }}</div>
       {% for line in letter.from_lines %}<div>{{ line }}</div>{% endfor %}
     </div>
-    <div class="block">తేదీ: {{ letter.date }}</div>
+    <div class="block">{{ t.date }} {{ letter.date }}</div>
   </div>
 
   <div class="block">
-    <div class="label">స్వీకర్త:</div>
+    <div class="label">{{ t.to }}</div>
     <div>{{ letter.to }}</div>
   </div>
 
-  <div class="subject"><span class="label">విషయం:</span> {{ letter.subject }}</div>
+  <div class="subject"><span class="label">{{ t.subject }}</span> {{ letter.subject }}</div>
 
   <div class="body">
-    <p>అయ్యా / అమ్మా,</p>
+    <p>{{ t.salutation }}</p>
     {% for para in letter.body.split("\n") if para.strip() %}<p>{{ para }}</p>{% endfor %}
   </div>
 
   <div class="block">
-    <div class="label">జతపరచినవి:</div>
+    <div class="label">{{ t.enclosures }}</div>
     {% for d in letter.enclosures %}<div>{{ loop.index }}. {{ d }}</div>{% endfor %}
   </div>
 
   <div class="sign">
-    <div class="thumb">వేలిముద్ర</div>
+    <div class="thumb">{{ t.thumb }}</div>
     <div>
-      <div>ఇట్లు,</div>
+      <div>{{ t.yours }}</div>
       <div style="height: 14mm"></div>
-      <div>సంతకం: ____________________</div>
+      <div>{{ t.signature }} ____________________</div>
       <div>{{ letter.signer }}</div>
     </div>
   </div>
 
-  <div class="note">కార్యాలయం మరియు జతపరచవలసిన పత్రాల వివరాలు నమూనా మాత్రమే (SAMPLE - verify before use). ఈ లేఖను "చెప్పు" సహాయంతో తయారు చేశారు.</div>
+  <div class="note">{{ t.sample_note }}</div>
 </body>
 </html>

@@ -1,4 +1,4 @@
-export default function ChoiceButtons({ choices, onChoose, disabled }) {
+export default function ChoiceButtons({ choices, onChoose, disabled, lang }) {
   if (!choices?.length) return null;
   return (
     <div className="choices">
@@ -10,7 +10,7 @@ export default function ChoiceButtons({ choices, onChoose, disabled }) {
           disabled={disabled}
           aria-label={c.label}
           onClick={() => onChoose(c.value)}
-          lang="te"
+          lang={lang}
         >
           {c.label}
         </button>

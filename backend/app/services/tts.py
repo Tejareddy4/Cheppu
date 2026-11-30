@@ -24,7 +24,7 @@ def _chunks(text: str) -> list[str]:
     return parts + ([cur] if cur else [])
 
 
-def _one(text: str) -> bytes:
+def _one(text: str, lang: str) -> bytes:
     for attempt in range(2):  # retry once
         try:
             r = httpx.post(
@@ -32,7 +32,7 @@ def _one(text: str) -> bytes:
                 headers={"api-subscription-key": config.SARVAM_API_KEY},
                 json={
                     "text": text,
-                    "language_code": "te-IN",
+                    "language_code": lang,
                     "model": config.SARVAM_TTS_MODEL,
                     "speaker": config.SARVAM_SPEAKER,
                     "pace": 0.95,
@@ -63,11 +63,11 @@ def _join_wavs(wavs: list[bytes]) -> bytes:
     return out.getvalue()
 
 
-def speak(text: str) -> str | None:
+def speak(text: str, lang: str = "te-IN") -> str | None:
     if not config.USE_SARVAM or not text.strip():
         return None
     try:
-        return base64.b64encode(_join_wavs([_one(c) for c in _chunks(text)])).decode()
+        return base64.b64encode(_join_wavs([_one(c, lang) for c in _chunks(text)])).decode()
     except Exception as e:
         log.warning("TTS failed, browser will speak: %s", e)
         return None

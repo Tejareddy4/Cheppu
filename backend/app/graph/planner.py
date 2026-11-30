@@ -5,33 +5,31 @@ from langgraph.graph import END, START, StateGraph
 
 from app.config import REQUEST_TYPES, field_def
 from app.graph.classifier import classifier_node
-from app.graph.confirmer import NO, YES, confirmer_node
+from app.graph.confirmer import confirmer_node, no_words, yes_words
 from app.graph.drafter import drafter_node
 from app.graph.extractor import extractor_node
-from app.graph.question import DELETED, NOT_HEARD, SILENT_PAUSE, STOPPED, UNSUPPORTED, question_node
+from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
+from app.services import i18n
 
-_SPLIT = re.compile(r"[\s,.!?;:]+")
-_FINE = {"బాగుంది", "సరిపోతుంది", "సరే", "ok", "okay", "ఓకే", "చాలు", "అంతే", "పర్వాలేదు", "బాగా", "సరిగ్గా", "theek"}
+_SPLIT = re.compile(r"[\s,.!?;:।]+")
 _COMMON = ("applicant_name", "village", "mandal", "district")
 
 
-def detect_command(text: str) -> str | None:
+def _has(low: str, toks: set[str], phrases: list[str]) -> bool:
+    """Multi-word phrases match as substrings, single words only as whole tokens."""
+    return any((p.lower() in low) if " " in p else (p.lower() in toks) for p in phrases)
+
+
+def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
     low = text.strip().lower()
     toks = [t for t in _SPLIT.split(low) if t]
     if not toks or len(toks) > 6:  # long utterances are answers, not commands
         return None
     tset = set(toks)
-    if ("డేటా" in low or "data" in low or "వివరాలు" in low) and any(w in low for w in ("తొలగించ", "డిలీట్", "delete")):
-        return "delete"
-    if any(p in low for p in ("మొదటి నుంచి", "మొదటినుంచి", "మళ్ళీ మొదలు", "మళ్లీ మొదలు", "start again", "restart", "కొత్తగా మొదలు")):
-        return "restart"
-    if tset & {"ఆపు", "ఆపండి", "ఆపేయ్", "ఆపేయండి", "stop", "ఆగు", "ఆగండి", "రుకో"}:
-        return "stop"
-    if tset & {"వెనక్కి", "వెనక్కు", "back", "వెనుకకు"} or "go back" in low:
-        return "back"
-    if any(p in low for p in ("మళ్ళీ చెప్పు", "మళ్లీ చెప్పు", "మళ్ళీ చెప్పండి", "మళ్లీ చెప్పండి", "ఇంకోసారి", "repeat", "అర్థం కాలేదు", "phir se", "మళ్ళా చెప్పు")):
-        return "repeat"
+    for kind in ("delete", "restart", "stop", "back", "repeat"):
+        if _has(low, tset, i18n.commands(lang, kind)):
+            return kind
     return None
 
 
@@ -58,24 +56,35 @@ def _ask(notes: list[str] | None = None, **kw) -> dict:
 
 def _not_heard(c: Conv) -> dict:
     c.fails += 1
-    return _ask([NOT_HEARD])
+    return _ask([i18n.ui(c.lang, "not_heard")])
 
 
 def _set_type(c: Conv, rtype: str, pending: list[str] | None = None) -> None:
     c.request_type, c.pending_types, c.fails = rtype, pending or [], 0
 
 
+def _label(c: Conv, key: str) -> str:
+    return i18n.field(c.lang, c.request_type, key)["label"]
+
+
 def _start_edit(c: Conv, key: str) -> dict:
     c.fields.pop(key, None)
     c.candidates.pop(key, None)
-    c.letter = None
+    c.letter, c.letter_lang = None, None
     c.current_field, c.step, c.fails = key, "COLLECT", 0
-    return _ask([f"సరే, {field_def(c.request_type, key)['label_te']} మార్చుదాం."])
+    return _ask([i18n.ui(c.lang, "lets_change", label=_label(c, key))])
 
 
 def _ask_which(c: Conv) -> dict:
     c.step = "SUMMARY"
-    return _ask(["ఏది మార్చాలో చెప్పండి."])
+    return _ask([i18n.ui(c.lang, "which_change")])
+
+
+def _switch_lang(c: Conv, lang: str | None) -> list[str]:
+    if lang and lang in i18n.LANGS and lang != c.lang:
+        c.lang = lang
+        return [i18n.ui(lang, "language_switched", language=i18n.name(lang))]
+    return []
 
 
 def _on_start(s: TurnState) -> dict:
@@ -84,30 +93,37 @@ def _on_start(s: TurnState) -> dict:
         c.step = "DESCRIBE"
         return _ask(greet=True, no_history=True)
     if event == "resume":
-        return _ask(["మళ్ళీ స్వాగతం."] if c.paused else [], no_history=True)
+        return _ask([i18n.ui(c.lang, "welcome_back")] if c.paused else [], no_history=True)
+    if event == "lang":  # tapped the language switcher
+        return _ask(_switch_lang(c, s.get("lang")), no_history=True)
     if event == "silence":
         c.silences += 1
         if c.silences >= 2:
             c.silences, c.paused = 0, True
-            return _ask([SILENT_PAUSE], say_only=True, no_history=True)
+            return _ask([i18n.ui(c.lang, "silent_pause")], say_only=True, no_history=True)
         return _ask(ask_example=True, no_history=True)
     c.silences = 0
     c.paused = False
 
-    cmd = detect_command(text)
+    # Speak-any: follow the language the user actually speaks (STT hint, else script); short replies never switch.
+    notes: list[str] = []
+    if len([t for t in _SPLIT.split(text) if t]) >= 3:
+        notes = _switch_lang(c, s.get("lang") or i18n.detect(text, c.lang))
+
+    cmd = detect_command(text, c.lang)
     if cmd == "delete":
-        return _ask([DELETED], say_only=True, deleted=True, no_history=True)
-    if cmd == "restart":
-        new = Conv(id=c.id, step="DESCRIBE")
+        return _ask([i18n.ui(c.lang, "deleted")], say_only=True, deleted=True, no_history=True)
+    if cmd == "restart" or text == "__restart__":
+        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang)
         return {"conv": new, **_ask(greet=True, no_history=True)}
     if cmd == "stop":
         c.paused = True
-        return _ask([STOPPED], say_only=True, no_history=True)
+        return _ask([i18n.ui(c.lang, "stopped")], say_only=True, no_history=True)
     if cmd == "back":
         if not c.history:
-            return _ask(["ఇదే మొదటి ప్రశ్న."], no_history=True)
-        new = Conv(**{**c.history[-1], "history": c.history[:-1]})
-        return {"conv": new, **_ask(["సరే, వెనక్కి వెళ్దాం."], no_history=True)}
+            return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
+        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang})
+        return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
     if cmd == "repeat":
         if c.last_reply:
             return _ask([c.last_reply], say_only=True, no_history=True, choices=c.last_choices)
@@ -121,22 +137,28 @@ def _on_start(s: TurnState) -> dict:
         if text in REQUEST_TYPES:  # tapped a type button
             _set_type(c, text)
             advance(c)
-            return _ask()
-        return {"next": "confirmer" if c.last_choices else "classifier"}
+            return _ask(notes)
+        return {"next": "confirmer" if c.last_choices else "classifier", "notes": notes}
     if c.step == "COLLECT":
-        if text.startswith("change:") or text in REQUEST_TYPES:
+        if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
             return _not_heard(c)
-        return {"next": "extractor", "extract_mode": "field"}
+        return {"next": "extractor", "extract_mode": "field", "notes": notes}
+    if c.step == "LETTER_LANG":
+        code = text if text in i18n.LANGS else i18n.lang_from_answer(text)
+        if code:
+            c.letter_lang, c.step, c.fails = code, "DRAFT", 0
+            return {"next": "drafter", "notes": notes}
+        return {"next": "confirmer", "notes": notes}
     if c.step == "DRAFT":
         return {"next": "drafter"}
-    return {"next": "confirmer"}
+    return {"next": "confirmer", "notes": notes}
 
 
 def _after_classify(s: TurnState) -> dict:
     c, cl = s["conv"], s["classification"]
     if not cl["types"]:
         c.fails += 1
-        return _ask([UNSUPPORTED])
+        return _ask([i18n.ui(c.lang, "unsupported")])
     _set_type(c, cl["types"][0], cl["types"][1:])
     c.step = "CONFIRM_TYPE"
     return {"next": "extractor", "extract_mode": "all"}
@@ -173,14 +195,18 @@ def _after_extract(s: TurnState) -> dict:
     return _ask()
 
 
-def _intent(d: dict) -> dict:
+def _intent(d: dict, lang: str) -> dict:
     """Map tapped buttons onto yes / no / change intents."""
     if d["intent"] == "choice":
         v = d["value"]
-        if v in YES or v in _FINE:
-            return {**d, "intent": "yes", "text": v}
-        if v in NO:
-            return {**d, "intent": "no", "rest": ""}
+        if v == "__fine__":
+            return {"intent": "yes", "fine": True}
+        if v == "__change__":
+            return {"intent": "change", "field": None}
+        if v.lower() in yes_words(lang):
+            return {"intent": "yes", "fine": False}
+        if v.lower() in no_words(lang):
+            return {"intent": "no", "rest": ""}
         if v.startswith("change:"):
             return {"intent": "change", "field": v.split(":", 1)[1]}
     return d
@@ -188,7 +214,7 @@ def _intent(d: dict) -> dict:
 
 def _after_confirm(s: TurnState) -> dict:
     c, text = s["conv"], s.get("text", "")
-    d = _intent(s["decision"])
+    d = _intent(s["decision"], c.lang)
     it = d["intent"]
     step = c.step
 
@@ -211,7 +237,7 @@ def _after_confirm(s: TurnState) -> dict:
         if it == "no":
             c.fails += 1
             c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, {}, [], "DESCRIBE"
-            return _ask(["సరే."])
+            return _ask([i18n.ui(c.lang, "ok")])
         if len([t for t in _SPLIT.split(text) if t]) > 3:  # user re-described the problem
             c.request_type, c.candidates, c.extras, c.step = None, {}, {}, "DESCRIBE"
             return {"next": "classifier"}
@@ -227,24 +253,32 @@ def _after_confirm(s: TurnState) -> dict:
         if it == "no" and not d.get("rest"):
             c.candidates.pop(key, None)
             c.step = "COLLECT"
-            return _ask(["సరే, సరైనది చెప్పండి."])
-        new_text = d.get("rest") or text  # "కాదు, సీతారాంపురం" or just the corrected value
+            return _ask([i18n.ui(c.lang, "say_correct")])
+        new_text = d.get("rest") or text  # "no, Seetharampuram" or just the corrected value
         c.step = "COLLECT"
         return {"next": "extractor", "extract_mode": "field", "text": new_text}
+
+    if step == "LETTER_LANG":
+        if it == "choice" and d["value"] in i18n.LANGS:
+            c.letter_lang, c.step, c.fails = d["value"], "DRAFT", 0
+            return {"next": "drafter"}
+        if it == "yes":  # "yes" = my own language
+            c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+            return {"next": "drafter"}
+        return _not_heard(c)
 
     if step in ("SUMMARY", "REVIEW"):
         if it == "change":
             return _start_edit(c, d["field"]) if d.get("field") else _ask_which(c)
         if step == "SUMMARY":
             if it == "yes":
-                c.step, c.fails = "DRAFT", 0
-                return {"next": "drafter"}
+                c.step, c.fails = "LETTER_LANG", 0
+                return _ask()
             if it == "no":
                 return _ask_which(c)
             return _not_heard(c)
-        # REVIEW asks "ఏమైనా మార్చాలా?": no / fine = done, bare yes = wants a change
-        toks = {t.lower() for t in _SPLIT.split(d.get("text") or text) if t}
-        if it == "no" or (it == "yes" and toks & _FINE):
+        # REVIEW asks "anything to change?": no / fine = done, bare yes = wants a change
+        if it == "no" or (it == "yes" and d.get("fine")):
             c.step, c.fails = "DONE", 0
             return _ask()
         if it == "yes":
@@ -255,17 +289,17 @@ def _after_confirm(s: TurnState) -> dict:
         if c.pending_types and it == "yes":
             nxt = c.pending_types.pop(0)
             keep = {k: v for k, v in c.fields.items() if k in _COMMON}
-            c.request_type, c.fields, c.candidates, c.letter = nxt, keep, {}, None
+            c.request_type, c.fields, c.candidates, c.letter, c.letter_lang = nxt, keep, {}, None, None
             orig = c.extras.get("original", "")
             c.extras = {"original": orig}
             if nxt == "water_or_streetlight_complaint":
-                light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి"))
-                c.extras["issue_phrase"] = "వీధి దీపాలు వెలగని సమస్య" if light else "నీటి సరఫరా సమస్య"
+                light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి", "बत्ती", "लाइट"))
+                c.extras["issue_kind"] = "light" if light else "water"
             advance(c)
-            return _ask([f"సరే, {REQUEST_TYPES[nxt]['title_te']} లేఖ రాద్దాం."])
+            return _ask([i18n.ui(c.lang, "lets_write", title=i18n.rtype(c.lang, nxt)["title"])])
         if c.pending_types and it == "no":
             c.pending_types = []
-            return _ask(["సరే. ధన్యవాదాలు."], say_only=True)
+            return _ask([i18n.ui(c.lang, "thanks")], say_only=True)
         return _ask()
 
     return _ask()
@@ -308,9 +342,9 @@ def _build():
 GRAPH = _build()
 
 
-def run_turn(conv: Conv, text: str = "", event: str = "text") -> dict:
+def run_turn(conv: Conv, text: str = "", event: str = "text", lang: str | None = None) -> dict:
     before = conv.snapshot()
-    out = GRAPH.invoke({"conv": conv, "text": text, "event": event, "last": None, "notes": []})
+    out = GRAPH.invoke({"conv": conv, "text": text, "event": event, "lang": lang, "last": None, "notes": []})
     c: Conv = out["conv"]
     if not out.get("no_history") and (c.step, c.current_field) != (before["step"], before["current_field"]):
         c.history = (c.history + [before])[-20:]

@@ -7,17 +7,22 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.config import APP_DIR, PDF_DIR
 from app.graph.state import Letter
+from app.services import i18n
 
 _env = Environment(loader=FileSystemLoader(APP_DIR / "templates"), autoescape=select_autoescape(["html"]))
 
 
-@lru_cache(maxsize=1)
-def _font_b64() -> str:
-    return base64.b64encode((APP_DIR / "templates" / "fonts" / "NotoSansTelugu.ttf").read_bytes()).decode()
+@lru_cache(maxsize=16)
+def _font_b64(file: str) -> str:
+    return base64.b64encode((APP_DIR / "templates" / "fonts" / file).read_bytes()).decode()
 
 
 def render_html(letter: Letter) -> str:
-    return _env.get_template("letter.html").render(letter=letter, font_b64=_font_b64())
+    labels = i18n.pack(letter.lang)["letter"]
+    # Embed only the fonts for scripts that appear (names may be in another script than the letter).
+    text = letter.model_dump_json() + " ".join(str(v) for v in labels.values())
+    fonts = [_font_b64(i18n.FONT_FILES[c]) for c in sorted(i18n.script_langs(text)) if c in i18n.FONT_FILES]
+    return _env.get_template("letter.html").render(letter=letter, t=labels, fonts=fonts)
 
 
 def make_pdf(session_id: str, letter: Letter) -> Path:

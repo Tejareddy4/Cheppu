@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.config import REQUEST_TYPES
 
-STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "SUMMARY", "DRAFT", "REVIEW", "DONE"]
+STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
 CONFIRM_KINDS = {"name", "place", "number"}  # repeated back for yes/no; "free" fields are accepted directly
 
 
@@ -18,16 +18,19 @@ class Letter(BaseModel):
     enclosures: list[str]
     signer: str
     readback: str
+    lang: str = "te-IN"  # language the letter is written in
 
 
 class Conv(BaseModel):
     id: str
     step: str = "GREET"
+    lang: str = "te-IN"  # language the user speaks; replies follow it
+    letter_lang: str | None = None  # language of the letter PDF (office language)
     request_type: str | None = None
     pending_types: list[str] = Field(default_factory=list)  # second problem, offered after the first is done
     fields: dict[str, str] = Field(default_factory=dict)  # confirmed values only
     candidates: dict[str, str] = Field(default_factory=dict)  # heard but not yet confirmed
-    extras: dict[str, str] = Field(default_factory=dict)  # relation, issue_phrase, original description
+    extras: dict[str, str] = Field(default_factory=dict)  # relation, issue_kind (water|light), original description
     current_field: str | None = None
     letter: Letter | None = None
     last_reply: str = ""
@@ -50,7 +53,8 @@ class Conv(BaseModel):
 class TurnState(TypedDict, total=False):
     conv: Conv
     text: str
-    event: str  # "text" | "silence"
+    event: str  # "text" | "silence" | "start" | "resume" | "lang"
+    lang: str | None  # explicit language (switcher tap or STT-detected)
     last: str | None  # which agent just ran
     next: str  # where the planner routes next
     # agent inputs / outputs

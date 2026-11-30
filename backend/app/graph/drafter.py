@@ -1,4 +1,4 @@
-"""Drafter agent: formal Telugu letter from confirmed facts only."""
+"""Drafter agent: formal letter in the office language from confirmed facts only; read-back in the user's language."""
 import logging
 import re
 from collections import defaultdict
@@ -7,58 +7,68 @@ from datetime import date
 from pydantic import BaseModel
 
 from app import config
-from app.config import REQUEST_TYPES
 from app.graph.state import Conv, Letter, TurnState
-from app.services import llm
+from app.services import i18n, llm
 
 log = logging.getLogger("cheppu.drafter")
 _SAMPLE = re.compile(r"\s*\(SAMPLE - verify before use\)")
 
 
-def _vars(c: Conv) -> dict:
+def _vars(c: Conv, lang: str) -> dict:
     v = defaultdict(str, c.fields)
     rel = c.extras.get("relation")
-    v["relation_phrase"] = f"నా {rel} " if rel and c.fields.get("beneficiary_name") != c.fields.get("applicant_name") else ""
-    v["issue_phrase"] = c.extras.get("issue_phrase", "సమస్య")
+    same_person = c.fields.get("beneficiary_name") == c.fields.get("applicant_name")
+    # Rule-based relation words are Telugu; only use them in a letter of the same script.
+    if rel and not same_person and (not i18n.script_langs(rel) or lang in i18n.script_langs(rel) or (lang, i18n.script_langs(rel)) == ("mr-IN", {"hi-IN"})):
+        v["relation_phrase"] = i18n.letter(lang, "relation_phrase", relation=rel)
+    else:
+        v["relation_phrase"] = ""
+    kind = c.extras.get("issue_kind")
+    v["issue_phrase"] = i18n.letter(lang, {"water": "issue_water", "light": "issue_light"}.get(kind, "issue_generic"))
     return v
 
 
-def _frame(c: Conv) -> dict:
-    rt = REQUEST_TYPES[c.request_type]
-    f = c.fields
-    office = _SAMPLE.sub("", rt["office_te"])
-    where = f"{f.get('village', '')} గ్రామం" if c.request_type == "water_or_streetlight_complaint" else f"{f.get('mandal', '')} మండలం"
+def _frame(c: Conv, lang: str) -> dict:
+    rt = i18n.rtype(lang, c.request_type)
+    f = defaultdict(str, c.fields)
+    office = _SAMPLE.sub("", rt["office"])
+    if c.request_type == "water_or_streetlight_complaint":
+        where = i18n.letter(lang, "to_village", village=f["village"])
+    else:
+        where = i18n.letter(lang, "to_mandal", mandal=f["mandal"])
     return {
+        "lang": lang,
         "date": date.today().strftime("%d-%m-%Y"),
-        "from_lines": [f.get("applicant_name", ""), f"{f.get('village', '')} గ్రామం, {f.get('mandal', '')} మండలం,", f"{f.get('district', '')} జిల్లా."],
-        "to": f"{office}, {where}, {f.get('district', '')} జిల్లా.",
+        "from_lines": [f["applicant_name"], i18n.letter(lang, "from_line2", village=f["village"], mandal=f["mandal"]), i18n.letter(lang, "from_line3", district=f["district"])],
+        "to": f"{office}, {where}, {i18n.letter(lang, 'to_district', district=f['district'])}",
         "enclosures": [_SAMPLE.sub("", d) for d in rt["documents"]],
-        "signer": f.get("applicant_name", ""),
+        "signer": f["applicant_name"],
     }
 
 
-def _readback(c: Conv, subject: str) -> str:
-    f = c.fields
-    office = _SAMPLE.sub("", REQUEST_TYPES[c.request_type]["office_te"]).split(",")[0]
-    return (
-        f"ఈ లేఖ {office.replace('గారు', 'గారికి')}. రాసేది {f.get('applicant_name', '')}. విషయం: {subject}. "
-        f"ఇందులో మీరు చెప్పినవి: {f.get('since_when', '')}, {f.get('description', '')}. "
-        "చివరగా సమస్యను పరిష్కరించమని వినయంగా కోరాము."
-    )
+def _readback(c: Conv) -> str:
+    """Simple spoken summary in the USER's language, whatever language the letter is in."""
+    L = c.lang
+    rt = i18n.rtype(L, c.request_type)
+    f = defaultdict(str, c.fields)
+    subject = rt["subject"].format_map(_vars(c, L))
+    office = _SAMPLE.sub("", rt["office"]).split(",")[0]
+    return i18n.ui(L, "readback", office=office, name=f["applicant_name"], subject=subject, since=f["since_when"], description=f["description"])
 
 
 def draft_template(c: Conv) -> Letter:
-    rt = REQUEST_TYPES[c.request_type]
-    v = _vars(c)
-    subject = rt["subject_te"].format_map(v)
-    body = rt["body_te"].format_map(v)
-    return Letter(subject=subject, body=body, readback=_readback(c, subject), **_frame(c))
+    lang = c.letter_lang or c.lang
+    rt = i18n.rtype(lang, c.request_type)
+    v = _vars(c, lang)
+    return Letter(subject=rt["subject"].format_map(v), body=rt["body"].format_map(v), readback=_readback(c), **_frame(c, lang))
 
 
 class LLMDraft(BaseModel):
     subject: str
     body: str
     readback: str
+    from_lines: list[str]
+    signer: str
 
 
 def _digits(s: str) -> set[str]:
@@ -66,30 +76,34 @@ def _digits(s: str) -> set[str]:
 
 
 def draft_llm(c: Conv) -> Letter:
-    rt = REQUEST_TYPES[c.request_type]
+    lang = c.letter_lang or c.lang
     tmpl = draft_template(c)
     facts = dict(c.fields)
     if c.extras.get("relation"):
         facts["relation_of_beneficiary_to_applicant"] = c.extras["relation"]
-    if c.extras.get("issue_phrase"):
-        facts["issue"] = c.extras["issue_phrase"]
+    if c.extras.get("issue_kind"):
+        facts["issue"] = c.extras["issue_kind"]
     system = (
-        "You draft formal Telugu application letters to Indian government offices for rural citizens. "
+        "You draft formal application letters to Indian government offices for rural citizens. "
         "Use ONLY the confirmed facts given. Never invent names, dates, amounts, numbers, scheme names, rules or laws. "
-        "Write the subject (one line) and the body (2-4 short formal paragraphs, no salutation, no signature, no From/To). "
-        "Also write 'readback': a short, very simple spoken Telugu summary of the letter for someone who cannot read."
+        f"Write the letter in {i18n.pack(lang)['name_en']} ({lang}). The facts may be in another language or script: "
+        "translate descriptions faithfully and transliterate names and places into the letter's script (do not translate names). "
+        "Return: subject (one line); body (2-4 short formal paragraphs, no salutation, no signature, no From/To); "
+        "from_lines (3 lines: applicant name, village + mandal, district, transliterated); signer (applicant name, transliterated); "
+        f"readback: a short, very simple spoken summary of the letter in {i18n.pack(c.lang)['name_en']} ({c.lang}) "
+        "for someone who cannot read."
     )
     user = (
-        f"Letter type: {rt['title_en']}\nAddressed to: {tmpl.to}\nConfirmed facts (JSON): {facts}\n"
-        f"Reference body you may improve but must stay faithful to:\n{tmpl.body}"
+        f"Letter type: {i18n.rtype('en-IN', c.request_type)['title']}\nAddressed to: {tmpl.to}\nConfirmed facts (JSON): {facts}\n"
+        f"Reference letter you may improve but must stay faithful to:\nSubject: {tmpl.subject}\n{tmpl.body}"
     )
-    d = llm.json_call(system, user, LLMDraft, max_tokens=1500)
-    allowed = _digits(" ".join(c.fields.values()))
-    if _digits(d.subject + d.body + d.readback) - allowed:
+    d = llm.json_call(system, user, LLMDraft, max_tokens=2000)
+    allowed = _digits(" ".join(c.fields.values())) | _digits(tmpl.to)
+    if _digits(d.subject + d.body + d.readback + " ".join(d.from_lines)) - allowed:
         raise ValueError("draft introduced numbers not in the confirmed facts")
-    if c.fields.get("applicant_name") and c.fields["applicant_name"] not in d.body:
-        raise ValueError("draft lost the applicant name")
-    return tmpl.model_copy(update={"subject": d.subject, "body": d.body, "readback": d.readback})
+    if len(d.from_lines) != 3 or not d.signer.strip():
+        raise ValueError("draft missing sender lines")
+    return tmpl.model_copy(update={"subject": d.subject, "body": d.body, "readback": d.readback, "from_lines": d.from_lines, "signer": d.signer})
 
 
 def draft(c: Conv) -> Letter:

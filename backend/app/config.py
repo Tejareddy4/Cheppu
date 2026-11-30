@@ -22,6 +22,10 @@ _load_dotenv()
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "") or "claude-sonnet-5-5"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = "gemini-3.8-flash"  # newest stable Gemini; fast enough for a voice turn
+# Gemini when its key is set, else Claude.
+LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
 SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
@@ -29,8 +33,8 @@ SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
 
 _mock = os.getenv("MOCK_MODE", "").strip().lower()
 # Empty MOCK_MODE: mock when keys are missing.
-MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (ANTHROPIC_API_KEY and SARVAM_API_KEY))
-USE_LLM = bool(ANTHROPIC_API_KEY) and not MOCK_MODE
+MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SARVAM_API_KEY))
+USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
 USE_SARVAM = bool(SARVAM_API_KEY) and not MOCK_MODE
 
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))

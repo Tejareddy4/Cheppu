@@ -1,103 +1,100 @@
-"""Question agent: turns the current state into the Telugu reply and tap choices."""
+"""Question agent: turns the current state into the reply (in the user's language) and tap choices."""
 import re
 
 from app.config import REQUEST_TYPES, field_def
 from app.graph.state import Conv, TurnState
-from app.services import village_match
+from app.services import i18n, village_match
 
-GREETING = "నమస్కారం. మీ సమస్య ఏంటో చెప్పండి."
-NOT_HEARD = "సరిగ్గా వినపడలేదు, మళ్ళీ చెప్పండి."
-UNSUPPORTED = (
-    "క్షమించండి, ఈ రకమైన లేఖను చెప్పు ఇంకా రాయలేదు. ప్రస్తుతం పెన్షన్ ఆగిపోవడం, నీరు లేదా వీధి దీపం ఫిర్యాదు, "
-    "భూమి రికార్డు సవరణ లేఖలు మాత్రమే రాయగలను."
-)
-STOPPED = "సరే, ఆపేశాను. మీ వివరాలు దాచి ఉంచాను. మళ్ళీ మొదలుపెట్టడానికి మైక్ నొక్కండి."
-SILENT_PAUSE = "మీరు మాట్లాడలేదు. ఇప్పటికి ఆపుతున్నాను, మీ వివరాలు దాచి ఉంచాను. తర్వాత మైక్ నొక్కి కొనసాగించండి."
-DELETED = "మీ వివరాలు అన్నీ తొలగించాను. ధన్యవాదాలు."
-YES_NO = [{"label": "అవును", "value": "అవును"}, {"label": "కాదు", "value": "కాదు"}]
 _SAMPLE = re.compile(r"\s*\(SAMPLE - verify before use\)")
+LETTER_LANG_OPTIONS = ("en-IN", "hi-IN")  # offered besides the user's own language
 
 
 def spoken(s: str) -> str:
     return _SAMPLE.sub("", s)
 
 
-def _numbered(items: list[str]) -> str:
-    return " ".join(f"{i}. {x}." for i, x in enumerate(items, 1)) + " నంబర్ చెప్పండి లేదా బటన్ నొక్కండి."
+def yes_no(lang: str) -> list[dict]:
+    return [{"label": i18n.ui(lang, "yes"), "value": i18n.ui(lang, "yes")}, {"label": i18n.ui(lang, "no"), "value": i18n.ui(lang, "no")}]
 
 
-def _type_choices() -> list[dict]:
-    return [{"label": rt["title_te"], "value": key} for key, rt in REQUEST_TYPES.items()]
+def _numbered(lang: str, items: list[str]) -> str:
+    return " ".join(f"{i}. {x}." for i, x in enumerate(items, 1)) + " " + i18n.ui(lang, "numbered_suffix")
+
+
+def _type_choices(lang: str) -> list[dict]:
+    return [{"label": i18n.rtype(lang, key)["title"], "value": key} for key in REQUEST_TYPES]
+
+
+def letter_lang_choices(lang: str) -> list[dict]:
+    codes = list(dict.fromkeys([lang, *LETTER_LANG_OPTIONS]))
+    return [{"label": i18n.name(c), "value": c} for c in codes]
 
 
 def summary_text(c: Conv) -> str:
-    return " ".join(f"{f['label_te']}: {c.fields.get(f['key'], '-')}." for f in c.field_defs())
+    return " ".join(f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {c.fields.get(f['key'], '-')}." for f in c.field_defs())
 
 
 def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
+    L = c.lang
     ex = s.get("ask_example", False)
     many_fails = c.fails >= 2
     step = c.step
 
     if step in ("GREET", "DESCRIBE"):
-        text = GREETING if s.get("greet") else "మీ సమస్య ఏంటో చెప్పండి."
+        text = i18n.ui(L, "greeting" if s.get("greet") else "ask_problem")
         if ex:
-            text += " ఉదాహరణకు: 'మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు'."
+            text += " " + i18n.ui(L, "example_problem")
         if many_fails:
-            ch = _type_choices()
-            return text + " లేదా ఇవాటిలో ఒకటి ఎంచుకోండి: " + _numbered([x["label"] for x in ch]), ch
+            ch = _type_choices(L)
+            return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", ch
         return text, []
 
-    rt = REQUEST_TYPES[c.request_type]
+    rt = i18n.rtype(L, c.request_type)
     if step == "CONFIRM_TYPE":
-        text = f"మీ సమస్య: {rt['title_te']}. దీని కోసం లేఖ రాయమంటారా? అవును లేదా కాదు చెప్పండి."
+        text = i18n.ui(L, "confirm_type", title=rt["title"])
         if many_fails:
-            ch = _type_choices()
-            return text + " లేదా సరైనది ఎంచుకోండి: " + _numbered([x["label"] for x in ch]), YES_NO + ch
-        return text, YES_NO
+            ch = _type_choices(L)
+            return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", yes_no(L) + ch
+        return text, yes_no(L)
 
     if step == "COLLECT":
-        fd = field_def(c.request_type, c.current_field)
-        text = fd["question_te"]
+        fd = rt["fields"][c.current_field]
+        text = fd["question"]
         if ex or c.fails >= 1:
-            text += f" ఉదాహరణకు: {fd['example']}."
-        if many_fails and fd["kind"] == "place":
-            names = village_match.choices(fd["key"], c.fields.get("village"))
-            return text + " " + _numbered(names), [{"label": n, "value": n} for n in names]
+            text += " " + i18n.ui(L, "example_prefix", example=fd["example"])
+        if many_fails and field_def(c.request_type, c.current_field)["kind"] == "place":
+            names = village_match.choices(c.current_field, c.fields.get("village"))
+            return text + " " + _numbered(L, names), [{"label": n, "value": n} for n in names]
         return text, []
 
     if step == "CONFIRM_VALUE":
-        fd = field_def(c.request_type, c.current_field)
-        val = c.candidates.get(c.current_field, "")
-        return f"{fd['label_te']}: {val}. సరేనా? అవును లేదా కాదు చెప్పండి.", YES_NO
+        fd = rt["fields"][c.current_field]
+        return i18n.ui(L, "confirm_value", label=fd["label"], value=c.candidates.get(c.current_field, "")), yes_no(L)
 
     if step == "SUMMARY":
-        text = (
-            f"మీరు చెప్పిన వివరాలు: {summary_text(c)} అన్నీ సరిగ్గా ఉన్నాయా? "
-            "ఏదైనా మార్చాలంటే, ఉదాహరణకు 'ఊరు పేరు మార్చాలి' అని చెప్పండి."
-        )
-        ch = [{"label": "అన్నీ సరే", "value": "అవును"}] + [
-            {"label": f"{f['label_te']} మార్చాలి", "value": f"change:{f['key']}"} for f in c.field_defs()
+        text = i18n.ui(L, "summary", summary=summary_text(c))
+        ch = [{"label": i18n.ui(L, "all_ok"), "value": i18n.ui(L, "yes")}] + [
+            {"label": i18n.ui(L, "change_label", label=rt["fields"][f["key"]]["label"]), "value": f"change:{f['key']}"} for f in c.field_defs()
         ]
         return text, ch
 
+    if step == "LETTER_LANG":
+        ch = letter_lang_choices(L)
+        return f"{i18n.ui(L, 'letter_lang_question')} {_numbered(L, [x['label'] for x in ch])}", ch
+
     if step == "REVIEW" and c.letter:
-        text = f"మీ లేఖ సిద్ధమైంది. {c.letter.readback} ఏమైనా మార్చాలా?"
-        ch = [{"label": "సరిపోతుంది, PDF ఇవ్వండి", "value": "బాగుంది"}, {"label": "మార్చాలి", "value": "మార్చాలి"}]
-        return text, ch
+        text = i18n.ui(L, "review", readback=c.letter.readback)
+        return text, [{"label": i18n.ui(L, "review_ok"), "value": "__fine__"}, {"label": i18n.ui(L, "review_change"), "value": "__change__"}]
 
     if step == "DONE":
         docs = " ".join(f"{i}. {spoken(d)}." for i, d in enumerate(rt["documents"], 1))
-        text = (
-            f"మీ లేఖ PDF సిద్ధంగా ఉంది. దీనిని {spoken(rt['office_te']).replace('గారు', 'గారికి', 1)} లో ఇవ్వండి. "
-            f"వెంట ఈ పత్రాలు తీసుకువెళ్ళండి: {docs} ఈ కార్యాలయం, పత్రాల వివరాలు నమూనా మాత్రమే, ఒకసారి సరిచూసుకోండి."
-        )
+        text = i18n.ui(L, "done", office=spoken(rt["office"]), docs=docs)
         if c.pending_types:
-            nxt = REQUEST_TYPES[c.pending_types[0]]["title_te"]
-            return text + f" మీరు ఇంకో సమస్య కూడా చెప్పారు: {nxt}. దాని కోసం కూడా లేఖ రాయమంటారా?", YES_NO
-        return text, [{"label": "కొత్త లేఖ", "value": "మొదటి నుంచి"}]
+            nxt = i18n.rtype(L, c.pending_types[0])["title"]
+            return f"{text} {i18n.ui(L, 'second_problem', title=nxt)}", yes_no(L)
+        return text, [{"label": i18n.ui(L, "new_letter"), "value": "__restart__"}]
 
-    return "ఒక్క క్షణం.", []
+    return "…", []
 
 
 def question_node(s: TurnState) -> dict:

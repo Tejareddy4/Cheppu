@@ -26,9 +26,10 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 });
 
-export const createSession = () => req('/session', json('POST', {}));
+export const createSession = (lang) => req('/session', json('POST', { lang }));
 export const getSession = (id) => req(`/session/${id}`);
-export const sendText = (id, text, event = 'text') => req(`/session/${id}/text`, json('POST', { text, event }));
+export const sendText = (id, text, event = 'text', lang) =>
+  req(`/session/${id}/text`, json('POST', { text, event, ...(lang && { lang }) }));
 export const deleteSession = (id) => req(`/session/${id}`, { method: 'DELETE' });
 export const letterUrl = (id) => `${BASE}/session/${id}/letter.pdf`;
 

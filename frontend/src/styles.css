@@ -17,7 +17,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Noto Sans Telugu', system-ui, sans-serif;
+  font-family: 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam',
+    'Noto Sans Gujarati', 'Noto Sans Bengali', 'Noto Sans Oriya', 'Noto Sans Gurmukhi', system-ui, sans-serif;
   font-size: 18px;
   line-height: 1.6;
 }
@@ -53,6 +54,28 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font-weight: 700;
 }
 .start:hover:not(:disabled) { background: var(--primary-dark); }
+
+/* language picker */
+.lang-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 8px; }
+@media (min-width: 480px) { .lang-grid { grid-template-columns: repeat(3, 1fr); } }
+.lang-btn {
+  min-height: 88px;
+  padding: 8px;
+  border: 2px solid var(--primary);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--primary-dark);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.lang-btn:hover:not(:disabled) { background: #e3f1ee; }
+.lang-btn.last { background: var(--primary); color: #fff; }
+.lang-native { font-size: 26px; font-weight: 700; line-height: 1.3; }
+.lang-en { font-size: 14px; }
+.lang-switch { align-self: center; min-height: 44px; padding: 6px 12px; font: inherit; font-size: 18px; border: 2px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); }
 
 /* progress */
 .progress { height: 10px; background: #dbe6e3; border-radius: 5px; overflow: hidden; }
@@ -159,3 +182,14 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .debug input { flex: 1; min-width: 0; padding: 8px; font: inherit; }
 .debug button { padding: 8px 12px; font: inherit; }
 .debug pre { margin: 0; max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+
+/* avatar */
+.avatar {
+  align-self: center;
+  height: clamp(180px, 30vh, 250px);
+  aspect-ratio: 200 / 240;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(#e3f1ee, #cfe5e0);
+}
+.avatar svg { display: block; width: 100%; height: 100%; }
