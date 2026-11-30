@@ -1,0 +1,9 @@
+# Docker matches these relative to the build context, so nested paths need **/
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.db
+**/letters
+**/.env
+**/.pytest_cache

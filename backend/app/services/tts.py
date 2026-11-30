@@ -1,0 +1,73 @@
+"""Sarvam text-to-speech (bulbul). Returns base64 WAV, or None so the browser speaks instead."""
+import base64
+import io
+import logging
+import re
+import wave
+
+import httpx
+
+from app import config
+
+log = logging.getLogger("cheppu.tts")
+URL = "https://api.sarvam.ai/text-to-speech"
+_MAX = 1500  # Sarvam allows 2500 chars; keep chunks short for latency
+
+
+def _chunks(text: str) -> list[str]:
+    parts, cur = [], ""
+    for sent in re.split(r"(?<=[.?!।])\s+", text):
+        if len(cur) + len(sent) + 1 > _MAX and cur:
+            parts.append(cur)
+            cur = ""
+        cur = f"{cur} {sent}".strip()
+    return parts + ([cur] if cur else [])
+
+
+def _one(text: str) -> bytes:
+    for attempt in range(2):  # retry once
+        try:
+            r = httpx.post(
+                URL,
+                headers={"api-subscription-key": config.SARVAM_API_KEY},
+                json={
+                    "text": text,
+                    "language_code": "te-IN",
+                    "model": config.SARVAM_TTS_MODEL,
+                    "speaker": config.SARVAM_SPEAKER,
+                    "pace": 0.95,
+                    "speech_sample_rate": 22050,
+                    "output_audio_codec": "wav",
+                },
+                timeout=30,
+            )
+            r.raise_for_status()
+            return base64.b64decode(r.json()["audios"][0])
+        except Exception:
+            if attempt:
+                raise
+    raise RuntimeError("unreachable")
+
+
+def _join_wavs(wavs: list[bytes]) -> bytes:
+    if len(wavs) == 1:
+        return wavs[0]
+    out = io.BytesIO()
+    with wave.open(io.BytesIO(wavs[0])) as first:
+        params = first.getparams()
+    with wave.open(out, "wb") as w:
+        w.setparams(params)
+        for b in wavs:
+            with wave.open(io.BytesIO(b)) as r:
+                w.writeframes(r.readframes(r.getnframes()))
+    return out.getvalue()
+
+
+def speak(text: str) -> str | None:
+    if not config.USE_SARVAM or not text.strip():
+        return None
+    try:
+        return base64.b64encode(_join_wavs([_one(c) for c in _chunks(text)])).decode()
+    except Exception as e:
+        log.warning("TTS failed, browser will speak: %s", e)
+        return None

@@ -1,0 +1,39 @@
+const BASE = '/api';
+
+async function once(path, opts) {
+  const r = await fetch(BASE + path, opts);
+  if (!r.ok) {
+    const e = new Error('HTTP ' + r.status);
+    e.status = r.status;
+    throw e;
+  }
+  return r.json();
+}
+
+// Retry once on network failure or 5xx; 4xx (e.g. 404 gone) is returned immediately.
+async function req(path, opts) {
+  try {
+    return await once(path, opts);
+  } catch (e) {
+    if (e.status && e.status < 500) throw e;
+    return once(path, opts);
+  }
+}
+
+const json = (method, body) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+export const createSession = () => req('/session', json('POST', {}));
+export const getSession = (id) => req(`/session/${id}`);
+export const sendText = (id, text, event = 'text') => req(`/session/${id}/text`, json('POST', { text, event }));
+export const deleteSession = (id) => req(`/session/${id}`, { method: 'DELETE' });
+export const letterUrl = (id) => `${BASE}/session/${id}/letter.pdf`;
+
+export function sendAudio(id, blob) {
+  const fd = new FormData();
+  fd.append('file', blob, 'speech.webm');
+  return req(`/session/${id}/audio`, { method: 'POST', body: fd });
+}

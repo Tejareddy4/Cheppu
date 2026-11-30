@@ -1,0 +1,25 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8000:8000"
+    volumes:
+      - cheppu-data:/data
+
+  frontend-dev:
+    profiles: ["dev"]
+    build: ./frontend
+    environment:
+      VITE_API_TARGET: http://app:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+
+volumes:
+  cheppu-data:
