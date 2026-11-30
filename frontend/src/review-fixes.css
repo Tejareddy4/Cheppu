@@ -36,3 +36,7 @@
 .take{font-size:16px}
 @media(max-width:430px){.stage-start .avatar{height:min(22vh,190px)}.lang-grid{gap:6px}.lang-btn{font-size:15px;padding:2px}}
 @media(max-height:760px){.stage-done .avatar{height:15vh}.done-action{min-height:88px}.stage-done{gap:2px}.pdf-preview{height:12vh}}
+/* start screen: grid must fit the phone-width column; title must not be clipped */
+.lang-grid,.choices,.summary-grid,.done-actions,.take,.pdf-preview,.confirm-value,.caption{width:100%;max-width:100%}
+.stage-start{padding-top:calc(env(safe-area-inset-top) + 10px);justify-content:flex-start}
+.lang-btn{padding:0 4px;text-align:center;overflow:hidden}

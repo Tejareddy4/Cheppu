@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl } from './api';
 import { LANGS, STATUS } from './languages';
-import './review-fixes.css';
 import Avatar from './components/Avatar';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
