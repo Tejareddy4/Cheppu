@@ -7,7 +7,7 @@ const b64 = (buffer) => {
 };
 
 export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) {
-  const state = useRef({ ws: null, stream: null, input: null, output: null, source: null, node: null, gain: null, paused: true, active: false, errors: 0, setupTimer: null, toolTimer: null, nextAt: 0, sources: new Set(), sawVoice: false, userSpoke: false, level: 0, closeAfterTurn: false });
+  const state = useRef({ ws: null, stream: null, input: null, output: null, source: null, node: null, gain: null, paused: true, active: false, errors: 0, setupTimer: null, toolTimer: null, nextAt: 0, sources: new Set(), sawVoice: false, userSpoke: false, userText: '', awaitingTool: false, drift: false, level: 0, closeAfterTurn: false });
   const close = useCallback(() => {
     const s = state.current; s.active = false; clearTimeout(s.setupTimer); clearTimeout(s.toolTimer);
     try { s.ws?.close(); } catch {} try { s.node?.disconnect(); s.source?.disconnect(); s.gain?.disconnect(); } catch {}
@@ -32,8 +32,13 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
           return;
         }
         const content = msg.serverContent;
+        if (content?.inputTranscription?.text) {
+          s.userText += content.inputTranscription.text;
+          if (s.sawVoice) s.awaitingTool = true;
+        }
         if (content?.interrupted) { s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); s.nextAt = s.output.currentTime; s.paused = false; onStatus('listening'); }
         for (const part of content?.modelTurn?.parts || []) if (part.inlineData?.data) {
+          if (s.awaitingTool) { s.drift = true; continue; }
           const bytes = Uint8Array.from(atob(part.inlineData.data), (c) => c.charCodeAt(0));
           const pcm = new Int16Array(bytes.buffer); const audio = s.output.createBuffer(1, pcm.length, 24000); const ch = audio.getChannelData(0);
           for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
@@ -42,9 +47,20 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
           const buf = new Float32Array(analyser.fftSize); const poll = () => { if (!s.sources.has(src)) return; analyser.getFloatTimeDomainData(buf); s.level = speech.current.level = Math.sqrt(buf.reduce((n, v) => n + v * v, 0) / buf.length) * 7; onLevel(s.level); requestAnimationFrame(poll); }; requestAnimationFrame(poll);
           src.onended = () => { s.sources.delete(src); finishAudio(); }; src.start(Math.max(s.output.currentTime, s.nextAt)); s.nextAt = Math.max(s.output.currentTime, s.nextAt) + audio.duration; s.sources.add(src); s.paused = true; s.sawVoice = false; clearTimeout(s.toolTimer); s.toolTimer = null; onStatus('speaking');
         }
-        if (content?.turnComplete) { s.paused = true; finishAudio(); if (s.closeAfterTurn && s.sources.size === 0) close(); }
+        if (content?.turnComplete) {
+          if (s.drift) {
+            s.drift = false; s.awaitingTool = false;
+            const text = s.userText.trim(); s.userText = '';
+            if (text) onTool({ id: null, name: 'cheppu_turn', args: { utterance: text } }, (response) => {
+              if (response.step === 'DONE') s.closeAfterTurn = true;
+              if (response.say) sendReply({ realtimeInput: { text: `Say exactly this text to the user, in the same language, with no additions, and do not call any tool: ${response.say}` } });
+            });
+          }
+          s.paused = true; finishAudio(); if (s.closeAfterTurn && s.sources.size === 0) close();
+        }
         if (msg.toolCall?.functionCalls) {
           clearTimeout(s.toolTimer); s.toolTimer = null; s.sawVoice = false;
+          s.awaitingTool = false; s.drift = false; s.userText = '';
           // Guard: a tool call before the user has spoken is the model echoing our greeting, not user input.
           if (!s.userSpoke) { for (const call of msg.toolCall.functionCalls) sendReply({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: { say: '' } }] } }); return; }
           for (const call of msg.toolCall.functionCalls) onTool(call, (response) => { if (response.step === 'DONE') s.closeAfterTurn = true; sendReply({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response }] } }); });
@@ -62,7 +78,7 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
           const pcm = new Int16Array(e.data); let sum = 0;
           for (let i = 0; i < pcm.length; i++) sum += pcm[i] * pcm[i];
           const rms = Math.sqrt(sum / (pcm.length || 1)) / 32768;
-          if (rms > 0.012) { s.sawVoice = true; s.userSpoke = true; clearTimeout(s.toolTimer); s.toolTimer = null; }
+          if (rms > 0.012) { s.sawVoice = true; s.userSpoke = true; if (s.userText) s.awaitingTool = true; clearTimeout(s.toolTimer); s.toolTimer = null; }
           else if (s.sawVoice && !s.toolTimer) s.toolTimer = setTimeout(() => { close(); onFallback(); }, 5900);
           ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }));
         };

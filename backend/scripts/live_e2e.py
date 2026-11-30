@@ -47,6 +47,7 @@ async def main(lang: str, lines: list[str]) -> int:
     lang_name = live["setup"]["setup"]["systemInstruction"]["parts"][0]["text"].split("RESPOND IN ")[1].split(".")[0]
     utters = [await synth(t, lang_name) for t in lines]
     failures = 0
+    drifts = 0
     async with websockets.connect(live["ws_url"] + "?access_token=" + live["token"], max_size=None) as ws:
         await ws.send(json.dumps(live["setup"]))
         print("setup:", list(json.loads(await ws.recv()))[0])
@@ -63,13 +64,22 @@ async def main(lang: str, lines: list[str]) -> int:
         await ws.send(json.dumps({"realtimeInput": {"text": SAY + r["reply"]}}))
 
         async def turn(tag: str, user_spoke: bool, t0: float):
-            nonlocal failures
+            nonlocal failures, drifts
             said, first, calls = "", None, 0
+            user_text, drift, fallback_sent = "", False, False
             while True:
                 m = json.loads(await asyncio.wait_for(ws.recv(), 60))
                 sc = m.get("serverContent", {})
                 said += sc.get("outputTranscription", {}).get("text", "")
-                if first is None and any("inlineData" in p for p in sc.get("modelTurn", {}).get("parts", [])):
+                user_text += sc.get("inputTranscription", {}).get("text", "")
+                audio_parts = [p for p in sc.get("modelTurn", {}).get("parts", []) if "inlineData" in p]
+                if audio_parts and user_spoke and calls == 0 and not fallback_sent:
+                    if not drift:
+                        drift = True
+                        drifts += 1
+                        print("! drift: model answered without tool")
+                    audio_parts = []
+                if audio_parts and first is None:
                     first = time.time() - t0
                 for call in m.get("toolCall", {}).get("functionCalls", []):
                     calls += 1
@@ -82,8 +92,19 @@ async def main(lang: str, lines: list[str]) -> int:
                         resp = {"say": tr["reply"], "step": tr["step"]}
                         print(f"  heard {u!r} -> {tr['step']}")
                     await ws.send(json.dumps({"toolResponse": {"functionResponses": [{"id": call["id"], "name": call["name"], "response": resp}]}}))
-                if sc.get("turnComplete") and said:
-                    break
+                if sc.get("turnComplete"):
+                    if drift and not fallback_sent:
+                        transcript = user_text.strip()
+                        if transcript:
+                            tr = httpx.post(f"{API}/{sid}/text", json={"text": transcript, "speak": False}, timeout=120).json()
+                            calls += 1  # synthetic backend turn counts as this user's processed reply
+                            print(f"  drift transcript {transcript!r} -> {tr['step']}")
+                            await ws.send(json.dumps({"realtimeInput": {"text": SAY + tr["reply"]}}))
+                            said = ""
+                            fallback_sent = True
+                            continue
+                    elif said and (not user_spoke or calls or fallback_sent):
+                        break
             if user_spoke and not calls:
                 failures += 1
                 print("  ! no tool call for this turn")
@@ -98,6 +119,7 @@ async def main(lang: str, lines: list[str]) -> int:
         task.cancel()
     d = httpx.get(f"{API}/{sid}").json()
     print("final step:", d["step"], {f["key"]: f["value"] for f in d["fields"] if f["value"]})
+    print("drift count:", drifts)
     return failures
 
 
