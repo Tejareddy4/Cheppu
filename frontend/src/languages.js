@@ -14,6 +14,11 @@ export const LANGS = [
 ];
 
 export const DEFAULT_LANG = 'te-IN';
+export const NEW_LABEL = {
+  'te-IN': 'కొత్తది', 'hi-IN': 'नया', 'en-IN': 'New', 'ta-IN': 'புதியது',
+  'kn-IN': 'ಹೊಸದು', 'ml-IN': 'പുതിയത്', 'mr-IN': 'नवीन', 'gu-IN': 'નવું',
+  'bn-IN': 'নতুন', 'od-IN': 'ନୂଆ', 'pa-IN': 'ਨਵਾਂ',
+};
 
 // Short, visible guidance complements the spoken prompts. Other languages retain
 // the same simple English cues until localized wording is reviewed with speakers.

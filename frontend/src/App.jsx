@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl } from './api';
-import { LANGS, STATUS, guideFor } from './languages';
+import { LANGS, STATUS, NEW_LABEL, guideFor } from './languages';
 import Avatar from './components/Avatar';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
@@ -22,7 +22,6 @@ const iconForType = (value) => {
 function Orb({ status, level = 0, onClick, disabled, start = false, label }) {
   return <button type="button" className={`orb orb-${status}${start ? ' orb-start' : ''}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
     {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">{status === 'speaking' ? '🔊' : '🎙️'}</span>}
-    <small aria-hidden="true">{label}</small>
   </button>;
 }
 
@@ -99,9 +98,11 @@ export default function App() {
   const micLabel = guide[status] || guide.idle;
   const micAction = status === 'listening' ? guide.stop : status === 'speaking' ? guide.skip : status === 'paused' ? guide.continue : status === 'thinking' ? guide.thinking : guide.tap;
   const submitTyped = (e) => { e.preventDefault(); const answer = typedAnswer.trim(); if (!answer) return; setTypedAnswer(''); setTyping(false); s.sendText(answer); };
+  const newConversation = () => { setTyping(false); setTypedAnswer(''); setLanguagePickerOpen(false); setDeleteArmed(false); setPdfFailed(false); s.startFresh(); };
 
   return <main className="app" data-phase={phase}>
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
+      {sessionId && <button type="button" className="new-conversation" onClick={newConversation} aria-label={NEW_LABEL[s.lang] || 'New'}>+ <span>{NEW_LABEL[s.lang] || 'New'}</span></button>}
       {sessionId && <button ref={languageTriggerRef} type="button" className="corner globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label="Change language" aria-expanded={languagePickerOpen}>🌐</button>}
       {sessionId && languagePickerOpen && <div ref={languagePickerRef} className="language-switcher" role="dialog" aria-modal="true" aria-label="Choose language">
         <button type="button" className="language-switcher-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label="Close language menu">×</button>
@@ -129,7 +130,7 @@ export default function App() {
           <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
           <div className="done-tools">
             <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { setSpeech(data.reply); window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
-            <button className="corner restart" onClick={(e) => { e.stopPropagation(); choose('__restart__'); }} aria-label={labels.startOver}>🔄</button>
+            <button className="corner restart" onClick={newConversation} aria-label={labels.startOver}>🔄</button>
             <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onClick={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={deleteArmed ? labels.deleteData : labels.deleteData}>🗑️</button>
           </div>
           {(data?.checklist?.length || data?.office) ? <details className="take" open={takeOpen} onToggle={(e) => setTakeOpen(e.currentTarget.open)}><summary>🧳 <span>{labels.whatToTake}</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
@@ -142,6 +143,7 @@ export default function App() {
           <div className="voice-controls">
             <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
             <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={micAction} />
+            <p className="action-hint">{micAction}</p>
             <button type="button" className="type-toggle" onClick={() => { if (!typing) s.pauseForTyping(); setTyping((open) => !open); }} aria-expanded={typing}>⌨️ {guide.type}</button>
           </div>
           {typing && <form className="type-panel" onSubmit={submitTyped}>
@@ -154,6 +156,6 @@ export default function App() {
         </>}
       </>}
     </section>
-    {debug && <DebugPanel data={data} sessionId={sessionId} onSend={(t) => s.sendText(t, 'text')} onSilence={s.silence} onNew={() => s.startSession(s.lang)} />}
+    {debug && <DebugPanel data={data} sessionId={sessionId} onSend={(t) => s.sendText(t, 'text')} onSilence={s.silence} onNew={newConversation} />}
   </main>;
 }

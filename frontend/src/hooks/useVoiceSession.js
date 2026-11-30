@@ -29,6 +29,7 @@ const store = {
 const langStore = {
   get: () => { try { return localStorage.getItem(LANG_KEY) || DEFAULT_LANG; } catch { return DEFAULT_LANG; } },
   set: (v) => { try { localStorage.setItem(LANG_KEY, v); } catch { /* private mode */ } },
+  clear: () => { try { localStorage.removeItem(LANG_KEY); } catch { /* private mode */ } },
 };
 
 // Browser speech recognition (mock mode). Resolves { text } | { silence: true }.
@@ -73,11 +74,11 @@ export function useVoiceSession() {
   const [data, setData] = useState(null); // last TurnResponse
   const [sessionId, setSessionId] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | listening | thinking | speaking | paused
-  const [loading, setLoading] = useState(() => !!store.get());
+  const [loading, setLoading] = useState(false);
   const [banner, setBanner] = useState(false); // network error
   const [micError, setMicError] = useState(null); // error name
   const [needsTap, setNeedsTap] = useState(false); // resumed session waiting for a user gesture
-  const [lang, setLang] = useState(langStore.get); // current conversation language
+  const [lang, setLang] = useState(DEFAULT_LANG); // shared device always opens at language selection
   const [gesture, setGesture] = useState(null); // { type: nod | shake | laugh, id } for the avatar
   const [heard, setHeard] = useState(false); // local end-of-speech fired: show "…" until the reply arrives
 
@@ -289,30 +290,12 @@ export function useVoiceSession() {
     await apply(resp, run, !liveModeRef.current);
   }
 
-  async function resume() {
-    const id = store.get();
-    if (!id) return setLoading(false);
-    redoRef.current = resume;
-    setBanner(false);
-    try {
-      const r = await api.getSession(id);
-      redoRef.current = null;
-      mockRef.current = !!r.mock;
-      sidRef.current = r.session_id;
-      dataRef.current = r;
-      changeLang(r.lang);
-      setSessionId(r.session_id);
-      setData(r);
-      setNeedsTap(true); // browsers need a gesture before audio can play
-      setStatus(r.paused ? 'paused' : 'idle');
-    } catch (e) {
-      if (e.status === 404) { store.clear(); redoRef.current = null; } else setBanner(true);
-    }
-    setLoading(false);
-  }
-
   useEffect(() => {
-    resume();
+    // A shared kiosk must never show the previous visitor's answers after reload.
+    const previousId = store.get();
+    store.clear();
+    langStore.clear();
+    if (previousId) api.deleteSession(previousId).catch(() => {});
     return () => interrupt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -379,16 +362,25 @@ export function useVoiceSession() {
     send(() => api.sendText(id, '', 'lang', l));
   }
 
-  async function deleteData() {
-    const id = sidRef.current;
+  function startFresh() {
+    const id = sidRef.current || store.get();
     interrupt();
-    try { if (id) await api.deleteSession(id); } catch { /* local reset anyway */ }
     store.clear();
+    langStore.clear();
     sidRef.current = null;
     dataRef.current = null;
+    redoRef.current = null;
+    langRef.current = DEFAULT_LANG;
     setSessionId(null);
     setData(null);
+    setLang(DEFAULT_LANG);
     setStatus('idle');
+    setBanner(false);
+    setMicError(null);
+    setNeedsTap(false);
+    setHeard(false);
+    setGesture(null);
+    if (id) api.deleteSession(id).catch(() => {});
   }
 
   return {
@@ -402,6 +394,7 @@ export function useVoiceSession() {
     retry: () => redoRef.current?.(),
     startSession,
     switchLang,
-    deleteData,
+    startFresh,
+    deleteData: startFresh,
   };
 }

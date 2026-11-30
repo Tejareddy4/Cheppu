@@ -39,6 +39,10 @@ docker compose up --build
 
 Open <http://localhost:8000>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
 
+### Shared demo device
+
+The app opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
+
 ### Local development without Docker
 
 In one terminal:

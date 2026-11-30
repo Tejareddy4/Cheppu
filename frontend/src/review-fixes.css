@@ -87,3 +87,23 @@ button:disabled{cursor:wait;filter:saturate(.7)}
 .mic-error{max-width:100%;font-size:18px;font-weight:700;text-align:center;background:#fff9;padding:10px;border-radius:12px}
 @media(min-width:620px){.stage-start .lang-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-height:720px){.stage-start .avatar{height:15vh}.start-guide p{display:none}.voice-controls .orb{width:100px;height:100px}.status-guide{font-size:17px}.type-toggle{min-height:40px}}
+.new-conversation{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 10px);left:12px;min-width:104px;max-width:128px;min-height:52px;padding:4px 10px;border:2px solid #176c63;border-radius:16px;background:#fffffff0;color:#164b42;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 3px 12px #173e3c20}
+.new-conversation span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:750}
+
+/* Keep animated content inside the mic and long prompts in the page flow. */
+.stage{overflow-x:hidden;overflow-y:auto}
+.caption{max-height:none;overflow:visible;display:block;width:min(100%,540px);padding:12px 16px;border:1px solid #ffffffc9;border-radius:18px;background:#ffffffe0;box-shadow:0 5px 18px #173e3c16;line-height:1.32;text-wrap:pretty}
+.caption:empty{display:none}
+.voice-controls{gap:4px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.voice-controls .orb{width:clamp(112px,14vh,136px);height:clamp(112px,14vh,136px);min-width:112px;min-height:112px;display:grid;place-items:center;overflow:hidden;flex:none;margin:4px 0 0;font-size:44px;transform:none}
+.voice-controls .orb-speaking{transform:none}
+.voice-controls .orb:not(:disabled):active{transform:scale(.97)}
+.voice-controls .wave{height:44px;max-height:44px;overflow:hidden;gap:4px}
+.voice-controls .wave i{height:min(var(--bar),24px);transform:scaleY(calc(.55 + var(--lvl)*.4));transform-origin:center}
+.voice-controls .dots{max-height:40px;overflow:hidden}
+.action-hint{margin:10px 0 0;max-width:min(100%,330px);font-size:clamp(16px,3.8vw,20px);font-weight:750;line-height:1.2;text-align:center}
+.type-toggle{margin-top:6px;flex:none}
+.choice-card span{max-width:100%;font-size:clamp(34px,5vh,52px);line-height:1;white-space:nowrap;overflow:hidden;flex:none}
+.choice-card small{font-size:clamp(17px,3.6vw,20px);line-height:1.2}
+@media(min-width:700px) and (min-height:760px){.stage:not(.stage-start):not(.stage-done){justify-content:center}.stage:not(.stage-start):not(.stage-done) .voice-controls{margin-top:clamp(32px,5vh,62px)}.stage:not(.stage-start):not(.stage-done) .step-dots{position:absolute;top:8px}}
+@media(max-height:720px){.voice-controls .orb{width:108px;height:108px;min-width:108px;min-height:108px}.stage:not(.stage-start):not(.stage-done) .avatar{height:clamp(140px,22vh,200px)}.caption{font-size:clamp(19px,4.6vw,24px);padding:9px 12px}}
