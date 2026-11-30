@@ -24,18 +24,25 @@ def _has(low: str, toks: set[str], phrases: list[str]) -> bool:
 def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
     low = text.strip().lower()
     toks = [t for t in _SPLIT.split(low) if t]
-    if not toks or len(toks) > 6:  # long utterances are answers, not commands
+    if not toks:
+        return None
+    if re.search(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+back\b", low):
         return None
     tset = set(toks)
     for kind in ("delete", "restart", "stop", "back", "repeat"):
-        if _has(low, tset, i18n.commands(lang, kind)):
-            return kind
+        for phrase in i18n.commands(lang, kind):
+            p = phrase.lower().strip()
+            if " " in p:  # multi-word phrases (some are stems, e.g. "డేటా తొలగించ") inside a short utterance
+                if p in low and len(toks) <= 6:
+                    return kind
+            elif len(toks) <= 3 and p in tset:
+                return kind
     return None
 
 
 def advance(c: Conv) -> None:
     """Move to the next missing field (confirming heard candidates) or to SUMMARY."""
-    if c.extras.get("self") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
+    if c.extras.get("self") and not c.extras.get("relation") and not c.extras.get("relation_present") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
         c.fields.setdefault("beneficiary_name", c.fields["applicant_name"])
     for key in c.missing():
         kind = field_def(c.request_type, key)["kind"]
@@ -167,6 +174,8 @@ def _after_classify(s: TurnState) -> dict:
 def _merge(c: Conv, ext: dict, refresh_implied: bool = False) -> None:
     c.extras.update(ext.get("extras", {}))
     for k, v in ext.get("fields", {}).items():
+        if not v:
+            continue
         if k not in c.fields:
             c.candidates[k] = v
     for k, v in ext.get("implied", {}).items():  # a new village refreshes mandal/district
@@ -179,12 +188,18 @@ def _merge(c: Conv, ext: dict, refresh_implied: bool = False) -> None:
 def _after_extract(s: TurnState) -> dict:
     c, ext = s["conv"], s["extraction"]
     if s.get("extract_mode") == "all":
+        ext["fields"] = {k: v for k, v in ext.get("fields", {}).items() if k in ("since_when", "description")}
         _merge(c, ext)
         return _ask()
     key = c.current_field
     if not ext.get("fields", {}).get(key):
         return _not_heard(c)
     c.candidates.pop(key, None)
+    c.fields.pop(key, None)  # we are collecting this field again: any old value is stale
+    if key == "village" and not ext.get("implied"):
+        for dependent in ("mandal", "district"):
+            c.fields.pop(dependent, None)
+            c.candidates.pop(dependent, None)
     _merge(c, ext, refresh_implied=True)
     c.fails = 0
     if field_def(c.request_type, key)["kind"] in CONFIRM_KINDS:
@@ -250,13 +265,23 @@ def _after_confirm(s: TurnState) -> dict:
             c.fails = 0
             advance(c)
             return _ask()
+        rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
         if it == "no" and not d.get("rest"):
             c.candidates.pop(key, None)
+            if field_def(c.request_type, key)["kind"] == "place":
+                c.extras[f"raw_{key}"] = rejected
             c.step = "COLLECT"
             return _ask([i18n.ui(c.lang, "say_correct")])
         if it == "no":  # "no, Seetharampuram": the rest is the corrected value
+            c.extras[f"raw_{key}"] = rejected
             c.step = "COLLECT"
             return {"next": "extractor", "extract_mode": "field", "text": d["rest"]}
+        from app.graph.extractor import validate_candidate
+        correction = validate_candidate(text, key, c)
+        if len(text.split()) <= 4 and correction and not any(w in text.lower().split() for w in no_words(c.lang) | yes_words(c.lang)):
+            c.extras[f"raw_{key}"] = rejected
+            c.step = "COLLECT"
+            return {"next": "extractor", "extract_mode": "field", "text": text}
         return _not_heard(c)  # unclear: ask the same confirmation again, never save it as the value
 
     if step == "LETTER_LANG":

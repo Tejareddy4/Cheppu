@@ -14,7 +14,7 @@ def _clean(s: str) -> str:
     return s
 
 
-def match(kind: str, spoken: str) -> dict | None:
+def match(kind: str, spoken: str, lang: str = "te-IN") -> dict | None:
     """kind: village | mandal | district. Returns the best villages.json row or None."""
     q = _clean(spoken).lower()
     if not q:
@@ -23,14 +23,16 @@ def match(kind: str, spoken: str) -> dict | None:
     for row in VILLAGES:
         for name in (row[kind], row[f"{kind}_en"]):
             score = difflib.SequenceMatcher(None, q, name.lower()).ratio()
-            if score > best_score:
+            if score > best_score and q[:1] == name.lower()[:1]:
                 best, best_score = row, score
-    return best if best_score >= 0.72 else None
+    return best if best_score >= 0.82 else None
 
 
-def choices(kind: str, village: str | None = None) -> list[str]:
-    rows = [r for r in VILLAGES if not village or r["village"] == village] or VILLAGES
-    return list(dict.fromkeys(r[kind] for r in rows))[:6]
+def choices(kind: str, village: str | None = None, lang: str = "te-IN") -> list[str]:
+    village_cols = ("village", "village_en")
+    rows = [r for r in VILLAGES if not village or village in (r[c] for c in village_cols)] or VILLAGES
+    col = kind if lang == "te-IN" else f"{kind}_en"
+    return list(dict.fromkeys(r[col] for r in rows))[:6]
 
 
 if __name__ == "__main__":
