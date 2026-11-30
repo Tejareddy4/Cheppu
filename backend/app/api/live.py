@@ -31,18 +31,26 @@ def create_live(sid: str):
             raise ValueError("empty token response")
     except Exception as exc:
         raise HTTPException(503, "Gemini Live token minting failed") from exc
+    name = i18n.pack(conv.lang)["name_en"]
+    words = i18n.pack(conv.lang)["words"]
+    yes, no = " / ".join(words["yes"][:4]), " / ".join(words["no"][:3])
+    # Without a hint Live transcribes short Telugu replies as Spanish ("అవును" -> "Aún no"); measured 2026-11-30.
+    hint = list(dict.fromkeys([conv.lang, "en-IN", "hi-IN"]))[:3]
     prompt = ("You are the voice of Cheppu, helping a rural citizen write an application letter.\n"
               "For every user utterance call cheppu_turn once with exactly what they said, in their language. Never answer on your own.\n"
               "Speak only the returned say text, word for word. Do not add questions, advice or small talk.\n"
               f"RESPOND IN {i18n.pack(conv.lang)['name_en']}. YOU MUST RESPOND UNMISTAKABLY IN {i18n.pack(conv.lang)['name_en']}.\n"
-              "Keep silent until the user speaks after you finish.")
+              "Keep silent until the user speaks after you finish.\n"
+              f"The user speaks {name}, often mixed with English or Hindi words. Very short replies are common and must be passed on exactly: "
+              f"{yes} mean yes; {no} mean no. Never transcribe {name} as another language.\n"
+              "When the app asks you to say a message, just say it; do not call cheppu_turn for it.")
     setup = {"setup": {
         "model": f"models/{config.LIVE_MODEL}",
         "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": config.GEMINI_VOICE}}}},
         "systemInstruction": {"parts": [{"text": prompt}]},
         "tools": [{"functionDeclarations": [{"name": "cheppu_turn", "description": "Process exactly one user utterance through the Cheppu application flow.", "behavior": "BLOCKING", "parameters": {"type": "OBJECT", "properties": {"utterance": {"type": "STRING"}}, "required": ["utterance"]}}]}],
         "realtimeInputConfig": {"automaticActivityDetection": {"silenceDurationMs": 900, "endOfSpeechSensitivity": "END_SENSITIVITY_LOW"}},
-        "inputAudioTranscription": {}, "outputAudioTranscription": {},
+        "inputAudioTranscription": {"languageCodes": hint}, "outputAudioTranscription": {},
         "contextWindowCompression": {"slidingWindow": {}}, "sessionResumption": {},
     }}
     return {"token": token, "ws_url": WS_URL, "setup": setup, "live_langs": LIVE_LANGS, "enabled": enabled}
