@@ -7,21 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import letter, live, session, voice
+from app.api import letter, session, voice
 
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="Cheppu")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(session.router)
-app.include_router(live.router)
 app.include_router(voice.router)
 app.include_router(letter.router)
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM and config.sarvam_ok}
+    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM}
 
 
 # Serve the built frontend when present (docker image or after `npm run build`).

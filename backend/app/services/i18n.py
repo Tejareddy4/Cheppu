@@ -23,12 +23,7 @@ FONT_FILES = {
 
 @lru_cache(maxsize=1)
 def _all() -> dict:
-    """Built-in Telugu + English, overridden by the full 11-language file when present."""
-    data = json.loads((APP_DIR / "data" / "i18n_base.json").read_text(encoding="utf-8"))
-    full = APP_DIR / "data" / "i18n.json"
-    if full.exists():
-        data.update(json.loads(full.read_text(encoding="utf-8")))
-    return data
+    return json.loads((APP_DIR / "data" / "i18n.json").read_text(encoding="utf-8"))
 
 
 def pack(lang: str | None) -> dict:
@@ -55,10 +50,9 @@ def field(lang: str, rkey: str, fkey: str) -> dict:
 
 
 def words(lang: str, key: str) -> list:
-    """Word list for the user's language plus English and Hindi; yes/no/fine from every language (people mix them)."""
+    """Word list for the user's language plus English and Hindi, since people mix them in."""
     out: list = []
-    codes = LANGS if key in ("yes", "no", "fine") else [lang, "en-IN", "hi-IN"]
-    for code in dict.fromkeys([lang, *codes]):
+    for code in dict.fromkeys([lang, "en-IN", "hi-IN"]):
         out += pack(code)["words"][key]
     return out
 

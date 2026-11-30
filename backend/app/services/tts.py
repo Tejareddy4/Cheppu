@@ -1,4 +1,4 @@
-"""Text-to-speech: Gemini TTS (default) or Sarvam bulbul. Returns base64 WAV, or None so the browser speaks instead."""
+"""Sarvam text-to-speech (bulbul). Returns base64 WAV, or None so the browser speaks instead."""
 import base64
 import io
 import logging
@@ -41,13 +41,10 @@ def _one(text: str, lang: str) -> bytes:
                 },
                 timeout=30,
             )
-            if r.status_code in (401, 402, 403):
-                config.sarvam_failed(r.status_code)
-                raise RuntimeError(f"Sarvam TTS {r.status_code}: {r.text[:200]}")
             r.raise_for_status()
             return base64.b64decode(r.json()["audios"][0])
         except Exception:
-            if attempt or not config.sarvam_ok:
+            if attempt:
                 raise
     raise RuntimeError("unreachable")
 
@@ -66,43 +63,11 @@ def _join_wavs(wavs: list[bytes]) -> bytes:
     return out.getvalue()
 
 
-def _gemini_one(text: str) -> bytes:
-    """Gemini TTS returns raw 16-bit mono PCM (24 kHz); wrap it as WAV."""
-    from app.services.llm import gemini_generate
-
-    parts = gemini_generate(config.GEMINI_TTS_MODELS, {
-        "contents": [{"role": "user", "parts": [{"text": text}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": config.GEMINI_VOICE}}},
-        },
-    }, timeout=40)
-    inline = next(p["inlineData"] for p in parts if "inlineData" in p)
-    m = re.search(r"rate=(\d+)", inline.get("mimeType", ""))
-    out = io.BytesIO()
-    with wave.open(out, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(int(m.group(1)) if m else 24000)
-        w.writeframes(base64.b64decode(inline["data"]))
-    return out.getvalue()
-
-
-_cache: dict[tuple[str, str], str] = {}  # ponytail: in-memory per process; fine for one container
-
-
 def speak(text: str, lang: str = "te-IN") -> str | None:
-    if not config.USE_SARVAM or not config.sarvam_ok or not text.strip():
+    if not config.USE_SARVAM or not text.strip():
         return None
-    if (text, lang) in _cache:
-        return _cache[(text, lang)]
     try:
-        one = _gemini_one if config.SPEECH_PROVIDER == "gemini" else (lambda chunk: _one(chunk, lang))
-        audio = base64.b64encode(_join_wavs([one(c) for c in _chunks(text)])).decode()
-        if len(_cache) > 300:
-            _cache.clear()
-        _cache[(text, lang)] = audio
-        return audio
+        return base64.b64encode(_join_wavs([_one(c, lang) for c in _chunks(text)])).decode()
     except Exception as e:
         log.warning("TTS failed, browser will speak: %s", e)
         return None

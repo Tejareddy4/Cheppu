@@ -39,8 +39,6 @@ class Conv(BaseModel):
     silences: int = 0
     paused: bool = False
     history: list[dict] = Field(default_factory=list)
-    # Saved conversation: [{"role": "user"|"cheppu", "text", "step", "lang", "at"}]
-    transcript: list[dict] = Field(default_factory=list)
 
     def field_defs(self) -> list[dict]:
         return REQUEST_TYPES[self.request_type]["fields"] if self.request_type else []
@@ -49,7 +47,7 @@ class Conv(BaseModel):
         return [f["key"] for f in self.field_defs() if f["key"] not in self.fields]
 
     def snapshot(self) -> dict:
-        return self.model_dump(exclude={"history", "transcript"})
+        return self.model_dump(exclude={"history"})
 
 
 class TurnState(TypedDict, total=False):
