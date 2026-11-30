@@ -23,7 +23,14 @@ _load_dotenv()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "") or "claude-sonnet-5-5"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = "gemini-3.8-flash"  # newest stable Gemini; fast enough for a voice turn
+# Newest stable first; on overload (503/429) or timeout the next one is tried.
+GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+GEMINI_TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]
+# Fastest accurate batch STT in Tourism_bot benchmarks (1.67 s); 3.8-flash as backup.
+GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+GEMINI_VOICE = "Kore"
+# Speech in/out: Gemini when its key is set (user choice), else Sarvam.
+SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
 # Gemini when its key is set, else Claude.
 LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
@@ -33,9 +40,17 @@ SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
 
 _mock = os.getenv("MOCK_MODE", "").strip().lower()
 # Empty MOCK_MODE: mock when keys are missing.
-MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SARVAM_API_KEY))
+MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SPEECH_PROVIDER))
 USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
-USE_SARVAM = bool(SARVAM_API_KEY) and not MOCK_MODE
+USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # server-side speech (Gemini or Sarvam) is on
+# Turned off at runtime when Sarvam says the key is out of credits or invalid; the browser takes over speech.
+sarvam_ok = True
+
+
+def sarvam_failed(status: int) -> None:
+    global sarvam_ok
+    if status in (401, 402, 403):
+        sarvam_ok = False
 
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
 PDF_DIR = Path(os.getenv("PDF_DIR", str(APP_DIR.parent / "letters")))
