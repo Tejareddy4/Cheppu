@@ -28,8 +28,6 @@ function Orb({ status, level = 0, onClick, disabled, start = false, label }) {
 export default function App() {
   const s = useVoiceSession();
   const { data, sessionId, status } = s;
-  const [storedLang] = useState(() => { try { return localStorage.getItem('cheppu_lang'); } catch { return null; } });
-  const [langGrid, setLangGrid] = useState(false);
   const [level, setLevel] = useState(0);
   const [takeOpen, setTakeOpen] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
@@ -86,10 +84,9 @@ export default function App() {
       {!sessionId && !s.loading ? <>
         <div className="brand"><span lang="te">చెప్పు</span></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
-        {(!storedLang || langGrid) ? <div className="lang-grid" role="group" aria-label="Choose language">
+        <div className="lang-grid" role="group" aria-label="Choose language">
           {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onPointerUp={(e) => { e.stopPropagation(); onFirstPointer(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
-        </div> : <Orb status="idle" start onClick={() => { onFirstPointer(); s.startSession(s.lang); }} label="Start speaking" />}
-        {storedLang && <button className="corner globe" onPointerUp={(e) => { e.stopPropagation(); setLangGrid(true); }} aria-label="Change language">🌐</button>}
+        </div>
       </> : s.loading ? <div className="loader" aria-label="Loading" /> : s.needsTap ? <>
         <Avatar status={status} gesture={s.gesture} speech={s.speech} />
         <Orb status="idle" start onClick={action} label="Continue" />

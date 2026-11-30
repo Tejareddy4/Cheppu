@@ -55,9 +55,10 @@ def field(lang: str, rkey: str, fkey: str) -> dict:
 
 
 def words(lang: str, key: str) -> list:
-    """Word list for the user's language plus English and Hindi, since people mix them in."""
+    """Word list for the user's language plus English and Hindi; yes/no/fine from every language (people mix them)."""
     out: list = []
-    for code in dict.fromkeys([lang, "en-IN", "hi-IN"]):
+    codes = LANGS if key in ("yes", "no", "fine") else [lang, "en-IN", "hi-IN"]
+    for code in dict.fromkeys([lang, *codes]):
         out += pack(code)["words"][key]
     return out
 

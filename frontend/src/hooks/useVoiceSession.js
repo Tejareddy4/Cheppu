@@ -60,6 +60,15 @@ function listenSR(srRef, lang) {
   });
 }
 
+// True when most words of what was "heard" are words Cheppu itself just said (speaker -> mic echo).
+function isEcho(heard, lastReply) {
+  const words = (t) => t.toLowerCase().split(/[\s,.!?;:।]+/).filter(Boolean);
+  const h = words(heard);
+  if (h.length < 3) return false;
+  const said = new Set(words(lastReply));
+  return h.filter((w) => said.has(w)).length / h.length >= 0.6;
+}
+
 export function useVoiceSession() {
   const [data, setData] = useState(null); // last TurnResponse
   const [sessionId, setSessionId] = useState(null);
@@ -96,8 +105,14 @@ export function useVoiceSession() {
     onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current && dataRef.current?.step !== 'DONE') listen(); },
     onTool: async (call, respond) => {
       clearTimeout(liveToolWait.current);
+      const utterance = (call.args?.utterance || '').trim();
+      // Echo guard: Live sometimes hears its own voice or our "say this" instruction. Never send that as the user's answer.
+      if (!utterance || /say exactly this text/i.test(utterance) || isEcho(utterance, dataRef.current?.reply || '')) {
+        respond({ say: '' });
+        return;
+      }
       try {
-        const resp = await api.sendText(sidRef.current, call.args?.utterance || '', 'text');
+        const resp = await api.sendText(sidRef.current, utterance, 'text', undefined, false);
         await apply(resp, ++runRef.current, false);
         respond({ say: resp.reply, step: resp.step, choices: (resp.choices || []).map((c) => c.label) });
       } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }

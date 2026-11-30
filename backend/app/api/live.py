@@ -35,12 +35,13 @@ def create_live(sid: str):
     words = i18n.pack(conv.lang)["words"]
     yes, no = " / ".join(words["yes"][:4]), " / ".join(words["no"][:3])
     # Without a hint Live transcribes short Telugu replies as Spanish ("అవును" -> "Aún no"); measured 2026-11-30.
-    hint = list(dict.fromkeys([conv.lang, "en-IN", "hi-IN"]))[:3]
+    hint = ["en-IN"] if conv.lang == "en-IN" else [conv.lang, "en-IN"]  # English words are common inside Indian-language speech
     prompt = ("You are the voice of Cheppu, helping a rural citizen write an application letter.\n"
               "For every user utterance call cheppu_turn once with exactly what they said, in their language. Never answer on your own.\n"
               "Speak only the returned say text, word for word. Do not add questions, advice or small talk.\n"
               f"RESPOND IN {i18n.pack(conv.lang)['name_en']}. YOU MUST RESPOND UNMISTAKABLY IN {i18n.pack(conv.lang)['name_en']}.\n"
               "Keep silent until the user speaks after you finish.\n"
+              f"Speak ONLY {name}. Never switch to another language, even if the user uses words from another language.\n"
               f"The user speaks {name}, often mixed with English or Hindi words. Very short replies are common and must be passed on exactly: "
               f"{yes} mean yes; {no} mean no. Never transcribe {name} as another language.\n"
               "When the app asks you to say a message, just say it; do not call cheppu_turn for it.")

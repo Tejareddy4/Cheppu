@@ -31,4 +31,4 @@ def post_audio(sid: str, file: UploadFile = File(...)):
         return respond(c, i18n.ui(c.lang, "network_error") + " " + c.last_reply, c.last_choices, None, error=None if not config.sarvam_ok else "stt_failed")
     finally:
         del audio
-    return turn(c, transcript, "text", transcript=transcript, lang=spoken_lang)
+    return turn(c, transcript, "text", transcript=transcript)  # detected language is ignored: the user's choice wins

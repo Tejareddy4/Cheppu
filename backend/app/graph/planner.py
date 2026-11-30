@@ -105,10 +105,8 @@ def _on_start(s: TurnState) -> dict:
     c.silences = 0
     c.paused = False
 
-    # Speak-any: follow the language the user actually speaks (STT hint, else script); short replies never switch.
+    # Language is fixed by the user's explicit choice at the start; never switch from what they say.
     notes: list[str] = []
-    if len([t for t in _SPLIT.split(text) if t]) >= 3:
-        notes = _switch_lang(c, s.get("lang") or i18n.detect(text, c.lang))
 
     cmd = detect_command(text, c.lang)
     if cmd == "delete":
@@ -158,6 +156,8 @@ def _after_classify(s: TurnState) -> dict:
     c, cl = s["conv"], s["classification"]
     if not cl["types"]:
         c.fails += 1
+        if len([t for t in _SPLIT.split(s.get("text", "")) if t]) < 3:  # "hello", "ha": just ask again with an example
+            return _ask(ask_example=True)
         return _ask([i18n.ui(c.lang, "unsupported")])
     _set_type(c, cl["types"][0], cl["types"][1:])
     c.step = "CONFIRM_TYPE"
@@ -254,9 +254,10 @@ def _after_confirm(s: TurnState) -> dict:
             c.candidates.pop(key, None)
             c.step = "COLLECT"
             return _ask([i18n.ui(c.lang, "say_correct")])
-        new_text = d.get("rest") or text  # "no, Seetharampuram" or just the corrected value
-        c.step = "COLLECT"
-        return {"next": "extractor", "extract_mode": "field", "text": new_text}
+        if it == "no":  # "no, Seetharampuram": the rest is the corrected value
+            c.step = "COLLECT"
+            return {"next": "extractor", "extract_mode": "field", "text": d["rest"]}
+        return _not_heard(c)  # unclear: ask the same confirmation again, never save it as the value
 
     if step == "LETTER_LANG":
         if it == "choice" and d["value"] in i18n.LANGS:
@@ -272,8 +273,8 @@ def _after_confirm(s: TurnState) -> dict:
             return _start_edit(c, d["field"]) if d.get("field") else _ask_which(c)
         if step == "SUMMARY":
             if it == "yes":
-                c.step, c.fails = "LETTER_LANG", 0
-                return _ask()
+                c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+                return {"next": "drafter"}
             if it == "no":
                 return _ask_which(c)
             return _not_heard(c)

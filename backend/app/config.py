@@ -24,7 +24,7 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "") or "claude-sonnet-5-5"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 # Newest stable first; on overload (503/429) or timeout the next one is tried.
-GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"]  # fast first: each voice turn waits on this
 GEMINI_TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]
 # Fastest accurate batch STT in Tourism_bot benchmarks (1.67 s); 3.8-flash as backup.
 GEMINI_STT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
