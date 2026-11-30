@@ -114,7 +114,7 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "delete":
         return _ask([i18n.ui(c.lang, "deleted")], say_only=True, deleted=True, no_history=True)
     if cmd == "restart" or text == "__restart__":
-        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang)
+        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript)
         return {"conv": new, **_ask(greet=True, no_history=True)}
     if cmd == "stop":
         c.paused = True
@@ -122,14 +122,14 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "back":
         if not c.history:
             return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
-        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang})
+        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript})
         return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
     if cmd == "repeat":
         if c.last_reply:
             return _ask([c.last_reply], say_only=True, no_history=True, choices=c.last_choices)
         return _ask(no_history=True)
 
-    if len(text) < 2:
+    if len(text) < 2 and not text.isdigit():  # "1" is a valid numbered choice
         return _not_heard(c)
     if c.step == "GREET":
         c.step = "DESCRIBE"
@@ -342,11 +342,23 @@ def _build():
 GRAPH = _build()
 
 
+def _log(c: Conv, role: str, text: str) -> None:
+    import time
+
+    c.transcript.append({"role": role, "text": text, "step": c.step, "lang": c.lang, "at": round(time.time(), 1)})
+
+
 def run_turn(conv: Conv, text: str = "", event: str = "text", lang: str | None = None) -> dict:
+    if event == "text" and text.strip():
+        _log(conv, "user", text.strip())
+    elif event == "silence":
+        _log(conv, "user", "(silence)")
     before = conv.snapshot()
     out = GRAPH.invoke({"conv": conv, "text": text, "event": event, "lang": lang, "last": None, "notes": []})
     c: Conv = out["conv"]
     if not out.get("no_history") and (c.step, c.current_field) != (before["step"], before["current_field"]):
         c.history = (c.history + [before])[-20:]
     c.last_reply, c.last_choices = out["reply"], out.get("choices", [])
+    if event != "resume":
+        _log(c, "cheppu", out["reply"])
     return out

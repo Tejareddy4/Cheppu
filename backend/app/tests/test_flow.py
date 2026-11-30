@@ -70,6 +70,8 @@ def test_pension_flow_correction_edit_and_pdf(client):
         r = say(client, sid, "అవును")
     assert r["step"] == "SUMMARY"
     r = say(client, sid, "అవును")
+    assert r["step"] == "LETTER_LANG"
+    r = say(client, sid, "1")  # letter in my own language
     assert r["step"] == "REVIEW"
     r = say(client, sid, "బాగుంది")
     assert r["step"] == "DONE" and r["letter_ready"]
@@ -82,6 +84,8 @@ def test_pdf_endpoint(client):
     r = say(client, sid, "మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు")
     r = fill_to_summary(client, sid)
     r = say(client, sid, "అవును")
+    assert r["step"] == "LETTER_LANG"
+    r = say(client, sid, "1")  # letter in my own language
     assert r["step"] == "REVIEW"
     r = say(client, sid, "బాగుంది")
     assert r["letter_ready"]
@@ -119,6 +123,8 @@ def test_second_problem_keeps_common_fields(client):
     r = say(client, sid, "పెన్షన్ రావట్లేదు, నల్లా నీళ్ళు కూడా రావట్లేదు")
     r = fill_to_summary(client, sid)
     r = say(client, sid, "అవును")
+    assert r["step"] == "LETTER_LANG"
+    r = say(client, sid, "1")  # letter in my own language
     assert r["step"] == "REVIEW"
     r = say(client, sid, "బాగుంది")
     assert r["step"] == "DONE" and "ఇంకో సమస్య" in r["reply"]
@@ -214,3 +220,23 @@ def test_village_change_refreshes_mandal_and_district(client):
     assert r["step"] == "SUMMARY"
     vals = {f["key"]: f["value"] for f in r["fields"]}
     assert (vals["village"], vals["mandal"], vals["district"]) == ("గూడూరు", "గూడూరు", "తిరుపతి")
+
+
+def test_hindi_letter_language_and_language_switch(client):
+    sid = start(client)["session_id"]
+    for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", "రాములు", "అవును", "లక్ష్మమ్మ", "అవును",
+              "రామాపురం", "అవును", "అవును", "అవును", "అవును"]:
+        r = say(client, sid, t)
+    assert r["step"] == "LETTER_LANG" and {c["value"] for c in r["choices"]} >= {"te-IN", "en-IN", "hi-IN"}
+    r = say(client, sid, "en-IN")  # tap English
+    assert r["step"] == "REVIEW" and r["letter_lang"] == "en-IN"
+    r = say(client, sid, "బాగుంది")
+    assert r["step"] == "DONE"
+    r = client.post(f"/api/session/{sid}/text", json={"text": "", "event": "lang", "lang": "en-IN"}).json()
+    assert r["lang"] == "en-IN" and "English" in r["reply"]
+
+
+def test_english_flow_autodetect(client):
+    sid = start(client)["session_id"]
+    r = say(client, sid, "my mother has not got her pension")
+    assert r["lang"] == "en-IN" and r["step"] == "CONFIRM_TYPE" and "Pension stopped" in r["reply"]

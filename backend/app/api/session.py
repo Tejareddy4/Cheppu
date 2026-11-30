@@ -63,7 +63,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "request_title": rt["title"] if rt else None,
         "lang": c.lang,
         "letter_lang": c.letter_lang,
-        "mock": config.MOCK_MODE,
+        "mock": config.MOCK_MODE or not config.sarvam_ok,  # true -> browser does speech in/out
         "paused": c.paused,
         "deleted": deleted,
         "letter_ready": done,
@@ -101,6 +101,12 @@ def post_text(sid: str, body: TextIn):
     event = body.event if body.event in ("text", "silence", "lang") else "text"
     lang = body.lang if event == "lang" else None
     return turn(load_conv(sid), body.text, event, transcript=redact(body.text) if event == "text" else None, lang=lang)
+
+
+@router.get("/{sid}/transcript")
+def get_transcript(sid: str):
+    c = load_conv(sid)
+    return {"session_id": c.id, "lang": c.lang, "request_type": c.request_type, "fields": c.fields, "turns": c.transcript}
 
 
 @router.delete("/{sid}")
