@@ -91,6 +91,11 @@ export default function Avatar({ status, gesture, speech, happy }) {
       const calm = mq.matches;
       const k = Math.min(1, dt * 7);
       const E = el.current;
+      // React can briefly clear callback refs while replacing the SVG between stages.
+      if (!E.head || !E.body || !E.mouth || !E.teeth || !E.browL || !E.browR || !E.eyeL || !E.eyeR || !E.pupL || !E.pupR) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
 
       if (s !== A.prev) { A.prev = s; A.nextNod = now + rnd(2500, 5500); }
 

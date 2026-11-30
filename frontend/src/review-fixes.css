@@ -56,3 +56,9 @@
 .orb{margin-bottom:max(12px,env(safe-area-inset-bottom))}
 @media(max-height:720px){.stage:not(.stage-start):not(.stage-done) .avatar{height:24vh}.choices{margin-bottom:0}.choice-card{height:clamp(76px,12vh,105px)}.orb{width:clamp(110px,17vh,145px);height:clamp(110px,17vh,145px)}}
 @media(max-width:620px){.stage{box-shadow:none}}
+button,.done-action{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease,background .2s ease}
+button:not(:disabled):active,.done-action:active{transform:scale(.97)}
+button:disabled{cursor:wait;filter:saturate(.7)}
+.lang-btn[aria-pressed=true]{box-shadow:inset 0 0 0 3px #23834c}
+@media(hover:hover){.choice-card:not(:disabled):hover,.lang-btn:not(:disabled):hover,.summary-chip:not(:disabled):hover,.done-action:hover{box-shadow:0 8px 22px #173e3c38;transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){button,.done-action{transition:none}}
