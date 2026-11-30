@@ -22,21 +22,52 @@ def _get_client():
     return _client
 
 
-def _gemini(system: str, user: str, max_tokens: int) -> str:
+_good: dict[str, str] = {}  # chain -> last model that answered; tried first next time
+_cool: dict[str, float] = {}  # model -> time until which it is skipped (429: 10 min, 5xx/timeout: 1 min)
+
+
+def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[dict]:
+    """POST generateContent down a model chain; on overload (429/5xx) or timeout try the next. Returns the parts."""
     import httpx
 
-    r = httpx.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{config.GEMINI_MODEL}:generateContent",
-        headers={"x-goog-api-key": config.GEMINI_API_KEY},
-        json={
-            "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": max_tokens + 2048, "temperature": 0.2},
-        },
-        timeout=40,
-    )
-    r.raise_for_status()
-    parts = r.json()["candidates"][0]["content"]["parts"]
+    key = models[0]
+    import time
+
+    order = list(dict.fromkeys([m for m in [_good.get(key), *models] if m]))
+    ready = [m for m in order if _cool.get(m, 0) < time.time()]
+    if not ready:  # every model is rate limited / down: fail fast (caller falls back) instead of waiting on each
+        raise RuntimeError("all Gemini models cooling down")
+    err: Exception | None = None
+    for model in ready:
+        try:
+            r = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": config.GEMINI_API_KEY},
+                json=body,
+                timeout=timeout,
+            )
+            if r.status_code in (429, 500, 503, 504):
+                raise httpx.HTTPStatusError(f"{model} busy ({r.status_code})", request=r.request, response=r)
+            r.raise_for_status()
+            parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts")
+            if not parts:
+                raise ValueError(f"{model} returned no content")
+            _good[key] = model
+            return parts
+        except (httpx.TimeoutException, httpx.HTTPStatusError, ValueError) as e:
+            err = e
+            status = getattr(getattr(e, "response", None), "status_code", 0)
+            _cool[model] = time.time() + (600 if status == 429 else 60)
+            log.warning("gemini %s unavailable, trying next: %s", model, e)
+    raise RuntimeError(f"all Gemini models failed: {err}")
+
+
+def _gemini(system: str, user: str, max_tokens: int) -> str:
+    parts = gemini_generate(config.GEMINI_MODELS, {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": user}]}],
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": max_tokens + 2048, "temperature": 0.2},
+    })
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 

@@ -1,67 +1,31 @@
 import { useState } from 'react';
+import { letterDownloadUrl } from '../api';
+import { STATUS } from '../languages';
 
-import { tr } from '../languages';
-
-const FILE = 'application-letter.pdf';
-
-function saveBlob(blob) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = FILE;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+const FILE = 'cheppu-letter.pdf';
+function download(blob) {
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = href; a.download = FILE; a.click();
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
 }
 
-export default function DoneActions({ url, checklist, office, lang }) {
-  const [msg, setMsg] = useState('');
-  const lbl = (k) => { const [n, e] = tr(lang, k); return n === e ? e : `${n} / ${e}`; };
-
-  function print() {
-    const w = window.open(url, '_blank');
-    if (!w) return setMsg('పాప్-అప్ అనుమతించండి / Please allow pop-ups');
-    try { w.addEventListener('load', () => w.print()); } catch { /* viewer opened; user can print there */ }
-  }
-
+export default function DoneActions({ url, sessionId, lang }) {
+  const [message, setMessage] = useState('');
+  const labels = STATUS[lang] || STATUS['en-IN'];
   async function share() {
     try {
       const blob = await (await fetch(url)).blob();
       const file = new File([blob], FILE, { type: 'application/pdf' });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: FILE });
-      else saveBlob(blob);
-    } catch (e) {
-      if (e.name !== 'AbortError') setMsg('షేర్ కాలేదు / Could not share');
-    }
+      else download(blob);
+    } catch (error) { if (error.name !== 'AbortError') setMessage('Sharing is unavailable'); }
   }
-
-  return (
-    <section className="done" aria-label="లేఖ / Letter">
-      {url && (
-        <div className="actions">
-          <a className="btn primary" href={url} download={FILE} aria-label={lbl('download')}>
-            {lbl('download')}
-          </a>
-          <button type="button" className="btn" onClick={print} aria-label={lbl('print')}>
-            {lbl('print')}
-          </button>
-          <button type="button" className="btn" onClick={share} aria-label={lbl('share')}>
-            {lbl('share')}
-          </button>
-        </div>
-      )}
-      {msg && <p className="notice" role="alert">{msg}</p>}
-      {office && (
-        <p className="office" lang={lang}>
-          <strong>కార్యాలయం / Office:</strong> {office}
-        </p>
-      )}
-      {checklist?.length > 0 && (
-        <>
-          <h2>తీసుకెళ్ళాల్సినవి / Checklist</h2>
-          <ul className="checklist" lang={lang}>
-            {checklist.map((c, i) => <li key={i}>{c}</li>)}
-          </ul>
-        </>
-      )}
-    </section>
-  );
+  return <div className="done-actions">
+    {url && <>
+      <a className="done-action primary" href={sessionId ? letterDownloadUrl(sessionId) : `${url}?download=1`} aria-label={labels.download}><span>⬇️</span>{labels.download}</a>
+      <button className="done-action" onClick={share} aria-label={labels.share}><span>📤</span>{labels.share}</button>
+      <button className="done-action" onClick={() => { const w = window.open(url, '_blank'); if (w) w.addEventListener('load', () => w.print()); }} aria-label={labels.print}><span>🖨️</span>{labels.print}</button>
+    </>}
+    {message && <p role="alert">{message}</p>}
+  </div>;
 }

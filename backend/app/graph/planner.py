@@ -24,18 +24,25 @@ def _has(low: str, toks: set[str], phrases: list[str]) -> bool:
 def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
     low = text.strip().lower()
     toks = [t for t in _SPLIT.split(low) if t]
-    if not toks or len(toks) > 6:  # long utterances are answers, not commands
+    if not toks:
+        return None
+    if re.search(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+back\b", low):
         return None
     tset = set(toks)
     for kind in ("delete", "restart", "stop", "back", "repeat"):
-        if _has(low, tset, i18n.commands(lang, kind)):
-            return kind
+        for phrase in i18n.commands(lang, kind):
+            p = phrase.lower().strip()
+            if " " in p:  # multi-word phrases (some are stems, e.g. "డేటా తొలగించ") inside a short utterance
+                if p in low and len(toks) <= 6:
+                    return kind
+            elif len(toks) <= 3 and p in tset:
+                return kind
     return None
 
 
 def advance(c: Conv) -> None:
     """Move to the next missing field (confirming heard candidates) or to SUMMARY."""
-    if c.extras.get("self") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
+    if c.extras.get("self") and not c.extras.get("relation") and not c.extras.get("relation_present") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
         c.fields.setdefault("beneficiary_name", c.fields["applicant_name"])
     for key in c.missing():
         kind = field_def(c.request_type, key)["kind"]
@@ -105,16 +112,14 @@ def _on_start(s: TurnState) -> dict:
     c.silences = 0
     c.paused = False
 
-    # Speak-any: follow the language the user actually speaks (STT hint, else script); short replies never switch.
+    # Language is fixed by the user's explicit choice at the start; never switch from what they say.
     notes: list[str] = []
-    if len([t for t in _SPLIT.split(text) if t]) >= 3:
-        notes = _switch_lang(c, s.get("lang") or i18n.detect(text, c.lang))
 
     cmd = detect_command(text, c.lang)
     if cmd == "delete":
         return _ask([i18n.ui(c.lang, "deleted")], say_only=True, deleted=True, no_history=True)
     if cmd == "restart" or text == "__restart__":
-        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang)
+        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript)
         return {"conv": new, **_ask(greet=True, no_history=True)}
     if cmd == "stop":
         c.paused = True
@@ -122,14 +127,14 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "back":
         if not c.history:
             return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
-        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang})
+        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript})
         return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
     if cmd == "repeat":
         if c.last_reply:
             return _ask([c.last_reply], say_only=True, no_history=True, choices=c.last_choices)
         return _ask(no_history=True)
 
-    if len(text) < 2:
+    if len(text) < 2 and not text.isdigit():  # "1" is a valid numbered choice
         return _not_heard(c)
     if c.step == "GREET":
         c.step = "DESCRIBE"
@@ -158,6 +163,8 @@ def _after_classify(s: TurnState) -> dict:
     c, cl = s["conv"], s["classification"]
     if not cl["types"]:
         c.fails += 1
+        if len([t for t in _SPLIT.split(s.get("text", "")) if t]) < 3:  # "hello", "ha": just ask again with an example
+            return _ask(ask_example=True)
         return _ask([i18n.ui(c.lang, "unsupported")])
     _set_type(c, cl["types"][0], cl["types"][1:])
     c.step = "CONFIRM_TYPE"
@@ -167,6 +174,8 @@ def _after_classify(s: TurnState) -> dict:
 def _merge(c: Conv, ext: dict, refresh_implied: bool = False) -> None:
     c.extras.update(ext.get("extras", {}))
     for k, v in ext.get("fields", {}).items():
+        if not v:
+            continue
         if k not in c.fields:
             c.candidates[k] = v
     for k, v in ext.get("implied", {}).items():  # a new village refreshes mandal/district
@@ -179,12 +188,18 @@ def _merge(c: Conv, ext: dict, refresh_implied: bool = False) -> None:
 def _after_extract(s: TurnState) -> dict:
     c, ext = s["conv"], s["extraction"]
     if s.get("extract_mode") == "all":
+        ext["fields"] = {k: v for k, v in ext.get("fields", {}).items() if k in ("since_when", "description")}
         _merge(c, ext)
         return _ask()
     key = c.current_field
     if not ext.get("fields", {}).get(key):
         return _not_heard(c)
     c.candidates.pop(key, None)
+    c.fields.pop(key, None)  # we are collecting this field again: any old value is stale
+    if key == "village" and not ext.get("implied"):
+        for dependent in ("mandal", "district"):
+            c.fields.pop(dependent, None)
+            c.candidates.pop(dependent, None)
     _merge(c, ext, refresh_implied=True)
     c.fails = 0
     if field_def(c.request_type, key)["kind"] in CONFIRM_KINDS:
@@ -250,13 +265,24 @@ def _after_confirm(s: TurnState) -> dict:
             c.fails = 0
             advance(c)
             return _ask()
+        rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
         if it == "no" and not d.get("rest"):
             c.candidates.pop(key, None)
+            if field_def(c.request_type, key)["kind"] == "place":
+                c.extras[f"raw_{key}"] = rejected
             c.step = "COLLECT"
             return _ask([i18n.ui(c.lang, "say_correct")])
-        new_text = d.get("rest") or text  # "no, Seetharampuram" or just the corrected value
-        c.step = "COLLECT"
-        return {"next": "extractor", "extract_mode": "field", "text": new_text}
+        if it == "no":  # "no, Seetharampuram": the rest is the corrected value
+            c.extras[f"raw_{key}"] = rejected
+            c.step = "COLLECT"
+            return {"next": "extractor", "extract_mode": "field", "text": d["rest"]}
+        from app.graph.extractor import validate_candidate
+        correction = validate_candidate(text, key, c)
+        if len(text.split()) <= 4 and correction and not any(w in text.lower().split() for w in no_words(c.lang) | yes_words(c.lang)):
+            c.extras[f"raw_{key}"] = rejected
+            c.step = "COLLECT"
+            return {"next": "extractor", "extract_mode": "field", "text": text}
+        return _not_heard(c)  # unclear: ask the same confirmation again, never save it as the value
 
     if step == "LETTER_LANG":
         if it == "choice" and d["value"] in i18n.LANGS:
@@ -272,8 +298,8 @@ def _after_confirm(s: TurnState) -> dict:
             return _start_edit(c, d["field"]) if d.get("field") else _ask_which(c)
         if step == "SUMMARY":
             if it == "yes":
-                c.step, c.fails = "LETTER_LANG", 0
-                return _ask()
+                c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+                return {"next": "drafter"}
             if it == "no":
                 return _ask_which(c)
             return _not_heard(c)
@@ -342,11 +368,23 @@ def _build():
 GRAPH = _build()
 
 
+def _log(c: Conv, role: str, text: str) -> None:
+    import time
+
+    c.transcript.append({"role": role, "text": text, "step": c.step, "lang": c.lang, "at": round(time.time(), 1)})
+
+
 def run_turn(conv: Conv, text: str = "", event: str = "text", lang: str | None = None) -> dict:
+    if event == "text" and text.strip():
+        _log(conv, "user", text.strip())
+    elif event == "silence":
+        _log(conv, "user", "(silence)")
     before = conv.snapshot()
     out = GRAPH.invoke({"conv": conv, "text": text, "event": event, "lang": lang, "last": None, "notes": []})
     c: Conv = out["conv"]
     if not out.get("no_history") and (c.step, c.current_field) != (before["step"], before["current_field"]):
         c.history = (c.history + [before])[-20:]
     c.last_reply, c.last_choices = out["reply"], out.get("choices", [])
+    if event != "resume":
+        _log(c, "cheppu", out["reply"])
     return out

@@ -5,6 +5,7 @@ mode "field": answer to the question about conv.current_field.
 """
 import logging
 import re
+import difflib
 
 from pydantic import BaseModel
 
@@ -25,7 +26,7 @@ _FILLER_PHRASES = [
 _FILLER_TOKENS = {"అండి", "అండీ", "అని", "గారు", "ది", "ఉంది", "అవుతుంది", "సార్", "sir", "madam", "మేడం", "ji", "జీ"}
 _QTY = r"(?:ఒక|ఒకటి|రెండు|మూడు|నాలుగు|ఐదు|అయిదు|ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|పది|పన్నెండు|గత|కొన్ని|చాలా|\d+)"
 _SINCE = re.compile(
-    rf"((?:{_QTY}\s+)?\S*(?:నెల|సంవత్సర|ఏళ్|ఏండ్|రోజు|వారా|వారం|month|year|week|day)\S*\s+(?:నుంచి|నుండి|నుంచీ|సంది|సందీ|నుంచే))",
+    rf"((?:since\s+|for\s+|from\s+(?:last\s+)?)(?:\w+\s+)?(?:months?|years?|weeks?|days?)|(?:{_QTY}\s+)?\S*(?:నెల|సంవత్సర|ఏళ్|ఏండ్|రోజు|వారా|వారం|month|year|week|day)\S*\s+(?:నుంచి|నుండి|నుంచీ|సంది|సందీ|నుంచే))",
     re.I,
 )
 _RELATIONS = {
@@ -54,29 +55,83 @@ def latest_value(text: str) -> str:
 
 def clean_value(text: str) -> str:
     s = " " + latest_value(text) + " "
+    for p in ("my name is", "our village is", "her name is", "his name is", "her", "his", "मेरा नाम", "गाँव", "మండలం", "జిల్లా", "మండలము"):
+        s = re.sub(rf"(?i)(^|\s){re.escape(p)}(\s|$)", " ", s)
     for p in _FILLER_PHRASES:
         s = re.sub(rf"(?i)(^|\s){re.escape(p)}(\s|$)", " ", s)
     toks = [t for t in s.split() if t.lower() not in _FILLER_TOKENS]
     return " ".join(toks).strip()
 
 
-def _place(kind: str, raw: str, out: dict) -> str:
-    row = village_match.match(kind, raw)
+def _place(kind: str, raw: str, out: dict, lang: str = "te-IN") -> str:
+    row = village_match.match(kind, raw, lang)
     if not row:
         return raw
     out.setdefault("matched", {})[kind] = True
+    col = kind if lang == "te-IN" else f"{kind}_en"
     if kind == "village":  # a known village also tells us mandal and district (still read back)
-        out["implied"] = {"mandal": row["mandal"], "district": row["district"]}
-    return row[kind]
+        out["implied"] = {k: row[k if lang == "te-IN" else f"{k}_en"] for k in ("mandal", "district")}
+    return row[col]
+
+
+def _place_unless_rejected(key: str, val: str, out: dict, conv: Conv) -> str:
+    """Fuzzy-match a place, unless it would give back the exact place the user just rejected; then keep their words."""
+    rejected = conv.extras.get(f"raw_{key}")
+    tmp: dict = {}
+    matched = _place(key, val, tmp, conv.lang)
+    if rejected and matched == rejected:
+        return val
+    for k, v in tmp.items():
+        out.setdefault(k, {}).update(v) if isinstance(v, dict) else out.__setitem__(k, v)
+    return matched
+
+
+def validate_candidate(value: str, key: str, conv: Conv) -> str | None:
+    """Shared gate for all extracted COLLECT candidates; return cleaned value or None."""
+    value = value.strip()
+    if not value:
+        return None
+    # Split on spaces/punctuation only: \w drops Indic vowel signs and would chop Telugu words into letters.
+    toks = [w for w in _SPLIT.split(value.lower()) if w]
+    kind = next((f["kind"] for f in conv.field_defs() if f["key"] == key), "free")
+    if not toks or (sum(ch.isalpha() for ch in value) < 2 and kind != "number"):
+        return None
+    if value.lower().strip(" .!?।") in {"ఊఁ", "హ్మ్", "హ్మ్ హ్మ్", "umm", "hmm", "hmm hmm", "uh", "uhh"}:
+        return None
+    reject = set(w.lower() for group in ("yes", "no", "fine") for w in i18n.words(conv.lang, group))
+    if set(toks) & reject:
+        return None
+    from app.graph.planner import detect_command
+    if detect_command(value, conv.lang):
+        return None
+    change = [w.lower() for code in (conv.lang, "en-IN", "hi-IN") for w in i18n.pack(code)["words"].get("change", [])]
+    if any(w in toks for w in change):
+        return None
+    q = [w.lower() for w in _SPLIT.split(conv.last_reply) if len(w) > 1]
+    overlap = len(set(toks) & set(q)) / max(1, len(set(toks)))
+    if overlap >= .60:
+        return None
+    if kind == "free" and len(toks) > 30:
+        return " ".join(value.split()[:30])
+    limit = 5 if kind == "name" else 4 if kind == "place" else 30
+    if len(toks) > limit:
+        return None
+    return value
 
 
 def _description_extras(text: str, rtype: str) -> dict:
     extras = {"original": text}
     toks = _SPLIT.split(text)
     rel = next((_RELATIONS[t] for t in toks if t in _RELATIONS), None)
+    if not rel and re.search(r"\b(mother|father|mom|dad|wife|husband|grandmother|grandfather)\b|माँ|पिता|माता", text, re.I):
+        extras["relation_present"] = "1"
     if rel:
         extras["relation"] = rel
-    elif rtype == "pension_stopped" and any(t in ("నాకు", "నాకి") for t in toks):
+    elif rtype == "pension_stopped" and (
+        any(t in ("నాకు", "నాకి", "నేను") for t in toks)
+        or re.search(r"\b(i am|i'm|my pension|i have|i don't get|i do not get)\b", text, re.I)
+        or re.search(r"मुझे|मेरी पेंशन", text)
+    ):
         extras["self"] = "1"
     if rtype == "water_or_streetlight_complaint":
         light = any(w in text.lower() for w in _LIGHT_WORDS)
@@ -84,7 +139,7 @@ def _description_extras(text: str, rtype: str) -> dict:
     return extras
 
 
-def extract_all_rules(text: str, rtype: str) -> dict:
+def extract_all_rules(text: str, rtype: str, lang: str = "te-IN") -> dict:
     out: dict = {"fields": {}, "extras": _description_extras(text, rtype)}
     m = _SINCE.search(text)
     if m:
@@ -93,10 +148,41 @@ def extract_all_rules(text: str, rtype: str) -> dict:
     if vm:
         raw = vm.group(1) or vm.group(2)
         if raw not in ("మా", "మన"):
-            out["fields"]["village"] = _place("village", raw, out)
+            out["fields"]["village"] = _place("village", raw, out, lang)
     out["fields"]["description"] = text.strip()
     return out
 
+
+
+_TELUGU_NUM = {"సున్నా": 0, "ఒకటి": 1, "ఒక": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5, "ఆరు": 6, "ఏడు": 7, "ఎనిమిది": 8, "తొమ్మిది": 9, "పది": 10, "ఇరవై": 20, "ముప్పై": 30, "నలభై": 40, "యాభై": 50, "అరవై": 60, "డెబ్బై": 70, "ఎనభై": 80, "తొంభై": 90}
+_EN_NUM = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
+
+def _survey_number(text: str) -> str | None:
+    s = re.sub(r"(?i)\bsurvey\s+number\b|సర్వే\s*నంబర్", " ", latest_value(text)).strip()
+    digits = re.findall(r"\d+", s)
+    if digits:
+        return "/".join(digits)
+    s = re.sub(r"(?i)\b(?:by|bai)\b|బై|[/]", " / ", s)
+    parts = [p for p in re.split(r"\s*/\s*", s) if p.strip()]
+    def parse(part: str) -> str | None:
+        toks = re.findall(r"[A-Za-z]+|[\u0c00-\u0c7f]+", part.lower())
+        words = _EN_NUM | _TELUGU_NUM
+        vals = [words[t] for t in toks if t in words]
+        if not vals:
+            return None
+        # Conventional spoken grouping: one twenty three -> 123; one hundred twenty three -> 123.
+        if len(vals) >= 2 and vals[0] < 10 and vals[1] >= 20:
+            n = vals[0] * 100 + sum(vals[1:])
+        elif "hundred" in toks:
+            n = (vals[0] if vals else 1) * 100 + sum(vals[1:])
+        elif any(t in ("నూట", "వంద") for t in toks):
+            n = 100 + sum(vals)
+        else:
+            n = sum(vals)
+        return str(n)
+    nums = [parse(p) for p in parts]
+    nums = [n for n in nums if n is not None]
+    return "/".join(nums) if nums else None
 
 def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
     fd = field_def(rtype, key)
@@ -107,12 +193,14 @@ def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
         if key == "description" and text.strip(" .।").lower() in nothing:
             val = conv.extras.get("original") or "-"
     elif fd["kind"] == "number":
-        nums = re.findall(r"\d+", latest_value(text))
-        val = "/".join(nums) if nums else clean_value(text)
+        val = _survey_number(text)
     else:
         val = clean_value(text)
         if fd["kind"] == "place" and val:
-            val = _place(key, val, out)
+            val = village_match._clean(val)
+            val = _place_unless_rejected(key, val, out, conv)
+    if val:
+        val = validate_candidate(val, key, conv)
     if val:
         out["fields"][key] = val
     return out
@@ -125,7 +213,7 @@ class LLMExtraction(BaseModel):
     issue_kind: str | None = None  # "water" | "streetlight" for complaints
 
 
-def _extract_llm(text: str, rtype: str, keys: list[str]) -> dict:
+def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", conv: Conv | None = None) -> dict:
     defs = [field_def(rtype, k) for k in keys]
     spec = "\n".join(f"- {d['key']}: {d['label_en']} (e.g. {d['example']})" for d in defs)
     system = (
@@ -140,10 +228,18 @@ def _extract_llm(text: str, rtype: str, keys: list[str]) -> dict:
     for k in keys:
         v = (r.fields.get(k) or "").strip()
         if v:
-            out["fields"][k] = _place(k, v, out) if field_def(rtype, k)["kind"] == "place" else v
+            rule_v = extract_field_rules(text, rtype, k, Conv(id="llm-ground", request_type=rtype, current_field=k)) if k in keys else {"fields": {}}
+            source = latest_value(text).lower()
+            grounded = any(difflib.SequenceMatcher(None, v.lower(), part.lower()).ratio() >= .5 for part in re.findall(r"\w+", text) + [text])
+            if field_def(rtype, k)["kind"] == "free":
+                continue
+            if not grounded:
+                v = rule_v.get("fields", {}).get(k, "")
+            if v:
+                out["fields"][k] = _place_unless_rejected(k, v, out, conv) if field_def(rtype, k)["kind"] == "place" and conv else v
     if r.relation:
         out["extras"]["relation"] = r.relation
-    if r.is_self:
+    if r.is_self and out["extras"].get("relation") is None:
         out["extras"]["self"] = "1"
     if r.issue_kind:
         out["extras"]["issue_kind"] = "light" if r.issue_kind == "streetlight" else "water"
@@ -152,20 +248,36 @@ def _extract_llm(text: str, rtype: str, keys: list[str]) -> dict:
 
 def extract(text: str, conv: Conv, mode: str) -> dict:
     rtype = conv.request_type
-    rules = extract_all_rules(text, rtype) if mode == "all" else extract_field_rules(text, rtype, conv.current_field, conv)
+    raw_key = conv.current_field if mode == "field" and conv.current_field in ("village", "mandal", "district") and conv.extras.get(f"raw_{conv.current_field}") else None
+    rules = extract_all_rules(text, rtype, conv.lang) if mode == "all" else extract_field_rules(text, rtype, conv.current_field, conv)
     if not config.USE_LLM:
+        if raw_key:
+            conv.extras.pop(f"raw_{raw_key}", None)
         return rules
     keys = [f["key"] for f in conv.field_defs()] if mode == "all" else [conv.current_field]
     try:
-        got = _extract_llm(text, rtype, keys)
+        got = _extract_llm(text, rtype, keys, conv.lang, conv)
     except Exception as e:
         log.warning("extractor LLM failed, using rules: %s", e)
+        if raw_key:
+            conv.extras.pop(f"raw_{raw_key}", None)
         return rules
+    if raw_key:
+        conv.extras.pop(f"raw_{raw_key}", None)
     # LLM wins on fields; rules keep extras (original text etc.) the LLM did not set.
-    rules["extras"].update(got["extras"])
+    rules["extras"].update({k: v for k, v in got["extras"].items() if k != "self" or rules["extras"].get("self")})
     if mode == "all":
         got["fields"].setdefault("description", text.strip())
-    rules["fields"] = got["fields"] or rules["fields"]
+    for k, v in got["fields"].items():
+        if field_def(rtype, k)["kind"] == "free":
+            continue  # retain the speaker's original words from the rules path
+        accepted = validate_candidate(v, k, conv)
+        if accepted:
+            rules["fields"][k] = accepted
+    if mode == "field" and rules["fields"].get(conv.current_field):
+        rules["fields"][conv.current_field] = validate_candidate(rules["fields"][conv.current_field], conv.current_field, conv)
+        if not rules["fields"][conv.current_field]:
+            rules["fields"].pop(conv.current_field, None)
     for k in ("matched", "implied"):
         if k in got:
             rules[k] = got[k]
