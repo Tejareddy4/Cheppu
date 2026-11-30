@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl } from './api';
-import { LANGS, STATUS } from './languages';
+import { LANGS, STATUS, guideFor } from './languages';
 import Avatar from './components/Avatar';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
@@ -22,6 +22,7 @@ const iconForType = (value) => {
 function Orb({ status, level = 0, onClick, disabled, start = false, label }) {
   return <button type="button" className={`orb orb-${status}${start ? ' orb-start' : ''}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
     {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">{status === 'speaking' ? '🔊' : '🎙️'}</span>}
+    <small aria-hidden="true">{label}</small>
   </button>;
 }
 
@@ -31,10 +32,12 @@ export default function App() {
   const [level, setLevel] = useState(0);
   const [takeOpen, setTakeOpen] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
-  const [fullscreenTried, setFullscreenTried] = useState(false);
+  const [audioPrimed, setAudioPrimed] = useState(false);
   const [pdfFailed, setPdfFailed] = useState(false);
   const [speech, setSpeech] = useState('');
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [typedAnswer, setTypedAnswer] = useState('');
   const levelRef = useRef(0);
   const languageTriggerRef = useRef(null);
   const languagePickerRef = useRef(null);
@@ -78,9 +81,8 @@ export default function App() {
   }, [languagePickerOpen]);
 
   function onFirstPointer() {
-    if (fullscreenTried) return;
-    setFullscreenTried(true);
-    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    if (audioPrimed) return;
+    setAudioPrimed(true);
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) { try { const context = new Ctx(); context.resume?.().catch(() => {}); } catch {} }
     navigator.wakeLock?.request?.('screen').catch(() => {});
@@ -88,14 +90,17 @@ export default function App() {
   const action = () => { onFirstPointer(); s.onMic(); };
   const choose = (value) => { onFirstPointer(); s.choose(value); };
   const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
-  const rootClick = (e) => { if (e.target.closest('button, a, details, iframe, input, .debug, .language-switcher')) return; action(); };
   let typeIcon = '📄';
   if (data?.request_type) typeIcon = TYPE_ICONS[data.request_type] || iconForType(data.request_type);
   const confirmedField = data?.fields?.find((f) => f.value && !f.confirmed) || data?.fields?.filter((f) => f.value).at(-1);
   const fieldIcon = confirmedField?.key;
   const labels = STATUS[s.lang] || STATUS['en-IN'];
+  const guide = guideFor(s.lang);
+  const micLabel = guide[status] || guide.idle;
+  const micAction = status === 'listening' ? guide.stop : status === 'speaking' ? guide.skip : status === 'paused' ? guide.continue : status === 'thinking' ? guide.thinking : guide.tap;
+  const submitTyped = (e) => { e.preventDefault(); const answer = typedAnswer.trim(); if (!answer) return; setTypedAnswer(''); setTyping(false); s.sendText(answer); };
 
-  return <main className="app" data-phase={phase} onPointerUp={rootClick}>
+  return <main className="app" data-phase={phase}>
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
       {sessionId && <button ref={languageTriggerRef} type="button" className="corner globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label="Change language" aria-expanded={languagePickerOpen}>🌐</button>}
       {sessionId && languagePickerOpen && <div ref={languagePickerRef} className="language-switcher" role="dialog" aria-modal="true" aria-label="Choose language">
@@ -107,12 +112,14 @@ export default function App() {
       {!sessionId && !s.loading ? <>
         <div className="brand"><span lang="te">చెప్పు</span></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
+        <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
         <div className="lang-grid" role="group" aria-label="Choose language">
           {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
         </div>
       </> : s.loading ? <div className="loader" aria-label="Loading" /> : s.needsTap ? <>
         <Avatar status={status} gesture={s.gesture} speech={s.speech} />
-        <Orb status="idle" start onClick={action} label="Continue" />
+        <p className="status-guide" role="status">{guide.continue}</p>
+        <Orb status="idle" start onClick={action} label={guide.continue} />
       </> : <>
         <div className="step-dots" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n <= stepNumber(step) ? 'active' : ''} />)}</div>
         {done ? <>
@@ -129,10 +136,20 @@ export default function App() {
         </> : <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} />
           <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p>
-          {s.micError && <div className="mic-error" role="alert">🚫 🎙️</div>}
+          {s.micError && <div className="mic-error" role="alert">{guide.micError}</div>}
           {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
           {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}>{isYesNo ? (i ? '✗' : '✓') : c.label}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : step === 'REVIEW' ? (i ? '✏️' : '✓') : iconForType(c.value)}</span>{!isYesNo && <small>{step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small>}</button>)}</div> : null}
-          <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={status === 'listening' ? 'Stop listening' : status === 'speaking' ? 'Interrupt speech' : 'Speak'} />
+          <div className="voice-controls">
+            <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
+            <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={micAction} />
+            <button type="button" className="type-toggle" onClick={() => { if (!typing) s.pauseForTyping(); setTyping((open) => !open); }} aria-expanded={typing}>⌨️ {guide.type}</button>
+          </div>
+          {typing && <form className="type-panel" onSubmit={submitTyped}>
+            <button type="button" className="type-panel-close" onClick={() => setTyping(false)} aria-label="Close typed answer">×</button>
+            <label htmlFor="typed-answer">{guide.type}</label>
+            <textarea id="typed-answer" value={typedAnswer} onChange={(e) => setTypedAnswer(e.target.value)} placeholder={guide.placeholder} rows="3" autoFocus />
+            <button type="submit" disabled={!typedAnswer.trim() || status === 'thinking'}>{guide.send}</button>
+          </form>}
           {s.banner && <button className="retry" onClick={(e) => { e.stopPropagation(); s.retry(); }}>Retry</button>}
         </>}
       </>}

@@ -336,6 +336,12 @@ export function useVoiceSession() {
     if (status === 'idle' || status === 'paused') listen();
   }
 
+  function pauseForTyping() {
+    interrupt();
+    setNeedsTap(false);
+    setStatus('idle');
+  }
+
   function sendText(text, event = 'text') {
     if (liveModeRef.current) {
       live.interrupt();
@@ -389,6 +395,7 @@ export function useVoiceSession() {
     data, sessionId, status, heard, loading, banner, micError, needsTap, lang, gesture, speech, level: rec.level,
     srMissing: !!data?.mock && !SR,
     onMic,
+    pauseForTyping,
     choose: (value) => sendText(value, 'text'),
     sendText,
     silence: () => sendText('', 'silence'),
