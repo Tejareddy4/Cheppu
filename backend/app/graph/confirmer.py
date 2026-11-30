@@ -50,7 +50,8 @@ def interpret(text: str, conv: Conv) -> dict:
     if conv.step in ("SUMMARY", "REVIEW") and any(w.lower() in low for w in i18n.words(L, "change")):
         return {"intent": "change", "field": detect_field(t, conv)}
 
-    if choices and len(toks) <= 3:
+    numbered_step = (conv.step in ("DESCRIBE", "CONFIRM_TYPE") and conv.fails >= 2) or (conv.step == "COLLECT" and conv.current_field in ("village", "mandal", "district") and conv.fails >= 2)
+    if choices and numbered_step and len(toks) <= 3:
         nums = i18n.numbers(L)
         for x in toks:
             if x in nums and nums[x] <= len(choices):

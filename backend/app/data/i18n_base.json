@@ -1,0 +1,252 @@
+{
+  "te-IN": {
+    "name": "తెలుగు", "name_en": "Telugu",
+    "ui": {
+      "greeting": "నమస్కారం. మీ సమస్య ఏంటో చెప్పండి.",
+      "ask_problem": "మీ సమస్య ఏంటో చెప్పండి.",
+      "example_problem": "ఉదాహరణకు: 'మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు'.",
+      "not_heard": "సరిగ్గా వినపడలేదు, మళ్ళీ చెప్పండి.",
+      "unsupported": "క్షమించండి, ఈ రకమైన లేఖను చెప్పు ఇంకా రాయలేదు. ప్రస్తుతం పెన్షన్ ఆగిపోవడం, నీరు లేదా వీధి దీపం ఫిర్యాదు, భూమి రికార్డు సవరణ లేఖలు మాత్రమే రాయగలను.",
+      "stopped": "సరే, ఆపేశాను. మీ వివరాలు దాచి ఉంచాను. మళ్ళీ మొదలుపెట్టడానికి మైక్ నొక్కండి.",
+      "silent_pause": "మీరు మాట్లాడలేదు. ఇప్పటికి ఆపుతున్నాను, మీ వివరాలు దాచి ఉంచాను. తర్వాత మైక్ నొక్కి కొనసాగించండి.",
+      "deleted": "మీ వివరాలు అన్నీ తొలగించాను. ధన్యవాదాలు.",
+      "yes": "అవును", "no": "కాదు",
+      "confirm_type": "మీ సమస్య: {title}. దీని కోసం లేఖ రాయమంటారా? అవును లేదా కాదు చెప్పండి.",
+      "or_choose": "లేదా ఇవాటిలో ఒకటి ఎంచుకోండి:",
+      "numbered_suffix": "నంబర్ చెప్పండి లేదా బటన్ నొక్కండి.",
+      "example_prefix": "ఉదాహరణకు: {example}.",
+      "confirm_value": "{label}: {value}. సరేనా? అవును లేదా కాదు చెప్పండి.",
+      "summary": "మీరు చెప్పిన వివరాలు: {summary} అన్నీ సరిగ్గా ఉన్నాయా? ఏదైనా మార్చాలంటే, ఉదాహరణకు 'ఊరు పేరు మార్చాలి' అని చెప్పండి.",
+      "all_ok": "అన్నీ సరే",
+      "change_label": "{label} మార్చాలి",
+      "letter_lang_question": "లేఖ ఏ భాషలో రాయాలి?",
+      "review": "మీ లేఖ సిద్ధమైంది. {readback} ఏమైనా మార్చాలా?",
+      "review_ok": "సరిపోతుంది, PDF ఇవ్వండి",
+      "review_change": "మార్చాలి",
+      "done": "మీ లేఖ PDF సిద్ధంగా ఉంది. దీనిని {office} లో ఇవ్వండి. వెంట ఈ పత్రాలు తీసుకువెళ్ళండి: {docs} ఈ కార్యాలయం, పత్రాల వివరాలు నమూనా మాత్రమే, ఒకసారి సరిచూసుకోండి.",
+      "second_problem": "మీరు ఇంకో సమస్య కూడా చెప్పారు: {title}. దాని కోసం కూడా లేఖ రాయమంటారా?",
+      "new_letter": "కొత్త లేఖ",
+      "ok": "సరే.",
+      "say_correct": "సరే, సరైనది చెప్పండి.",
+      "lets_change": "సరే, {label} మార్చుదాం.",
+      "which_change": "ఏది మార్చాలో చెప్పండి.",
+      "go_back": "సరే, వెనక్కి వెళ్దాం.",
+      "first_question": "ఇదే మొదటి ప్రశ్న.",
+      "welcome_back": "మళ్ళీ స్వాగతం.",
+      "thanks": "సరే. ధన్యవాదాలు.",
+      "lets_write": "సరే, {title} లేఖ రాద్దాం.",
+      "network_error": "నెట్‌వర్క్ సమస్య వచ్చింది.",
+      "readback": "ఈ లేఖ {office}కి. రాసేది {name}. విషయం: {subject}. ఇందులో మీరు చెప్పినవి: {since}, {description}. చివరగా సమస్యను పరిష్కరించమని వినయంగా కోరాము.",
+      "language_switched": "సరే, {language}లో మాట్లాడతాను."
+    },
+    "letter": {
+      "from": "పంపువారు:", "to": "స్వీకర్త:", "date": "తేదీ:", "subject": "విషయం:", "salutation": "అయ్యా / అమ్మా,",
+      "enclosures": "జతపరచినవి:", "yours": "ఇట్లు,", "signature": "సంతకం:", "thumb": "వేలిముద్ర",
+      "sample_note": "కార్యాలయం మరియు జతపరచవలసిన పత్రాల వివరాలు నమూనా మాత్రమే (SAMPLE - verify before use). ఈ లేఖను \"చెప్పు\" సహాయంతో తయారు చేశారు.",
+      "from_line2": "{village} గ్రామం, {mandal} మండలం,", "from_line3": "{district} జిల్లా.",
+      "to_village": "{village} గ్రామం", "to_mandal": "{mandal} మండలం", "to_district": "{district} జిల్లా.",
+      "relation_phrase": "నా {relation} ", "issue_water": "నీటి సరఫరా సమస్య", "issue_light": "వీధి దీపాలు వెలగని సమస్య", "issue_generic": "సమస్య"
+    },
+    "words": {
+      "yes": ["అవును", "అవునండి", "ఔను", "ఔనండి", "అవ్", "హా", "హాఁ", "హాన్", "ఆ", "ఆఁ", "సరే", "సరేనండి", "సరి", "సరిగ్గా", "కరెక్ట్", "కరెక్టే", "ఓకే", "జీ", "కావాలి", "రాయండి", "రాయి"],
+      "no": ["కాదు", "కాదండి", "లేదు", "లేదండి", "వద్దు", "వద్దండి", "నో", "నహీ", "తప్పు", "కాద్", "లే"],
+      "fine": ["బాగుంది", "సరిపోతుంది", "చాలు", "అంతే", "పర్వాలేదు", "బాగా"],
+      "change": ["మార్చ", "సరిచేయ", "తప్పుగా"],
+      "numbers": {"ఒకటి": 1, "ఒకటో": 1, "మొదటి": 1, "మొదటిది": 1, "రెండు": 2, "రెండో": 2, "రెండోది": 2, "మూడు": 3, "మూడో": 3, "మూడోది": 3, "నాలుగు": 4, "ఐదు": 5, "ఆరు": 6, "ఏడు": 7, "ఎనిమిది": 8, "తొమ్మిది": 9, "పది": 10, "పదకొండు": 11},
+      "nothing_more": ["ఏమీ లేదు", "లేదు", "అంతే", "ఏం లేదు", "ఏమి లేదు", "అంతే అండి", "లేదండి"],
+      "commands": {
+        "delete": ["నా డేటా తొలగించు", "డేటా తొలగించండి", "డేటా డిలీట్", "వివరాలు తొలగించు"],
+        "restart": ["మొదటి నుంచి", "మొదటినుంచి", "మళ్ళీ మొదలు", "మళ్లీ మొదలు", "కొత్తగా మొదలు"],
+        "stop": ["ఆపు", "ఆపండి", "ఆపేయ్", "ఆపేయండి", "ఆగు", "ఆగండి"],
+        "back": ["వెనక్కి", "వెనక్కు", "వెనుకకు"],
+        "repeat": ["మళ్ళీ చెప్పు", "మళ్లీ చెప్పు", "మళ్ళీ చెప్పండి", "మళ్లీ చెప్పండి", "ఇంకోసారి", "అర్థం కాలేదు", "మళ్ళా చెప్పు"]
+      },
+      "field_aliases": {
+        "village": ["ఊరు", "ఊరి", "గ్రామ"], "mandal": ["మండల"], "district": ["జిల్లా", "జిల్ల"],
+        "survey_number": ["సర్వే", "నంబర్"], "since_when": ["ఎప్పటి", "నుంచి", "తేదీ", "కాలం"],
+        "location_detail": ["వీధి", "ప్రాంతం", "గల్లీ"],
+        "beneficiary_name": ["అమ్మ పేరు", "నాన్న పేరు", "వారి పేరు", "పెన్షన్ పొందే", "లబ్ధిదారు", "అమ్మ", "నాన్న"],
+        "applicant_name": ["నా పేరు", "నాపేరు", "మీ పేరు", "దరఖాస్తు", "పేరు"],
+        "description": ["వివరాలు", "వివరం", "సమస్య"]
+      }
+    },
+    "types": {
+      "pension_stopped": {
+        "title": "పెన్షన్ ఆగిపోవడం",
+        "keywords": ["పెన్షన్", "పింఛన్", "పింఛను", "పెన్షను", "ఆసరా", "వృద్ధాప్య", "వితంతు", "వికలాంగ"],
+        "office": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం (SAMPLE - verify before use)",
+        "documents": ["పెన్షన్ కార్డు / మంజూరు పత్రం ప్రతి (SAMPLE - verify before use)", "పెన్షన్ పొందే వారి గుర్తింపు కార్డు ప్రతి (SAMPLE - verify before use)", "బ్యాంకు / పోస్టాఫీసు పాస్‌బుక్ మొదటి పేజీ ప్రతి (SAMPLE - verify before use)"],
+        "subject": "{beneficiary_name} గారి పెన్షన్ {since_when} రాకపోవడం గురించి",
+        "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {relation_phrase}{beneficiary_name} గారికి {since_when} పెన్షన్ రావడం లేదు.\n\nసమస్య వివరాలు: {description}\n\nకావున, తమరు దయచేసి ఈ విషయం విచారించి, ఆగిపోయిన పెన్షన్‌ను మళ్ళీ అందేలా తగిన చర్యలు తీసుకోవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+        "fields": {
+          "applicant_name": {"label": "మీ పేరు", "question": "మీ పూర్తి పేరు చెప్పండి.", "example": "రాములు"},
+          "beneficiary_name": {"label": "పెన్షన్ పొందే వారి పేరు", "question": "పెన్షన్ ఎవరికి రావాలి? వారి పేరు చెప్పండి.", "example": "లక్ష్మమ్మ"},
+          "village": {"label": "గ్రామం", "question": "మీ ఊరు పేరు చెప్పండి.", "example": "రామాపురం"},
+          "mandal": {"label": "మండలం", "question": "మీ మండలం పేరు చెప్పండి.", "example": "శంకర్‌పల్లి"},
+          "district": {"label": "జిల్లా", "question": "మీ జిల్లా పేరు చెప్పండి.", "example": "రంగారెడ్డి"},
+          "since_when": {"label": "ఎప్పటి నుంచి", "question": "పెన్షన్ ఎప్పటి నుంచి రావడం లేదు?", "example": "రెండు నెలల నుంచి"},
+          "description": {"label": "వివరాలు", "question": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?", "example": "బ్యాంకులో డబ్బులు జమ కావడం లేదు"}
+        }
+      },
+      "water_or_streetlight_complaint": {
+        "title": "నీటి సరఫరా / వీధి దీపం ఫిర్యాదు",
+        "keywords": ["నీళ్ళు", "నీళ్లు", "నీరు", "నల్లా", "నల్ల", "బోరు", "బోర్", "మంచినీళ్ళు", "పైప్", "వీధి దీపం", "వీధిదీపం", "దీపాలు", "లైట్", "లైట్లు", "బత్తి", "కరెంట్ స్తంభం"],
+        "office": "గ్రామ పంచాయతీ కార్యదర్శి గారు, గ్రామ పంచాయతీ కార్యాలయం (SAMPLE - verify before use)",
+        "documents": ["సమస్య ఉన్న ప్రదేశం ఫోటో, ఉంటే (SAMPLE - verify before use)", "దరఖాస్తుదారు చిరునామా రుజువు ప్రతి (SAMPLE - verify before use)"],
+        "subject": "{village} గ్రామంలో {issue_phrase} గురించి ఫిర్యాదు",
+        "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. మా గ్రామంలోని {location_detail} వద్ద {since_when} {issue_phrase} ఉంది.\n\nసమస్య వివరాలు: {description}\n\nకావున, తమరు దయచేసి ఈ సమస్యను పరిశీలించి, త్వరగా పరిష్కరించవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+        "fields": {
+          "applicant_name": {"label": "మీ పేరు", "question": "మీ పూర్తి పేరు చెప్పండి.", "example": "రాములు"},
+          "village": {"label": "గ్రామం", "question": "మీ ఊరు పేరు చెప్పండి.", "example": "రామాపురం"},
+          "mandal": {"label": "మండలం", "question": "మీ మండలం పేరు చెప్పండి.", "example": "శంకర్‌పల్లి"},
+          "district": {"label": "జిల్లా", "question": "మీ జిల్లా పేరు చెప్పండి.", "example": "రంగారెడ్డి"},
+          "location_detail": {"label": "ఏ వీధి / ప్రాంతం", "question": "సమస్య ఏ వీధిలో లేదా ఏ ప్రాంతంలో ఉంది?", "example": "గుడి దగ్గర వీధి"},
+          "since_when": {"label": "ఎప్పటి నుంచి", "question": "ఈ సమస్య ఎప్పటి నుంచి ఉంది?", "example": "పది రోజుల నుంచి"},
+          "description": {"label": "వివరాలు", "question": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?", "example": "నల్లాలో నీళ్ళు రావడం లేదు"}
+        }
+      },
+      "land_record_correction": {
+        "title": "భూమి రికార్డు సవరణ",
+        "keywords": ["భూమి", "భూమికి", "పొలం", "పొలము", "జమీన్", "పట్టా", "పట్టాదార్", "పాస్ బుక్", "పాస్‌బుక్", "పహాణి", "ధరణి", "సర్వే", "రికార్డు", "అడంగల్"],
+        "office": "తహసీల్దార్ గారు, తహసీల్దార్ కార్యాలయం (SAMPLE - verify before use)",
+        "documents": ["పట్టాదార్ పాస్‌బుక్ ప్రతి (SAMPLE - verify before use)", "పహాణి / అడంగల్ ప్రతి (SAMPLE - verify before use)", "దరఖాస్తుదారు గుర్తింపు కార్డు ప్రతి (SAMPLE - verify before use)"],
+        "subject": "సర్వే నంబర్ {survey_number} భూమి రికార్డు సవరణ గురించి",
+        "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {village} గ్రామంలోని సర్వే నంబర్ {survey_number} భూమి రికార్డులో {since_when} తప్పు ఉంది.\n\nసరిచేయవలసిన వివరాలు: {description}\n\nకావున, తమరు దయచేసి రికార్డులను పరిశీలించి, తగిన సవరణ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+        "fields": {
+          "applicant_name": {"label": "మీ పేరు", "question": "మీ పూర్తి పేరు చెప్పండి.", "example": "రాములు"},
+          "village": {"label": "గ్రామం", "question": "భూమి ఉన్న ఊరు పేరు చెప్పండి.", "example": "రామాపురం"},
+          "mandal": {"label": "మండలం", "question": "మండలం పేరు చెప్పండి.", "example": "శంకర్‌పల్లి"},
+          "district": {"label": "జిల్లా", "question": "జిల్లా పేరు చెప్పండి.", "example": "రంగారెడ్డి"},
+          "survey_number": {"label": "సర్వే నంబర్", "question": "భూమి సర్వే నంబర్ చెప్పండి.", "example": "123 బై 4"},
+          "since_when": {"label": "ఎప్పటి నుంచి", "question": "రికార్డులో తప్పు ఎప్పటి నుంచి ఉంది?", "example": "గత సంవత్సరం నుంచి"},
+          "description": {"label": "ఏమి సరిచేయాలి", "question": "రికార్డులో ఏమి తప్పుగా ఉంది, ఏమి సరిచేయాలి?", "example": "నా పేరు తప్పుగా ఉంది"}
+        }
+      }
+    }
+  },
+  "en-IN": {
+    "name": "English", "name_en": "English",
+    "ui": {
+      "greeting": "Hello. Tell me what your problem is.",
+      "ask_problem": "Tell me what your problem is.",
+      "example_problem": "For example: 'My mother has not got her pension for two months'.",
+      "not_heard": "I couldn't hear that properly, please say it again.",
+      "unsupported": "Sorry, Cheppu cannot write this kind of letter yet. Right now I can only write letters for: pension stopped, water or streetlight complaint, land record correction.",
+      "stopped": "OK, I've stopped. Your details are saved. Press the mic to start again.",
+      "silent_pause": "You didn't speak. I'm pausing for now, your details are saved. Press the mic later to continue.",
+      "deleted": "I've deleted all your details. Thank you.",
+      "yes": "Yes", "no": "No",
+      "confirm_type": "Your problem: {title}. Shall I write a letter for this? Say yes or no.",
+      "or_choose": "Or choose one of these:",
+      "numbered_suffix": "Say the number or press a button.",
+      "example_prefix": "For example: {example}.",
+      "confirm_value": "{label}: {value}. Is that right? Say yes or no.",
+      "summary": "Here is what you told me: {summary} Is everything correct? To change something, say for example 'change the village name'.",
+      "all_ok": "All correct",
+      "change_label": "Change {label}",
+      "letter_lang_question": "In which language should the letter be written?",
+      "review": "Your letter is ready. {readback} Do you want to change anything?",
+      "review_ok": "It's fine, give me the PDF",
+      "review_change": "Change something",
+      "done": "Your letter PDF is ready. Give it to {office}. Take these documents with you: {docs} The office and document details are only samples, please check them once.",
+      "second_problem": "You also mentioned another problem: {title}. Shall I write a letter for that too?",
+      "new_letter": "New letter",
+      "ok": "OK.",
+      "say_correct": "OK, tell me the correct one.",
+      "lets_change": "OK, let's change {label}.",
+      "which_change": "Tell me what to change.",
+      "go_back": "OK, let's go back.",
+      "first_question": "This is the first question.",
+      "welcome_back": "Welcome back.",
+      "thanks": "OK. Thank you.",
+      "lets_write": "OK, let's write the {title} letter.",
+      "network_error": "There was a network problem.",
+      "readback": "This letter is to {office}. Written by {name}. Subject: {subject}. It says: {since}, {description}. At the end we politely asked them to solve the problem.",
+      "language_switched": "OK, I'll talk in {language}."
+    },
+    "letter": {
+      "from": "From:", "to": "To:", "date": "Date:", "subject": "Subject:", "salutation": "Respected Sir / Madam,",
+      "enclosures": "Enclosures:", "yours": "Yours faithfully,", "signature": "Signature:", "thumb": "Thumb impression",
+      "sample_note": "Office and enclosure details are samples only (SAMPLE - verify before use). This letter was prepared with the help of \"Cheppu\".",
+      "from_line2": "{village} village, {mandal} mandal,", "from_line3": "{district} district.",
+      "to_village": "{village} village", "to_mandal": "{mandal} mandal", "to_district": "{district} district.",
+      "relation_phrase": "my {relation} ", "issue_water": "drinking water supply problem", "issue_light": "streetlights not working problem", "issue_generic": "problem"
+    },
+    "words": {
+      "yes": ["yes", "yeah", "yep", "ok", "okay", "correct", "right", "sure", "haan", "ha", "ji", "theek", "fine"],
+      "no": ["no", "nope", "not", "wrong", "nahi", "incorrect"],
+      "fine": ["fine", "good", "ok", "okay", "enough", "perfect", "great", "done"],
+      "change": ["change", "correct it", "edit", "modify", "wrong"],
+      "numbers": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "one": 1, "first": 1, "two": 2, "second": 2, "three": 3, "third": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11},
+      "nothing_more": ["nothing", "nothing more", "that's all", "thats all", "no", "nothing else"],
+      "commands": {
+        "delete": ["delete my data", "delete my details", "erase my data"],
+        "restart": ["start again", "restart", "start over", "from the beginning"],
+        "stop": ["stop", "pause"],
+        "back": ["back", "go back", "previous question"],
+        "repeat": ["repeat", "say again", "say that again", "didn't understand", "pardon"]
+      },
+      "field_aliases": {
+        "village": ["village", "gaon", "town"], "mandal": ["mandal", "taluk", "block", "tehsil"], "district": ["district", "zilla"],
+        "survey_number": ["survey", "number"], "since_when": ["since", "when", "date"],
+        "location_detail": ["street", "area", "lane", "location"],
+        "beneficiary_name": ["mother's name", "father's name", "beneficiary", "pensioner", "mother", "father"],
+        "applicant_name": ["my name", "applicant", "name"],
+        "description": ["details", "description", "problem"]
+      }
+    },
+    "types": {
+      "pension_stopped": {
+        "title": "Pension stopped",
+        "keywords": ["pension", "pinchan", "aasara", "old age", "widow"],
+        "office": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office (SAMPLE - verify before use)",
+        "documents": ["Copy of pension card / sanction order (SAMPLE - verify before use)", "Copy of the pensioner's ID card (SAMPLE - verify before use)", "Copy of the first page of bank / post office passbook (SAMPLE - verify before use)"],
+        "subject": "Regarding the pension of {beneficiary_name} not received {since_when}",
+        "body": "I am {applicant_name}, a resident of {village} village, {mandal} mandal, {district} district. {relation_phrase}{beneficiary_name} has not received the pension {since_when}.\n\nDetails of the problem: {description}\n\nI therefore humbly request you to look into this matter and take the necessary steps to restore the pension.",
+        "fields": {
+          "applicant_name": {"label": "Your name", "question": "Please tell me your full name.", "example": "Ramulu"},
+          "beneficiary_name": {"label": "Pensioner's name", "question": "Who should get the pension? Tell me their name.", "example": "Lakshmamma"},
+          "village": {"label": "Village", "question": "Tell me your village name.", "example": "Ramapuram"},
+          "mandal": {"label": "Mandal", "question": "Tell me your mandal name.", "example": "Shankarpally"},
+          "district": {"label": "District", "question": "Tell me your district name.", "example": "Rangareddy"},
+          "since_when": {"label": "Since when", "question": "Since when has the pension not come?", "example": "for two months"},
+          "description": {"label": "Details", "question": "Anything more you want to say about the problem?", "example": "money is not credited in the bank"}
+        }
+      },
+      "water_or_streetlight_complaint": {
+        "title": "Water supply / streetlight complaint",
+        "keywords": ["water", "pani", "tap", "borewell", "pipe", "streetlight", "street light", "light", "lights", "batti", "pole"],
+        "office": "Gram Panchayat Secretary, Gram Panchayat Office (SAMPLE - verify before use)",
+        "documents": ["Photo of the problem location, if any (SAMPLE - verify before use)", "Copy of the applicant's address proof (SAMPLE - verify before use)"],
+        "subject": "Complaint about the {issue_phrase} in {village} village",
+        "body": "I am {applicant_name}, a resident of {village} village, {mandal} mandal, {district} district. There has been a {issue_phrase} near {location_detail} in our village {since_when}.\n\nDetails of the problem: {description}\n\nI therefore humbly request you to look into this problem and resolve it quickly.",
+        "fields": {
+          "applicant_name": {"label": "Your name", "question": "Please tell me your full name.", "example": "Ramulu"},
+          "village": {"label": "Village", "question": "Tell me your village name.", "example": "Ramapuram"},
+          "mandal": {"label": "Mandal", "question": "Tell me your mandal name.", "example": "Shankarpally"},
+          "district": {"label": "District", "question": "Tell me your district name.", "example": "Rangareddy"},
+          "location_detail": {"label": "Street / area", "question": "In which street or area is the problem?", "example": "the street near the temple"},
+          "since_when": {"label": "Since when", "question": "Since when is this problem there?", "example": "for ten days"},
+          "description": {"label": "Details", "question": "Anything more you want to say about the problem?", "example": "no water in the tap"}
+        }
+      },
+      "land_record_correction": {
+        "title": "Land record correction",
+        "keywords": ["land", "zameen", "patta", "passbook", "pahani", "dharani", "survey", "record", "adangal", "ror", "khata"],
+        "office": "Tahsildar, Tahsildar Office (SAMPLE - verify before use)",
+        "documents": ["Copy of pattadar passbook (SAMPLE - verify before use)", "Copy of pahani / adangal (SAMPLE - verify before use)", "Copy of the applicant's ID card (SAMPLE - verify before use)"],
+        "subject": "Regarding correction of the land record for survey number {survey_number}",
+        "body": "I am {applicant_name}, a resident of {village} village, {mandal} mandal, {district} district. There has been a mistake {since_when} in the land record of survey number {survey_number} in {village} village.\n\nDetails to be corrected: {description}\n\nI therefore humbly request you to verify the records and make the necessary correction.",
+        "fields": {
+          "applicant_name": {"label": "Your name", "question": "Please tell me your full name.", "example": "Ramulu"},
+          "village": {"label": "Village", "question": "Tell me the village where the land is.", "example": "Ramapuram"},
+          "mandal": {"label": "Mandal", "question": "Tell me the mandal name.", "example": "Shankarpally"},
+          "district": {"label": "District", "question": "Tell me the district name.", "example": "Rangareddy"},
+          "survey_number": {"label": "Survey number", "question": "Tell me the survey number of the land.", "example": "123 by 4"},
+          "since_when": {"label": "Since when", "question": "Since when is the record wrong?", "example": "since last year"},
+          "description": {"label": "What to correct", "question": "What is wrong in the record, and what should be corrected?", "example": "my name is spelled wrong"}
+        }
+      }
+    }
+  }
+}

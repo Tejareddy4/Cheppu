@@ -63,7 +63,7 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
         if ex or c.fails >= 1:
             text += " " + i18n.ui(L, "example_prefix", example=fd["example"])
         if many_fails and field_def(c.request_type, c.current_field)["kind"] == "place":
-            names = village_match.choices(c.current_field, c.fields.get("village"))
+            names = village_match.choices(c.current_field, c.fields.get("village"), c.lang)
             return text + " " + _numbered(L, names), [{"label": n, "value": n} for n in names]
         return text, []
 
