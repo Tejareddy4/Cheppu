@@ -1,15 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import * as api from '../api';
-import { useRecorder, playEarcon } from './useRecorder';
-import { DEFAULT_LANG, bcp, iso2, STATUS } from '../languages';
-import { useLiveVoice } from './useLiveVoice';
+import { useRecorder } from './useRecorder';
+import { DEFAULT_LANG, bcp, iso2 } from '../languages';
 
 const KEY = 'cheppu_session_id';
 const LANG_KEY = 'cheppu_lang';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR_NO_SPEECH_MS = 8000;
 const CONFIRM_STEPS = ['CONFIRM_VALUE', 'CONFIRM_TYPE'];
-const LIVE_LANGS = ['te-IN', 'hi-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'en-IN'];
 
 // Avatar gesture for a new reply: laugh when the letter is ready, shake when not heard / user said no
 // (same confirm step asked again), nod when a confirmation moved the flow forward.
@@ -60,15 +58,6 @@ function listenSR(srRef, lang) {
   });
 }
 
-// True when most words of what was "heard" are words Cheppu itself just said (speaker -> mic echo).
-function isEcho(heard, lastReply) {
-  const words = (t) => t.toLowerCase().split(/[\s,.!?;:।]+/).filter(Boolean);
-  const h = words(heard);
-  if (h.length < 3) return false;
-  const said = new Set(words(lastReply));
-  return h.filter((w) => said.has(w)).length / h.length >= 0.6;
-}
-
 export function useVoiceSession() {
   const [data, setData] = useState(null); // last TurnResponse
   const [sessionId, setSessionId] = useState(null);
@@ -79,7 +68,6 @@ export function useVoiceSession() {
   const [needsTap, setNeedsTap] = useState(false); // resumed session waiting for a user gesture
   const [lang, setLang] = useState(langStore.get); // current conversation language
   const [gesture, setGesture] = useState(null); // { type: nod | shake | laugh, id } for the avatar
-  const [heard, setHeard] = useState(false); // local end-of-speech fired: show "…" until the reply arrives
 
   const rec = useRecorder();
   // Everything async reads state through refs so closures from older renders stay correct.
@@ -95,31 +83,6 @@ export function useVoiceSession() {
   const speech = useRef({ audio: null, synth: false, boundaryAt: 0 });
   const gestureId = useRef(0);
   const quietRef = useRef(false); // skip the gesture for the next reply (language switch re-asks the same step)
-  const liveModeRef = useRef(false);
-  const liveAllowed = new URLSearchParams(window.location.search).get('live') !== '0';
-  const liveToolWait = useRef(null);
-  const live = useLiveVoice({
-    speech,
-    onStatus: setStatus,
-    onLevel: (value) => { rec.level.current = value; },
-    onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current && dataRef.current?.step !== 'DONE') listen(); },
-    onTool: async (call, respond) => {
-      clearTimeout(liveToolWait.current);
-      const utterance = (call.args?.utterance || '').trim();
-      // Echo guard: Live sometimes hears its own voice or our "say this" instruction. Never send that as the user's answer.
-      if (!utterance || /say exactly this text/i.test(utterance) || isEcho(utterance, dataRef.current?.reply || '')) {
-        respond({ say: '' });
-        return;
-      }
-      try {
-        const resp = await api.sendText(sidRef.current, utterance, 'text', undefined, false);
-        await apply(resp, ++runRef.current, false);
-        respond({ say: resp.reply, step: resp.step, choices: (resp.choices || []).map((c) => c.label) });
-      } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }
-    },
-  });
-  const liveRef = useRef(live);
-  liveRef.current = live;
 
   function changeLang(l) {
     if (!l) return;
@@ -127,8 +90,6 @@ export function useVoiceSession() {
     langStore.set(l);
     setLang(l);
   }
-
-  useEffect(() => { if (status !== 'thinking') setHeard(false); }, [status]);
 
   useEffect(() => { document.documentElement.lang = iso2(lang); }, [lang]);
 
@@ -188,7 +149,6 @@ export function useVoiceSession() {
     stopPlayRef.current?.();
     srRef.current?.abort();
     rec.cancel();
-    liveRef.current?.close(); liveModeRef.current = false;
   }
 
   async function listen() {
@@ -202,25 +162,13 @@ export function useVoiceSession() {
         out = await listenSR(srRef, langRef.current);
       } else {
         setStatus('listening');
-        out = await rec.record({
-          onEnd: () => { // instant "got it" before the upload starts
-            if (run !== runRef.current) return;
-            playEarcon();
-            setHeard(true);
-            setStatus('thinking');
-            setGesture({ type: 'nod', id: ++gestureId.current });
-          },
-        });
+        out = await rec.record();
       }
       if (run !== runRef.current || out.cancelled) return;
       const id = sidRef.current;
       if (out.text) send(() => api.sendText(id, out.text, 'text'));
       else if (out.blob) send(() => api.sendAudio(id, out.blob));
-      else send(async () => {
-        const resp = await api.sendText(id, '', 'silence');
-        const labels = STATUS[langRef.current] || STATUS['en-IN'];
-        return { ...resp, error: 'stt_failed', reply: labels.didNotHear };
-      });
+      else send(() => api.sendText(id, '', 'silence'));
     } catch (e) {
       if (run !== runRef.current) return;
       setStatus('idle');
@@ -229,7 +177,7 @@ export function useVoiceSession() {
   }
 
   // ---- turn handling -----------------------------------------------------
-  async function apply(resp, run, speak = true) {
+  async function apply(resp, run) {
     mockRef.current = !!resp.mock;
     const g = quietRef.current ? null : pickGesture(dataRef.current, resp);
     quietRef.current = false;
@@ -247,12 +195,11 @@ export function useVoiceSession() {
       sidRef.current = resp.session_id;
       setSessionId(resp.session_id);
     }
-    setStatus(speak ? 'speaking' : (liveModeRef.current ? 'thinking' : 'idle'));
-    if (speak && !liveModeRef.current) await play(resp);
+    setStatus('speaking');
+    await play(resp);
     if (run !== runRef.current) return;
     if (resp.deleted) return setStatus('idle');
     if (resp.paused) return setStatus('paused');
-    if (liveModeRef.current) return;
     setStatus('idle');
     if (resp.step !== 'DONE') listen();
   }
@@ -280,13 +227,7 @@ export function useVoiceSession() {
     }
     if (run !== runRef.current) return;
     redoRef.current = null; // drop any retained audio blob
-    if (liveAllowed && LIVE_LANGS.includes(resp.lang) && resp.session_id && !liveModeRef.current) {
-      try {
-        const token = await api.getLive(resp.session_id);
-        if (token.enabled && await live.start(token, resp.reply, resp.session_id)) liveModeRef.current = true;
-      } catch { /* retain HTTP voice fallback */ }
-    }
-    await apply(resp, run, !liveModeRef.current);
+    await apply(resp, run);
   }
 
   async function resume() {
@@ -321,35 +262,14 @@ export function useVoiceSession() {
   function onMic() {
     if (needsTap) {
       setNeedsTap(false);
-      if (liveModeRef.current) { live.say(dataRef.current?.reply || ''); return; }
-      if (liveAllowed && LIVE_LANGS.includes(langRef.current) && sidRef.current) {
-        api.getLive(sidRef.current).then(async (token) => {
-          if (token.enabled && await live.start(token, dataRef.current?.reply || '', sidRef.current)) liveModeRef.current = true;
-          else apply(dataRef.current, ++runRef.current);
-        }).catch(() => apply(dataRef.current, ++runRef.current));
-        return;
-      }
       return apply(dataRef.current, ++runRef.current);
     }
-    if (status === 'listening') return liveModeRef.current ? live.pause() : mockRef.current ? srRef.current?.stop() : rec.stop();
-    if (status === 'speaking') return liveModeRef.current ? live.interrupt() : stopPlayRef.current?.(); // skip speech, continue loop
+    if (status === 'listening') return mockRef.current ? srRef.current?.stop() : rec.stop();
+    if (status === 'speaking') return stopPlayRef.current?.(); // skip speech, continue loop
     if (status === 'idle' || status === 'paused') listen();
   }
 
   function sendText(text, event = 'text') {
-    if (liveModeRef.current) {
-      live.interrupt();
-      setNeedsTap(false);
-      const run = ++runRef.current;
-      setStatus('thinking'); setBanner(false);
-      const id = sidRef.current;
-      api.sendText(id, text, event).then(async (resp) => {
-        if (run !== runRef.current) return;
-        await apply(resp, run, false);
-        live.say(resp.reply || '');
-      }).catch(() => { if (run === runRef.current) { setBanner(true); setStatus('idle'); } });
-      return;
-    }
     interrupt();
     setNeedsTap(false);
     const id = sidRef.current;
@@ -386,7 +306,7 @@ export function useVoiceSession() {
   }
 
   return {
-    data, sessionId, status, heard, loading, banner, micError, needsTap, lang, gesture, speech, level: rec.level,
+    data, sessionId, status, loading, banner, micError, needsTap, lang, gesture, speech,
     srMissing: !!data?.mock && !SR,
     onMic,
     choose: (value) => sendText(value, 'text'),

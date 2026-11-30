@@ -214,38 +214,3 @@ def test_village_change_refreshes_mandal_and_district(client):
     assert r["step"] == "SUMMARY"
     vals = {f["key"]: f["value"] for f in r["fields"]}
     assert (vals["village"], vals["mandal"], vals["district"]) == ("గూడూరు", "గూడూరు", "తిరుపతి")
-
-
-def test_letter_is_in_chosen_language(client):
-    sid = start(client)["session_id"]
-    for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", "రాములు", "అవును", "లక్ష్మమ్మ", "అవును",
-              "రామాపురం", "అవును", "అవును", "అవును", "అవును"]:
-        r = say(client, sid, t)
-    assert r["step"] == "REVIEW" and r["letter_lang"] == "te-IN"
-
-
-def test_language_never_switches_by_itself(client):
-    sid = start(client)["session_id"]  # Telugu session
-    r = say(client, sid, "my mother has not got her pension for two months")
-    assert r["lang"] == "te-IN" and r["step"] == "CONFIRM_TYPE"
-    assert "పెన్షన్" in r["reply"]  # still answered in Telugu
-
-
-def test_english_session_stays_english(client):
-    sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
-    r = say(client, sid, "మా అమ్మకు పెన్షన్ రావడం లేదు")
-    assert r["lang"] == "en-IN" and "Pension" in r["reply"]
-
-
-def test_precision_rules_from_real_session(client):
-    sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
-    r = say(client, sid, "Hello hello")
-    assert r["step"] == "DESCRIBE" and "Sorry" not in r["reply"]  # a greeting is not an "unsupported request"
-    say(client, sid, "my mother has not got her pension")
-    say(client, sid, "yes")
-    r = say(client, sid, "Teja Swaroop Reddy")
-    assert r["step"] == "CONFIRM_VALUE"
-    r = say(client, sid, "the weather is nice today")  # unclear: re-ask, never store it as the name
-    assert r["step"] == "CONFIRM_VALUE" and "Teja Swaroop Reddy" in r["reply"]
-    r = say(client, sid, "అవునండి కరెక్టే")  # Telugu yes inside an English session
-    assert r["step"] == "COLLECT" and value(r, "applicant_name") == "Teja Swaroop Reddy"

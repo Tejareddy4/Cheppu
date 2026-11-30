@@ -43,21 +43,19 @@ function mouthLevel(A, sp, now) {
   if (now - A.mouthAt < 70) return A.level;
   const secs = (now - A.mouthAt) / 1000;
   A.mouthAt = now;
-  const an = sp.audio ? tap(A, sp.audio) : sp.analyser || null;
+  const an = sp.audio ? tap(A, sp.audio) : null;
   if (an) {
     an.getFloatTimeDomainData(A.buf);
     let sum = 0;
     for (let i = 0; i < A.buf.length; i++) sum += A.buf[i] * A.buf[i];
     const db = 20 * Math.log10(Math.sqrt(sum / A.buf.length) + 1e-9);
-    if (sp) sp.level = Math.min(1, Math.sqrt(sum / A.buf.length) * 7);
     A.peak = Math.max(db, A.peak - 8 * Math.min(secs, 0.5), -45);
     const rel = db - A.peak;
-    A.level = db < -48 || (sp.audio && sp.audio.paused) ? 0 : rel > -4 ? 2 : rel > -12 ? 1 : 0;
+    A.level = db < -48 || sp.audio.paused ? 0 : rel > -4 ? 2 : rel > -12 ? 1 : 0;
   } else {
     const word = now - sp.boundaryAt < 160;
     const r = Math.random();
     A.level = word ? (r < 0.6 ? 2 : 1) : r < 0.25 ? 0 : r < 0.65 ? 1 : 2;
-    if (sp) sp.level = now - sp.boundaryAt < 180 ? 0.55 : 0.08;
   }
   return A.level;
 }

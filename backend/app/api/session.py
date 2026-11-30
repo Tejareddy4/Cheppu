@@ -18,7 +18,6 @@ class TextIn(BaseModel):
     text: str = ""
     event: str = "text"  # "text" | "silence" | "lang"
     lang: str | None = None  # with event "lang": switch the conversation language
-    speak: bool = True  # false for Gemini Live turns: Live speaks, so skip server TTS
 
 
 class SessionIn(BaseModel):
@@ -39,14 +38,14 @@ def _progress(c: Conv) -> float:
     return _PROGRESS.get(c.step, 0.0)
 
 
-def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool = True) -> dict:
+def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None) -> dict:
     rt = i18n.rtype(c.lang, c.request_type) if c.request_type else None
     done = c.step == "DONE" and c.letter is not None and not deleted
     if done:
         from app.services import pdf
 
         pdf.make_pdf(c.id, c.letter)
-    audio = tts.speak(reply, c.lang) if speak else None
+    audio = tts.speak(reply, c.lang)
     return {
         "session_id": c.id,
         "step": c.step,
@@ -64,7 +63,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "request_title": rt["title"] if rt else None,
         "lang": c.lang,
         "letter_lang": c.letter_lang,
-        "mock": config.MOCK_MODE or not config.sarvam_ok,  # true -> browser does speech in/out
+        "mock": config.MOCK_MODE,
         "paused": c.paused,
         "deleted": deleted,
         "letter_ready": done,
@@ -75,14 +74,14 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
     }
 
 
-def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool = True) -> dict:
+def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None) -> dict:
     out = run_turn(c, redact(text), event, lang if lang in i18n.LANGS else None)
     c = out["conv"]
     if out.get("deleted"):
         store.delete(c.id)
         return respond(c, out["reply"], [], transcript, deleted=True)
     store.save(c.id, c.model_dump_json())
-    return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak)
+    return respond(c, out["reply"], out.get("choices", []), transcript)
 
 
 @router.post("")
@@ -101,13 +100,7 @@ def get_session(sid: str):
 def post_text(sid: str, body: TextIn):
     event = body.event if body.event in ("text", "silence", "lang") else "text"
     lang = body.lang if event == "lang" else None
-    return turn(load_conv(sid), body.text, event, transcript=redact(body.text) if event == "text" else None, lang=lang, speak=body.speak)
-
-
-@router.get("/{sid}/transcript")
-def get_transcript(sid: str):
-    c = load_conv(sid)
-    return {"session_id": c.id, "lang": c.lang, "request_type": c.request_type, "fields": c.fields, "turns": c.transcript}
+    return turn(load_conv(sid), body.text, event, transcript=redact(body.text) if event == "text" else None, lang=lang)
 
 
 @router.delete("/{sid}")
