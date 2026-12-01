@@ -32,7 +32,6 @@ export default function App() {
   const [takeOpen, setTakeOpen] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [audioPrimed, setAudioPrimed] = useState(false);
-  const [pdfFailed, setPdfFailed] = useState(false);
   const [speech, setSpeech] = useState('');
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -98,7 +97,7 @@ export default function App() {
   const micLabel = guide[status] || guide.idle;
   const micAction = status === 'listening' ? guide.stop : status === 'speaking' ? guide.skip : status === 'paused' ? guide.continue : status === 'thinking' ? guide.thinking : guide.tap;
   const submitTyped = (e) => { e.preventDefault(); const answer = typedAnswer.trim(); if (!answer) return; setTypedAnswer(''); setTyping(false); s.sendText(answer); };
-  const newConversation = () => { setTyping(false); setTypedAnswer(''); setLanguagePickerOpen(false); setDeleteArmed(false); setPdfFailed(false); s.startFresh(); };
+  const newConversation = () => { setTyping(false); setTypedAnswer(''); setLanguagePickerOpen(false); setDeleteArmed(false); s.startFresh(); };
 
   return <main className="app" data-phase={phase}>
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
@@ -126,7 +125,7 @@ export default function App() {
         {done ? <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} happy />
           <p className="caption" aria-live="polite" lang={s.lang}>{labels.letterReady}</p>
-          {url && !pdfFailed ? <iframe className="pdf-preview" title="Letter preview" src={url} onError={() => setPdfFailed(true)} /> : <div className="document-icon" aria-hidden="true">📄</div>}
+          {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open letter PDF"><span aria-hidden="true">📄</span><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></a> : <div className="document-icon" aria-hidden="true">📄</div>}
           <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
           <div className="done-tools">
             <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { setSpeech(data.reply); window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
@@ -139,7 +138,7 @@ export default function App() {
           <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p>
           {s.micError && <div className="mic-error" role="alert">{guide.micError}</div>}
           {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
-          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}>{isYesNo ? (i ? '✗' : '✓') : c.label}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : step === 'REVIEW' ? (i ? '✏️' : '✓') : iconForType(c.value)}</span>{!isYesNo && <small>{step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small>}</button>)}</div> : null}
+          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? (i ? '✗' : '✓') : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : step === 'REVIEW' ? (i ? '✏️' : '✓') : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
           <div className="voice-controls">
             <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
             <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={micAction} />

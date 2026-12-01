@@ -107,3 +107,20 @@ button:disabled{cursor:wait;filter:saturate(.7)}
 .choice-card small{font-size:clamp(17px,3.6vw,20px);line-height:1.2}
 @media(min-width:700px) and (min-height:760px){.stage:not(.stage-start):not(.stage-done){justify-content:center}.stage:not(.stage-start):not(.stage-done) .voice-controls{margin-top:clamp(32px,5vh,62px)}.stage:not(.stage-start):not(.stage-done) .step-dots{position:absolute;top:8px}}
 @media(max-height:720px){.voice-controls .orb{width:108px;height:108px;min-width:108px;min-height:108px}.stage:not(.stage-start):not(.stage-done) .avatar{height:clamp(140px,22vh,200px)}.caption{font-size:clamp(19px,4.6vw,24px);padding:9px 12px}}
+
+.choice-card.yes small,.choice-card.no small{font-size:clamp(18px,4vw,22px);font-weight:800}
+.answer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
+.answer span{font-size:clamp(38px,8vw,48px)}
+.answer small{font-size:clamp(18px,4vw,22px);font-weight:750;line-height:1.2}
+.summary-chip{padding:8px;min-height:72px;overflow:visible}
+.summary-chip span{flex:none;font-size:24px}
+.summary-chip b{font-size:clamp(15px,3.8vw,18px);line-height:1.2;white-space:normal;display:block;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.letter-preview{width:min(100%,500px);min-height:118px;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;border:2px solid #176c63;border-radius:18px;background:#fffdf4;color:#164b42;text-align:center;text-decoration:none;box-shadow:0 5px 18px #173e3c20}
+.letter-preview span{font-size:48px;line-height:1}
+.letter-preview strong{min-width:0;font-size:clamp(18px,4.5vw,23px);line-height:1.2;overflow-wrap:anywhere}
+.letter-preview small{align-self:flex-end;font-size:13px;font-weight:800}
+.stage-done .done-action{min-height:76px}
+.stage-done .take{order:1}
+.stage-done .done-tools{position:static;inset:auto;order:2;width:100%;display:flex;justify-content:space-between;gap:10px;margin-top:4px;pointer-events:auto}
+.stage-done .done-tools .corner{position:static;inset:auto;flex:none}
+@media(max-height:720px){.letter-preview{min-height:86px}.stage-done .done-action{min-height:66px}.stage-done .avatar{height:clamp(115px,17vh,150px)}}
