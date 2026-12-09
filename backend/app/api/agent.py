@@ -9,9 +9,11 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
 from app import config
+from app.api.admin import SearchIn
+from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.state import Conv
-from app.services import i18n, rag, store
+from app.services import ai, i18n, rag, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -62,3 +64,12 @@ def agent_ask(body: AskIn, x_agent_token: str | None = Header(default=None)):
     _auth(x_agent_token)
     lang = body.lang if body.lang in i18n.LANGS else i18n.DEFAULT
     return {"say": rag.answer(redact(body.question), lang)}
+
+
+@router.post("/kb/search")
+def kb_search(body: SearchIn, x_api_key: str | None = Header(default=None), x_agent_token: str | None = Header(default=None)):
+    """Knowledge base search for outside AI models/agents. Header X-API-Key (from /admin) or X-Agent-Token."""
+    if not (ai.kb_key_ok(x_api_key) or (config.AGENT_TOKEN and x_agent_token and secrets.compare_digest(x_agent_token, config.AGENT_TOKEN))):
+        raise HTTPException(401, "bad API key")
+    return admin_kb_search(body)
+

@@ -10,7 +10,7 @@ from app.graph.drafter import drafter_node
 from app.graph.extractor import extractor_node
 from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
-from app.services import i18n
+from app.services import i18n, store
 
 _SPLIT = re.compile(r"[\s,.!?;:।]+")
 _COMMON = ("applicant_name", "village", "mandal", "district", "mobile")
@@ -55,6 +55,30 @@ def advance(c: Conv) -> None:
         c.current_field, c.step = key, "COLLECT"
         return
     c.current_field, c.step = None, "SUMMARY"
+
+
+def _load_household(c: Conv) -> bool:
+    """After the mobile number is confirmed: if people are saved on it, ask which one this form is for."""
+    mobile = c.fields.get("mobile", "-")
+    if mobile == "-":
+        return False
+    try:
+        c.members = store.members(mobile)
+    except Exception:  # the form must still work if the profile store is down
+        c.members = []
+    if not c.members:
+        return False
+    c.current_field, c.step, c.fails = None, "MEMBER", 0
+    return True
+
+
+def _prefill(c: Conv) -> None:
+    m = next((m for m in c.members if m["id"] == c.member_id), None)
+    keys = {f["key"] for f in c.field_defs()}
+    for k, v in (m or {}).get("details", {}).items():
+        if k in keys and k not in c.fields and v:
+            c.fields[k] = v
+            c.candidates.pop(k, None)
 
 
 def _ask(notes: list[str] | None = None, **kw) -> dict:
@@ -149,7 +173,7 @@ def _on_start(s: TurnState) -> dict:
     if c.step == "COLLECT":
         if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
             return _not_heard(c)
-        if c.current_field == "mobile" and set(_SPLIT.split(text.lower())) & no_words(c.lang):  # no WhatsApp
+        if c.current_field == "mobile" and set(_SPLIT.split(text.lower())) & no_words(c.lang):  # no mobile: no WhatsApp, no saved profile
             c.fields["mobile"] = "-"
             advance(c)
             return _ask(notes)
@@ -269,6 +293,8 @@ def _after_confirm(s: TurnState) -> dict:
         if it == "yes":
             c.fields[key] = c.candidates.pop(key)
             c.fails = 0
+            if key == "mobile" and _load_household(c):
+                return _ask()
             advance(c)
             return _ask()
         rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
@@ -289,6 +315,21 @@ def _after_confirm(s: TurnState) -> dict:
             c.step = "COLLECT"
             return {"next": "extractor", "extract_mode": "field", "text": text}
         return _not_heard(c)  # unclear: ask the same confirmation again, never save it as the value
+
+    if step == "MEMBER":
+        if it == "choice" and str(d["value"]).startswith("member:"):
+            which = d["value"].split(":", 1)[1]
+            notes = []
+            if which != "new" and which.isdigit() and int(which) < len(c.members):
+                c.member_id = c.members[int(which)]["id"]
+                _prefill(c)
+                notes = [i18n.ui(c.lang, "member_loaded", name=c.members[int(which)]["name"])]
+            else:
+                c.member_id = None
+            c.fails = 0
+            advance(c)
+            return _ask(notes)
+        return _not_heard(c)
 
     if step == "LETTER_LANG":
         if it == "choice" and d["value"] in i18n.LANGS:
@@ -324,6 +365,7 @@ def _after_confirm(s: TurnState) -> dict:
             c.request_type, c.fields, c.candidates, c.letter, c.letter_lang = nxt, keep, {}, None, None
             orig = c.extras.get("original", "")
             c.extras = {"original": orig}
+            _prefill(c)
             if nxt == "water_or_streetlight_complaint":
                 light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి", "बत्ती", "लाइट"))
                 c.extras["issue_kind"] = "light" if light else "water"

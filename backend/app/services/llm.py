@@ -41,8 +41,12 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
     ready = [m for m in order if _cool.get(m, 0) < time.time()]
     if not ready:
         raise GeminiQuotaError("Gemini model cooling down")
+    from app.services import ai
+
+    job = ai.job_for(models)
     err: Exception | None = None
     for model in ready:
+        t0 = time.monotonic()
         try:
             r = httpx.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -57,16 +61,22 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
                 except ValueError:
                     delay = 600
                 _cool[model] = time.time() + delay
+                ai.record(job, model, t0, False)
                 raise GeminiQuotaError(f"{model} quota exceeded")
             if r.status_code in (500, 503, 504):
                 raise httpx.HTTPStatusError(f"{model} busy ({r.status_code})", request=r.request, response=r)
             r.raise_for_status()
-            parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts")
+            data = r.json()
+            use = data.get("usageMetadata") or {}
+            ai.record(job, model, t0, True, use.get("promptTokenCount", 0), use.get("candidatesTokenCount", 0) + use.get("thoughtsTokenCount", 0))
+            parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts")
             if not parts:
                 raise ValueError(f"{model} returned no content")
             _good[key] = model
             return parts
         except (httpx.TimeoutException, httpx.HTTPStatusError, ValueError) as e:
+            if not isinstance(e, ValueError):  # ValueError = answered but empty; already logged as a call
+                ai.record(job, model, t0, False)
             err = e
             status = getattr(getattr(e, "response", None), "status_code", 0)
             _cool[model] = time.time() + 60
@@ -84,9 +94,19 @@ def _gemini(system: str, user: str, max_tokens: int, models: list[str] | None = 
 
 
 def _claude(system: str, user: str, max_tokens: int) -> str:
-    msg = _get_client().messages.create(
-        model=config.ANTHROPIC_MODEL, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}]
-    )
+    import time
+
+    from app.services import ai
+
+    t0 = time.monotonic()
+    try:
+        msg = _get_client().messages.create(
+            model=config.ANTHROPIC_MODEL, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": user}]
+        )
+    except Exception:
+        ai.record("claude", config.ANTHROPIC_MODEL, t0, False)
+        raise
+    ai.record("claude", config.ANTHROPIC_MODEL, t0, True, msg.usage.input_tokens, msg.usage.output_tokens)
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 

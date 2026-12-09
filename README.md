@@ -100,7 +100,9 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 ## Backend: submission, WhatsApp, RAG, phone line
 
 - **Speaking pace by age.** Gemini Live guesses an age band from the voice (`young` 18–35, `adult` 36–59, `senior` 60+) in each `cheppu_turn` call. Every reply carries a pace instruction: seniors get slow, clear speech with pauses. The HTTP flow gets the same guess from Gemini STT and passes it to TTS. A voice guess can be wrong.
-- **Mobile number by voice.** The last question asks for a 10-digit mobile number and reads it back digit by digit to confirm. Saying "no" skips WhatsApp.
+- **Mobile number by voice.** The first question asks for a 10-digit mobile number and reads it back digit by digit to confirm. Saying "no" skips WhatsApp and the saved profile.
+- **Households.** Up to 4 people are saved per mobile number (`members` table). After the number is confirmed, Cheppu reads out the saved names and asks who is applying, or offers "new person". The person's details are then filled in, and the citizen only confirms them. Name, address and other fields marked *Profile* are saved after each completed form.
+- **Backend copy.** Every completed form is stored once in `submissions`, with the filled PDF, the mobile number and the household member. A kiosk reset keeps it; only the spoken "delete my data" removes it.
 - **Submission.** When the letter is done, one row is written to `submissions` (Neon Postgres when `DATABASE_URL` is set, else SQLite) with the fields, letter, office and channel (`web` or `phone`).
 - **WhatsApp.** If `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` are set, the PDF is sent with the Meta WhatsApp Cloud API. It goes to the citizen, plus `WHATSAPP_OFFICE_TO` if set. Business-initiated messages must use an approved template: create `cheppu_letter` with a **Document** header and one body variable `{{1}}` (the request title). The status is stored in `submissions.whatsapp_status`.
 - **Print by voice.** After the letter is done, saying "print" (in any supported language) opens the print dialog; the Print button still works.
@@ -108,6 +110,38 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 - **Phone line (Sarvam).** Set `AGENT_TOKEN`, deploy the backend on HTTPS, and give the Sarvam voice agent two tools. `cheppu_turn` POSTs `{call_id, text, lang, caller}` to `/api/agent/turn`. `cheppu_ask` POSTs `{question, lang}` to `/api/agent/ask`. Both send header `X-Agent-Token`. The agent speaks each returned `say` text word for word, using the returned `pace`. The caller's number is offered as the WhatsApp number and confirmed by voice.
 
 Gemini Live has no unlimited tier: limits are per project and model (see AI Studio). Use a paid key for real users.
+
+## Admin: PDF form templates
+
+Open `http://localhost:8741/admin`. Sign-in uses Neon Auth: set `NEON_AUTH_URL` (the branch's Neon Auth base URL) and `ADMIN_EMAILS` (comma-separated) in `.env`. Create an account with an email from `ADMIN_EMAILS`, then enter the code that is emailed to you. Other accounts are refused.
+
+1. **Upload a PDF form.** Gemini reads each page and lists the fields to fill, with a spoken question for each and where it sits on the page. Fields from a fillable PDF use the PDF's own boxes. Aadhaar, bank, signature and photo fields are left out.
+2. **Check the fields.** Edit labels and questions, change the kind, tick *Profile* for details to remember per person, or remove a field. The mobile number is always the first field.
+3. **Preview filled** shows the PDF filled with each field's example. This lets you check where values land.
+4. **Save and go live.** The questions are translated into all 11 languages. Citizens can then ask for the form by voice. At the end, the printed or WhatsApp PDF is the uploaded form, filled in.
+
+The admin has six pages:
+
+- **Overview:** forms submitted, households, live forms, knowledge-base size, AI calls and AI cost for the last 7, 30 or 90 days. Charts show forms per day, AI calls per day, and breakdowns by form, language, channel, WhatsApp delivery and household size. A table shows usage per AI model: calls, failures, average time, tokens and cost.
+- **Forms:** upload and edit PDF form templates (above).
+- **Submissions:** every completed form with its PDF, filterable by mobile number.
+- **Households:** the up to 4 people saved on a mobile number, with their details and their forms.
+- **Knowledge base:** add documents (PDF with a text layer, `.md`, `.txt`, or pasted text), view or remove them, and re-index the built-in office checklists. Test a question to see the matching passages, their scores and the spoken answer. Cheppu answers citizens' questions only from these documents.
+- **AI models:**
+  - Choose the model for each job (answers, letters and form reading, speech to text, text to speech, live voice, embeddings, Claude). A comma-separated list is a fallback chain.
+  - Replace API keys (Gemini, Claude, Sarvam; OpenAI is stored for later).
+  - Set prices per 1M tokens so the Overview can show cost.
+  - Changes apply without a restart. They are saved in the `settings` table and override `.env`.
+
+**Knowledge base API.** Create a key on the AI models page. Other AI models and agents can then search the knowledge base:
+
+```bash
+curl -X POST http://localhost:8741/api/agent/kb/search -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{"query": "documents for old age pension", "k": 4, "answer": true, "lang": "en-IN"}'
+# {"hits": [{"source": "...", "text": "...", "score": 0.82}], "answer": "..."}
+```
+
+Only a hash of the key is stored. `X-Agent-Token: AGENT_TOKEN` also works. Every Gemini and Claude call is logged in `ai_calls` for the usage analytics; each Gemini Live session counts as one call.
 
 ## Conversation
 

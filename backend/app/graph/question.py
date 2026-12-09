@@ -68,6 +68,17 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
         return text, []
 
     rt = i18n.rtype(L, c.request_type)
+    if step == "MEMBER":
+        from app.services.store import MAX_MEMBERS
+
+        ch = [{"label": m["name"], "value": f"member:{i}"} for i, m in enumerate(c.members)]
+        text = i18n.ui(L, "which_member")
+        if len(c.members) < MAX_MEMBERS:
+            ch.append({"label": i18n.ui(L, "new_member"), "value": "member:new"})
+        else:
+            text += " " + i18n.ui(L, "household_full")
+        return f"{text} {_numbered(L, [x['label'] for x in ch])}", ch
+
     if step == "CONFIRM_TYPE":
         text = i18n.ui(L, "confirm_type", title=rt["title"])
         if many_fails:

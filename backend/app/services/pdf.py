@@ -30,6 +30,11 @@ def make_pdf(session_id: str, letter: Letter) -> Path:
 
     PDF_DIR.mkdir(parents=True, exist_ok=True)
     out = PDF_DIR / f"{session_id}.pdf"
+    if letter.template_id:
+        from app.services import templates
+
+        out.write_bytes(templates.fill(letter.template_id, letter.values))
+        return out
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:

@@ -12,7 +12,7 @@ from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
 
-_PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
+_PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "MEMBER": 0.25, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
 
 
 class TextIn(BaseModel):
@@ -99,8 +99,8 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
         c.age_band = age_band
     out = run_turn(c, redact(text, keep_mobile=c.current_field == "mobile"), event, lang if lang in i18n.LANGS else None)
     c = out["conv"]
-    if out.get("deleted"):
-        store.delete(c.id)
+    if out.get("deleted"):  # "delete my data" said aloud: the submissions go too
+        store.delete(c.id, submissions=True)
         return respond(c, out["reply"], [], transcript, deleted=True)
     store.save(c.id, c.model_dump_json())
     return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak, action=out.get("action"))

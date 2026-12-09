@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -5,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from app import config
 from app.api.session import load_conv
-from app.services import i18n
+from app.services import ai, i18n
 
 router = APIRouter(prefix="/api/session")
 LIVE_LANGS = ["te-IN", "hi-IN", "ta-IN", "kn-IN", "ml-IN", "en-IN"]
@@ -19,6 +20,7 @@ def create_live(sid: str):
     if not config.GEMINI_API_KEY:
         raise HTTPException(503, "Gemini Live is unavailable: GEMINI_API_KEY is not configured")
     expiry = (datetime.now(timezone.utc) + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    t0 = time.monotonic()
     try:
         response = httpx.post(
             "https://generativelanguage.googleapis.com/v1beta/auth_tokens",
@@ -30,7 +32,9 @@ def create_live(sid: str):
         if not token:
             raise ValueError("empty token response")
     except Exception as exc:
+        ai.record("live", config.LIVE_MODEL, t0, False)
         raise HTTPException(503, "Gemini Live token minting failed") from exc
+    ai.record("live", config.LIVE_MODEL, t0, True)  # one row per live voice session
     name = i18n.pack(conv.lang)["name_en"]
     words = i18n.pack(conv.lang)["words"]
     yes, no = " / ".join(words["yes"][:4]), " / ".join(words["no"][:3])

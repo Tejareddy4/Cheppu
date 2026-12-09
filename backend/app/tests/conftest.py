@@ -7,6 +7,10 @@ _TEST_ROOT = Path(tempfile.mkdtemp(prefix="cheppu-tests-"))
 os.environ["MOCK_MODE"] = "true"
 os.environ["DATABASE_URL"] = ""  # never touch Neon from tests
 os.environ["AGENT_TOKEN"] = ""
+os.environ["NEON_AUTH_URL"] = ""
+os.environ["ADMIN_EMAILS"] = ""
+os.environ["SUPER_ADMIN_EMAIL"] = ""
+os.environ["SUPER_ADMIN_PASSWORD"] = ""
 os.environ["WHATSAPP_TOKEN"] = ""
 os.environ["DB_PATH"] = str(_TEST_ROOT / "sessions.sqlite3")
 os.environ["PDF_DIR"] = str(_TEST_ROOT / "pdfs")

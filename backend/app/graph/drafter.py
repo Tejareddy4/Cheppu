@@ -117,5 +117,10 @@ def draft(c: Conv) -> Letter:
 
 def drafter_node(s: TurnState) -> dict:
     c = s["conv"]
+    if c.request_type.startswith("tpl_"):  # admin-uploaded form: fill it, no letter to draft
+        from app.services import templates
+
+        c.letter = templates.as_letter(c)
+        return {"last": "drafter"}
     c.letter = draft(c)
     return {"last": "drafter"}

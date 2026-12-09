@@ -36,16 +36,24 @@ SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
 SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
-# Speech in/out: Gemini when its key is set (user choice), else Sarvam.
-SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
-# Gemini when its key is set, else Claude.
-LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
-
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")  # stored for a future OpenAI adapter; nothing calls OpenAI yet
 _mock = os.getenv("MOCK_MODE", "").strip().lower()
-# Empty MOCK_MODE: mock when keys are missing.
-MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SPEECH_PROVIDER))
-USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
-USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # server-side speech (Gemini or Sarvam) is on
+
+
+def refresh() -> None:
+    """Recompute the provider switches from the keys; called again when the admin changes keys."""
+    global SPEECH_PROVIDER, LLM_PROVIDER, MOCK_MODE, USE_LLM, USE_SARVAM
+    # Speech in/out: Gemini when its key is set (user choice), else Sarvam.
+    SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
+    # Gemini when its key is set, else Claude.
+    LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
+    # Empty MOCK_MODE: mock when keys are missing.
+    MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SPEECH_PROVIDER))
+    USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
+    USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # server-side speech (Gemini or Sarvam) is on
+
+
+refresh()
 # Turned off at runtime when Sarvam says the key is out of credits or invalid; the browser takes over speech.
 sarvam_ok = True
 gemini_speech_cooldown_until = 0.0
@@ -75,6 +83,15 @@ WHATSAPP_TEMPLATE = os.getenv("WHATSAPP_TEMPLATE", "cheppu_letter")
 WHATSAPP_TEMPLATE_LANG = os.getenv("WHATSAPP_TEMPLATE_LANG", "en")
 WHATSAPP_OFFICE_TO = os.getenv("WHATSAPP_OFFICE_TO", "")  # optional office number that gets a copy
 GRAPH_VERSION = os.getenv("GRAPH_VERSION", "v23.0")
+# Neon Auth (Managed Better Auth) base URL; admin JWTs are verified against its JWKS.
+NEON_AUTH_URL = os.getenv("NEON_AUTH_URL", "").rstrip("/")
+# Comma-separated emails allowed into /admin (must also be verified in Neon Auth).
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+# Super admin: created in Neon Auth at startup (recreated if deleted) and always an admin.
+SUPER_ADMIN_EMAIL = os.getenv("SUPER_ADMIN_EMAIL", "").strip().lower()
+SUPER_ADMIN_PASSWORD = os.getenv("SUPER_ADMIN_PASSWORD", "")
+if SUPER_ADMIN_EMAIL:
+    ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
 

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.config import REQUEST_TYPES
 
-STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
+STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
 CONFIRM_KINDS = {"name", "place", "number", "phone"}  # repeated back for yes/no; "free" fields are accepted directly
 
 
@@ -19,6 +19,8 @@ class Letter(BaseModel):
     signer: str
     readback: str
     lang: str = "te-IN"  # language the letter is written in
+    template_id: str | None = None  # set for an admin-uploaded PDF form: the PDF is that form, filled with values
+    values: dict[str, str] = Field(default_factory=dict)
 
 
 class Conv(BaseModel):
@@ -39,6 +41,8 @@ class Conv(BaseModel):
     silences: int = 0
     paused: bool = False
     channel: str = "web"  # "web" | "phone"
+    members: list[dict] = Field(default_factory=list)  # people saved on this mobile number: [{"id", "name", "details"}]
+    member_id: str | None = None  # the saved person this form is for; None = a new person
     age_band: str | None = None  # "young" | "adult" | "senior", guessed from the voice; sets speaking pace
     history: list[dict] = Field(default_factory=list)
     # Saved conversation: [{"role": "user"|"cheppu", "text", "step", "lang", "at"}]
