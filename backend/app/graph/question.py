@@ -30,8 +30,13 @@ def letter_lang_choices(lang: str) -> list[dict]:
     return [{"label": i18n.name(c), "value": c} for c in codes]
 
 
+def say_value(kind: str, value: str) -> str:
+    """Phone numbers are read digit by digit, in groups, so they can be checked by ear."""
+    return f"{' '.join(value[:5])}, {' '.join(value[5:])}" if kind == "phone" and value.isdigit() else value
+
+
 def summary_text(c: Conv) -> str:
-    return " ".join(f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {c.fields.get(f['key'], '-')}." for f in c.field_defs())
+    return " ".join(f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {say_value(f['kind'], c.fields.get(f['key'], '-'))}." for f in c.field_defs())
 
 
 def display_prompt(c: Conv) -> str:
@@ -82,7 +87,8 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
 
     if step == "CONFIRM_VALUE":
         fd = rt["fields"][c.current_field]
-        return i18n.ui(L, "confirm_value", label=fd["label"], value=c.candidates.get(c.current_field, "")), yes_no(L)
+        value = say_value(field_def(c.request_type, c.current_field)["kind"], c.candidates.get(c.current_field, ""))
+        return i18n.ui(L, "confirm_value", label=fd["label"], value=value), yes_no(L)
 
     if step == "SUMMARY":
         text = i18n.ui(L, "summary", summary=summary_text(c))
@@ -102,6 +108,8 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
     if step == "DONE":
         docs = " ".join(f"{i}. {spoken(d)}." for i, d in enumerate(rt["documents"], 1))
         text = i18n.ui(L, "done", office=spoken(rt["office"]), docs=docs)
+        if c.fields.get("mobile", "-") != "-":
+            text += " " + i18n.ui(L, "whatsapp_sent")
         if c.pending_types:
             nxt = i18n.rtype(L, c.pending_types[0])["title"]
             return f"{text} {i18n.ui(L, 'second_problem', title=nxt)}", yes_no(L)

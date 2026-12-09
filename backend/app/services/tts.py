@@ -11,6 +11,8 @@ from app import config
 
 log = logging.getLogger("cheppu.tts")
 URL = "https://api.sarvam.ai/text-to-speech"
+SARVAM_PACE = {"senior": 0.8, "young": 1.05}  # default 0.95
+GEMINI_STYLE = {"senior": "Say slowly and clearly, pausing after each sentence: ", "young": "Say at a natural, slightly brisk pace: "}
 _MAX = 1500  # Sarvam allows 2500 chars; keep chunks short for latency
 
 
@@ -24,7 +26,7 @@ def _chunks(text: str) -> list[str]:
     return parts + ([cur] if cur else [])
 
 
-def _one(text: str, lang: str) -> bytes:
+def _one(text: str, lang: str, age_band: str | None = None) -> bytes:
     for attempt in range(2):  # retry once
         try:
             r = httpx.post(
@@ -35,7 +37,7 @@ def _one(text: str, lang: str) -> bytes:
                     "language_code": lang,
                     "model": config.SARVAM_TTS_MODEL,
                     "speaker": config.SARVAM_SPEAKER,
-                    "pace": 0.95,
+                    "pace": SARVAM_PACE.get(age_band or "", 0.95),
                     "speech_sample_rate": 22050,
                     "output_audio_codec": "wav",
                 },
@@ -66,12 +68,12 @@ def _join_wavs(wavs: list[bytes]) -> bytes:
     return out.getvalue()
 
 
-def _gemini_one(text: str) -> bytes:
+def _gemini_one(text: str, age_band: str | None = None) -> bytes:
     """Gemini TTS returns raw 16-bit mono PCM (24 kHz); wrap it as WAV."""
     from app.services.llm import gemini_generate
 
     parts = gemini_generate(config.GEMINI_TTS_MODELS, {
-        "contents": [{"role": "user", "parts": [{"text": text}]}],
+        "contents": [{"role": "user", "parts": [{"text": GEMINI_STYLE.get(age_band or "", "") + text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": config.GEMINI_VOICE}}},
@@ -88,20 +90,21 @@ def _gemini_one(text: str) -> bytes:
     return out.getvalue()
 
 
-_cache: dict[tuple[str, str], str] = {}  # ponytail: in-memory per process; fine for one container
+_cache: dict[tuple, str] = {}  # ponytail: in-memory per process; fine for one container
 
 
-def speak(text: str, lang: str = "te-IN") -> str | None:
+def speak(text: str, lang: str = "te-IN", age_band: str | None = None) -> str | None:
     if not config.speech_available() or not text.strip():
         return None
-    if (text, lang) in _cache:
-        return _cache[(text, lang)]
+    key = (text, lang, age_band)
+    if key in _cache:
+        return _cache[key]
     try:
-        one = _gemini_one if config.SPEECH_PROVIDER == "gemini" else (lambda chunk: _one(chunk, lang))
+        one = (lambda chunk: _gemini_one(chunk, age_band)) if config.SPEECH_PROVIDER == "gemini" else (lambda chunk: _one(chunk, lang, age_band))
         audio = base64.b64encode(_join_wavs([one(c) for c in _chunks(text)])).decode()
         if len(_cache) > 300:
             _cache.clear()
-        _cache[(text, lang)] = audio
+        _cache[key] = audio
         return audio
     except Exception as e:
         from app.services.llm import GeminiQuotaError

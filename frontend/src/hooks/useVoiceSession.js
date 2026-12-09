@@ -3,6 +3,7 @@ import * as api from '../api';
 import { useRecorder, playEarcon } from './useRecorder';
 import { DEFAULT_LANG, bcp, iso2, STATUS } from '../languages';
 import { useLiveVoice } from './useLiveVoice';
+import { printPdf } from '../components/DoneActions';
 
 const KEY = 'cheppu_session_id';
 const LANG_KEY = 'cheppu_lang';
@@ -103,9 +104,13 @@ export function useVoiceSession() {
     speech,
     onStatus: setStatus,
     onLevel: (value) => { rec.level.current = value; },
-    onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current && dataRef.current?.step !== 'DONE') listen(); },
+    onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current) listen(); },
     onTool: async (call, respond) => {
       clearTimeout(liveToolWait.current);
+      if (call.name === 'cheppu_ask') {
+        try { respond(await api.ask(sidRef.current, call.args?.question || '')); } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }
+        return;
+      }
       const utterance = (call.args?.utterance || '').trim();
       // Echo guard: Live sometimes hears its own voice or our "say this" instruction. Never send that as the user's answer.
       if (!utterance || /say exactly this text/i.test(utterance) || isEcho(utterance, dataRef.current?.reply || '')) {
@@ -113,9 +118,9 @@ export function useVoiceSession() {
         return;
       }
       try {
-        const resp = await api.sendText(sidRef.current, utterance, 'text', undefined, false);
+        const resp = await api.sendText(sidRef.current, utterance, 'text', undefined, false, call.args?.age_band);
         await apply(resp, ++runRef.current, false);
-        respond({ say: resp.reply, step: resp.step, choices: (resp.choices || []).map((c) => c.label) });
+        respond({ say: resp.reply, step: resp.step, pace: resp.pace, choices: (resp.choices || []).map((c) => c.label) });
       } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }
     },
   });
@@ -238,6 +243,7 @@ export function useVoiceSession() {
     dataRef.current = resp;
     setData(resp);
     changeLang(resp.lang);
+    if (resp.action === 'print' && resp.letter_url) printPdf(resp.letter_url);
     if (resp.deleted) {
       store.clear();
       sidRef.current = null;
@@ -255,7 +261,7 @@ export function useVoiceSession() {
     if (resp.paused) return setStatus('paused');
     if (liveModeRef.current) return;
     setStatus('idle');
-    if (resp.step !== 'DONE') listen();
+    listen(); // also at DONE, so "print" can be said aloud; two silences pause it
   }
 
   async function send(make) {

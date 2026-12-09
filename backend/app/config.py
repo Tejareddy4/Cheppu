@@ -65,6 +65,19 @@ def sarvam_failed(status: int) -> None:
     if status in (401, 402, 403):
         sarvam_ok = False
 
+# Neon Postgres for sessions, submissions and RAG chunks; empty = local SQLite and no RAG.
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+GEMINI_EMBED_MODEL = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
+# Meta WhatsApp Cloud API. The template needs a DOCUMENT header and one body variable (the request title).
+WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
+WHATSAPP_PHONE_ID = os.getenv("WHATSAPP_PHONE_ID", "")
+WHATSAPP_TEMPLATE = os.getenv("WHATSAPP_TEMPLATE", "cheppu_letter")
+WHATSAPP_TEMPLATE_LANG = os.getenv("WHATSAPP_TEMPLATE_LANG", "en")
+WHATSAPP_OFFICE_TO = os.getenv("WHATSAPP_OFFICE_TO", "")  # optional office number that gets a copy
+GRAPH_VERSION = os.getenv("GRAPH_VERSION", "v23.0")
+# Shared secret the Sarvam phone agent sends as X-Agent-Token.
+AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
+
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
 PDF_DIR = Path(os.getenv("PDF_DIR", str(APP_DIR.parent / "letters")))
 

@@ -91,7 +91,23 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 | POST | `/api/session/{id}/live` | Mint Gemini Live connection details for the session |
 | GET | `/api/session/{id}/transcript` | Read the session transcript and confirmed fields |
 | GET | `/api/session/{id}/letter.pdf` | Get the drafted PDF (409 until it is ready) |
-| DELETE | `/api/session/{id}` | Delete the session and its PDF |
+| POST | `/api/session/{id}/ask` | Answer a document/office question from the RAG documents, then repeat the pending question |
+| GET | `/api/session/{id}/submission` | Submission rows and WhatsApp status for the session |
+| DELETE | `/api/session/{id}` | Delete the session, its submissions and its PDF |
+| POST | `/api/agent/turn` | Phone agent: one caller utterance → next thing to say (header `X-Agent-Token`) |
+| POST | `/api/agent/ask` | Phone agent: answer a document/office question (header `X-Agent-Token`) |
+
+## Backend: submission, WhatsApp, RAG, phone line
+
+- **Speaking pace by age.** Gemini Live guesses an age band from the voice (`young` 18–35, `adult` 36–59, `senior` 60+) in each `cheppu_turn` call. Every reply carries a pace instruction: seniors get slow, clear speech with pauses. The HTTP flow gets the same guess from Gemini STT and passes it to TTS. A voice guess can be wrong.
+- **Mobile number by voice.** The last question asks for a 10-digit mobile number and reads it back digit by digit to confirm. Saying "no" skips WhatsApp.
+- **Submission.** When the letter is done, one row is written to `submissions` (Neon Postgres when `DATABASE_URL` is set, else SQLite) with the fields, letter, office and channel (`web` or `phone`).
+- **WhatsApp.** If `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` are set, the PDF is sent with the Meta WhatsApp Cloud API. It goes to the citizen, plus `WHATSAPP_OFFICE_TO` if set. Business-initiated messages must use an approved template: create `cheppu_letter` with a **Document** header and one body variable `{{1}}` (the request title). The status is stored in `submissions.whatsapp_status`.
+- **Print by voice.** After the letter is done, saying "print" (in any supported language) opens the print dialog; the Print button still works.
+- **RAG.** Put official checklists and circulars as `.md`/`.txt` files in `backend/app/data/policies/`, then run `python scripts/ingest_docs.py` from `backend/`. It embeds them with Gemini (`gemini-embedding-001`, 768 dimensions) into Neon pgvector, along with each request type's office and document checklist. In Gemini Live, a question such as "which documents do I need?" calls the `cheppu_ask` tool. Cheppu answers only from those documents, then repeats the pending question.
+- **Phone line (Sarvam).** Set `AGENT_TOKEN`, deploy the backend on HTTPS, and give the Sarvam voice agent two tools. `cheppu_turn` POSTs `{call_id, text, lang, caller}` to `/api/agent/turn`. `cheppu_ask` POSTs `{question, lang}` to `/api/agent/ask`. Both send header `X-Agent-Token`. The agent speaks each returned `say` text word for word, using the returned `pace`. The caller's number is offered as the WhatsApp number and confirmed by voice.
+
+Gemini Live has no unlimited tier: limits are per project and model (see AI Studio). Use a paid key for real users.
 
 ## Conversation
 

@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import letter, live, session, voice
+from app.api import agent, letter, live, session, voice
 
 logging.basicConfig(level=logging.INFO)
 
@@ -17,11 +17,13 @@ app.include_router(session.router)
 app.include_router(live.router)
 app.include_router(voice.router)
 app.include_router(letter.router)
+app.include_router(agent.router)
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM and config.sarvam_ok}
+    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM and config.sarvam_ok,
+            "db": "neon" if config.DATABASE_URL else "sqlite", "whatsapp": bool(config.WHATSAPP_TOKEN and config.WHATSAPP_PHONE_ID), "phone_agent": bool(config.AGENT_TOKEN)}
 
 
 # Serve the built frontend when present (docker image or after `npm run build`).

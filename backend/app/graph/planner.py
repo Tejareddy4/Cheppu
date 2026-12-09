@@ -13,7 +13,7 @@ from app.graph.state import CONFIRM_KINDS, Conv, TurnState
 from app.services import i18n
 
 _SPLIT = re.compile(r"[\s,.!?;:।]+")
-_COMMON = ("applicant_name", "village", "mandal", "district")
+_COMMON = ("applicant_name", "village", "mandal", "district", "mobile")
 
 
 def _has(low: str, toks: set[str], phrases: list[str]) -> bool:
@@ -29,7 +29,7 @@ def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
     if re.search(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+back\b", low):
         return None
     tset = set(toks)
-    for kind in ("delete", "restart", "stop", "back", "repeat"):
+    for kind in ("delete", "restart", "stop", "back", "repeat", "print"):
         for phrase in i18n.commands(lang, kind):
             p = phrase.lower().strip()
             if " " in p:  # multi-word phrases (some are stems, e.g. "డేటా తొలగించ") inside a short utterance
@@ -129,6 +129,8 @@ def _on_start(s: TurnState) -> dict:
             return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
         new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript})
         return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
+    if cmd == "print" and c.step == "DONE" and c.letter:
+        return _ask([i18n.ui(c.lang, "print_ok")], say_only=True, no_history=True, action="print")
     if cmd == "repeat":
         if c.last_reply:
             return _ask([c.last_reply], say_only=True, no_history=True, choices=c.last_choices)
@@ -147,6 +149,10 @@ def _on_start(s: TurnState) -> dict:
     if c.step == "COLLECT":
         if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
             return _not_heard(c)
+        if c.current_field == "mobile" and set(_SPLIT.split(text.lower())) & no_words(c.lang):  # no WhatsApp
+            c.fields["mobile"] = "-"
+            advance(c)
+            return _ask(notes)
         return {"next": "extractor", "extract_mode": "field", "notes": notes}
     if c.step == "LETTER_LANG":
         code = text if text in i18n.LANGS else i18n.lang_from_answer(text)

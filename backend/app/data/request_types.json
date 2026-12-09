@@ -10,7 +10,8 @@
       {"key": "mandal", "kind": "place", "label_te": "మండలం", "label_en": "Mandal", "question_te": "మీ మండలం పేరు చెప్పండి.", "example": "శంకర్‌పల్లి"},
       {"key": "district", "kind": "place", "label_te": "జిల్లా", "label_en": "District", "question_te": "మీ జిల్లా పేరు చెప్పండి.", "example": "రంగారెడ్డి"},
       {"key": "since_when", "kind": "free", "label_te": "ఎప్పటి నుంచి", "label_en": "Since when", "question_te": "పెన్షన్ ఎప్పటి నుంచి రావడం లేదు?", "example": "రెండు నెలల నుంచి"},
-      {"key": "description", "kind": "free", "label_te": "వివరాలు", "label_en": "Description", "question_te": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?", "example": "బ్యాంకులో డబ్బులు జమ కావడం లేదు"}
+      {"key": "description", "kind": "free", "label_te": "వివరాలు", "label_en": "Description", "question_te": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?", "example": "బ్యాంకులో డబ్బులు జమ కావడం లేదు"},
+      {"key": "mobile", "kind": "phone", "label_te": "మొబైల్ నంబర్", "label_en": "Mobile number", "question_te": "చివరగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో పంపిస్తాం.", "example": "98480 12345"}
     ],
     "office_te": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం (SAMPLE - verify before use)",
     "office_en": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office (SAMPLE - verify before use)",
@@ -33,7 +34,8 @@
       {"key": "district", "kind": "place", "label_te": "జిల్లా", "label_en": "District", "question_te": "మీ జిల్లా పేరు చెప్పండి.", "example": "రంగారెడ్డి"},
       {"key": "location_detail", "kind": "free", "label_te": "ఏ వీధి / ప్రాంతం", "label_en": "Street or area", "question_te": "సమస్య ఏ వీధిలో లేదా ఏ ప్రాంతంలో ఉంది?", "example": "గుడి దగ్గర వీధి"},
       {"key": "since_when", "kind": "free", "label_te": "ఎప్పటి నుంచి", "label_en": "Since when", "question_te": "ఈ సమస్య ఎప్పటి నుంచి ఉంది?", "example": "పది రోజుల నుంచి"},
-      {"key": "description", "kind": "free", "label_te": "వివరాలు", "label_en": "Description", "question_te": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?", "example": "నల్లాలో నీళ్ళు రావడం లేదు"}
+      {"key": "description", "kind": "free", "label_te": "వివరాలు", "label_en": "Description", "question_te": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?", "example": "నల్లాలో నీళ్ళు రావడం లేదు"},
+      {"key": "mobile", "kind": "phone", "label_te": "మొబైల్ నంబర్", "label_en": "Mobile number", "question_te": "చివరగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో పంపిస్తాం.", "example": "98480 12345"}
     ],
     "office_te": "గ్రామ పంచాయతీ కార్యదర్శి గారు, గ్రామ పంచాయతీ కార్యాలయం (SAMPLE - verify before use)",
     "office_en": "Gram Panchayat Secretary, Gram Panchayat Office (SAMPLE - verify before use)",
@@ -55,7 +57,8 @@
       {"key": "district", "kind": "place", "label_te": "జిల్లా", "label_en": "District", "question_te": "జిల్లా పేరు చెప్పండి.", "example": "రంగారెడ్డి"},
       {"key": "survey_number", "kind": "number", "label_te": "సర్వే నంబర్", "label_en": "Survey number", "question_te": "భూమి సర్వే నంబర్ చెప్పండి.", "example": "123 బై 4"},
       {"key": "since_when", "kind": "free", "label_te": "ఎప్పటి నుంచి", "label_en": "Since when", "question_te": "రికార్డులో తప్పు ఎప్పటి నుంచి ఉంది?", "example": "గత సంవత్సరం నుంచి"},
-      {"key": "description", "kind": "free", "label_te": "ఏమి సరిచేయాలి", "label_en": "What to correct", "question_te": "రికార్డులో ఏమి తప్పుగా ఉంది, ఏమి సరిచేయాలి?", "example": "నా పేరు తప్పుగా ఉంది"}
+      {"key": "description", "kind": "free", "label_te": "ఏమి సరిచేయాలి", "label_en": "What to correct", "question_te": "రికార్డులో ఏమి తప్పుగా ఉంది, ఏమి సరిచేయాలి?", "example": "నా పేరు తప్పుగా ఉంది"},
+      {"key": "mobile", "kind": "phone", "label_te": "మొబైల్ నంబర్", "label_en": "Mobile number", "question_te": "చివరగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో పంపిస్తాం.", "example": "98480 12345"}
     ],
     "office_te": "తహసీల్దార్ గారు, తహసీల్దార్ కార్యాలయం (SAMPLE - verify before use)",
     "office_en": "Tahsildar, Tahsildar Office (SAMPLE - verify before use)",

@@ -7,7 +7,7 @@ from app import config
 from app.graph.planner import run_turn
 from app.graph.question import display_prompt
 from app.graph.state import Conv
-from app.services import i18n, store, tts
+from app.services import i18n, store, submit, tts
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
@@ -20,6 +20,7 @@ class TextIn(BaseModel):
     event: str = "text"  # "text" | "silence" | "lang"
     lang: str | None = None  # with event "lang": switch the conversation language
     speak: bool = True  # false for Gemini Live turns: Live speaks, so skip server TTS
+    age_band: str | None = None  # Live's guess from the voice: young | adult | senior
 
 
 class SessionIn(BaseModel):
@@ -40,14 +41,27 @@ def _progress(c: Conv) -> float:
     return _PROGRESS.get(c.step, 0.0)
 
 
-def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool = True) -> dict:
+AGE_BANDS = ("young", "adult", "senior")
+PACE = {
+    "senior": "Speak slowly and clearly, with a short pause after each sentence. Say numbers and names one part at a time.",
+    "adult": "Speak at a calm, moderate pace.",
+    "young": "Speak at a natural, slightly brisk pace.",
+}
+
+
+def pace(c: Conv) -> str:
+    return PACE.get(c.age_band or "adult", PACE["adult"])
+
+
+def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool = True, action: str | None = None) -> dict:
     rt = i18n.rtype(c.lang, c.request_type) if c.request_type else None
     done = c.step == "DONE" and c.letter is not None and not deleted
     if done:
         from app.services import pdf
 
         pdf.make_pdf(c.id, c.letter)
-    audio = tts.speak(reply, c.lang) if speak else None
+        submit.submit(c)
+    audio = tts.speak(reply, c.lang, c.age_band) if speak else None
     return {
         "session_id": c.id,
         "step": c.step,
@@ -74,17 +88,22 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "checklist": rt["documents"] if rt and done else [],
         "office": rt["office"] if rt and done else None,
         "error": error,
+        "action": action,
+        "pace": pace(c),
+        "age_band": c.age_band,
     }
 
 
-def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool = True) -> dict:
-    out = run_turn(c, redact(text), event, lang if lang in i18n.LANGS else None)
+def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool = True, age_band: str | None = None) -> dict:
+    if age_band in AGE_BANDS:
+        c.age_band = age_band
+    out = run_turn(c, redact(text, keep_mobile=c.current_field == "mobile"), event, lang if lang in i18n.LANGS else None)
     c = out["conv"]
     if out.get("deleted"):
         store.delete(c.id)
         return respond(c, out["reply"], [], transcript, deleted=True)
     store.save(c.id, c.model_dump_json())
-    return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak)
+    return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak, action=out.get("action"))
 
 
 @router.post("")
@@ -103,7 +122,29 @@ def get_session(sid: str):
 def post_text(sid: str, body: TextIn):
     event = body.event if body.event in ("text", "silence", "lang") else "text"
     lang = body.lang if event == "lang" else None
-    return turn(load_conv(sid), body.text, event, transcript=redact(body.text) if event == "text" else None, lang=lang, speak=body.speak)
+    c = load_conv(sid)
+    shown = redact(body.text, keep_mobile=c.current_field == "mobile") if event == "text" else None
+    return turn(c, body.text, event, transcript=shown, lang=lang, speak=body.speak, age_band=body.age_band)
+
+
+class AskIn(BaseModel):
+    question: str
+
+
+@router.post("/{sid}/ask")
+def ask(sid: str, body: AskIn):
+    """A question about documents, offices or rules in the middle of the form: answer it, then repeat the pending question."""
+    from app.services import rag
+
+    c = load_conv(sid)
+    answer = rag.answer(redact(body.question), c.lang)
+    return {"say": f"{answer} {c.last_reply}".strip(), "answer": answer, "pace": pace(c)}
+
+
+@router.get("/{sid}/submission")
+def get_submission(sid: str):
+    load_conv(sid)
+    return {"submissions": store.get_submissions(sid)}
 
 
 @router.get("/{sid}/transcript")

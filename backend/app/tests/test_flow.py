@@ -16,7 +16,9 @@ def value(response, key):
 
 def fill_to_summary(client, sid, first_name="రాము", village="రామాపురం"):
     r = say(client, sid, "అవును")  # confirm request type
-    while r["step"] != "SUMMARY":
+    for _ in range(40):  # guard: a field that is never accepted must fail, not hang
+        if r["step"] == "SUMMARY":
+            break
         key = next((f["key"] for f in r["fields"] if not f["confirmed"]), None)
         assert key, r
         answers = {
@@ -29,10 +31,12 @@ def fill_to_summary(client, sid, first_name="రాము", village="రామ�
             "description": "పెన్షన్ రావడం లేదు",
             "location_detail": "ప్రధాన వీధి",
             "survey_number": "123/4",
+            "mobile": "98480 12345",
         }
         r = say(client, sid, answers.get(key, "వివరాలు"))
         if r["step"] == "CONFIRM_VALUE":
             r = say(client, sid, "అవును")
+    assert r["step"] == "SUMMARY", r
     return r
 
 
@@ -62,6 +66,10 @@ def test_pension_flow_correction_edit_and_pdf(client):
     for _ in range(2):
         if r["step"] == "CONFIRM_VALUE":
             r = say(client, sid, "అవును")
+    assert r["step"] == "COLLECT" and r["fields"][-1]["key"] == "mobile", r
+    r = say(client, sid, "98480 12345")
+    assert r["step"] == "CONFIRM_VALUE" and "9 8 4 8 0, 1 2 3 4 5" in r["reply"]
+    r = say(client, sid, "అవును")
     assert r["step"] == "SUMMARY", r
     r = say(client, sid, "ఊరు పేరు మార్చాలి")
     assert r["step"] == "COLLECT"
@@ -206,7 +214,7 @@ def test_self_correction_and_privacy(client):
 def test_village_change_refreshes_mandal_and_district(client):
     sid = start(client)["session_id"]
     for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", "రాములు", "అవును", "లక్ష్మమ్మ", "అవును",
-              "రామాపురం", "అవును", "అవును", "అవును", "ఊరు పేరు మార్చాలి", "గూడూరు", "అవును"]:
+              "రామాపురం", "అవును", "అవును", "అవును", "9848012345", "అవును", "ఊరు పేరు మార్చాలి", "గూడూరు", "అవును"]:
         r = say(client, sid, t)
     assert r["step"] == "CONFIRM_VALUE" and "గూడూరు" in r["reply"]  # new mandal proposed
     r = say(client, sid, "అవును")
@@ -219,7 +227,7 @@ def test_village_change_refreshes_mandal_and_district(client):
 def test_letter_is_in_chosen_language(client):
     sid = start(client)["session_id"]
     for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", "రాములు", "అవును", "లక్ష్మమ్మ", "అవును",
-              "రామాపురం", "అవును", "అవును", "అవును", "అవును"]:
+              "రామాపురం", "అవును", "అవును", "అవును", "9848012345", "అవును", "అవును"]:
         r = say(client, sid, t)
     assert r["step"] == "REVIEW" and r["letter_lang"] == "te-IN"
 

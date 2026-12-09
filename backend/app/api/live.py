@@ -46,12 +46,21 @@ def create_live(sid: str):
               f"Use only the {name} script; never output Arabic, Urdu or other scripts unless the user's language uses them.\n"
               f"The user speaks {name}, often mixed with English or Hindi words. Very short replies are common and must be passed on exactly: "
               f"{yes} mean yes; {no} mean no. Never transcribe {name} as another language.\n"
-              "When the app asks you to say a message, just say it; do not call cheppu_turn for it.")
+              "When the app asks you to say a message, just say it; do not call cheppu_turn for it.\n"
+              "In every cheppu_turn call, also set age_band from how the voice sounds: young (18-35), adult (36-59) or senior (60+).\n"
+              "Each tool result has a pace instruction. Follow it exactly: older people need slower, clearer speech; never rush.\n"
+              "If the user ASKS a question (which documents are needed, which office, fees, eligibility, rules, how long it takes) "
+              "instead of answering, call cheppu_ask with the question, then speak its say text word for word.")
     setup = {"setup": {
         "model": f"models/{config.LIVE_MODEL}",
         "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": config.GEMINI_VOICE}}}},
         "systemInstruction": {"parts": [{"text": prompt}]},
-        "tools": [{"functionDeclarations": [{"name": "cheppu_turn", "description": "Process exactly one user utterance through the Cheppu application flow.", "behavior": "BLOCKING", "parameters": {"type": "OBJECT", "properties": {"utterance": {"type": "STRING"}}, "required": ["utterance"]}}]}],
+        "tools": [{"functionDeclarations": [
+            {"name": "cheppu_turn", "description": "Process exactly one user utterance through the Cheppu application flow.", "behavior": "BLOCKING",
+             "parameters": {"type": "OBJECT", "properties": {"utterance": {"type": "STRING"}, "age_band": {"type": "STRING", "enum": ["young", "adult", "senior"]}}, "required": ["utterance"]}},
+            {"name": "cheppu_ask", "description": "Answer the user's question about required documents, offices, fees, eligibility or rules from official documents.", "behavior": "BLOCKING",
+             "parameters": {"type": "OBJECT", "properties": {"question": {"type": "STRING"}}, "required": ["question"]}},
+        ]}],
         "realtimeInputConfig": {"automaticActivityDetection": {"silenceDurationMs": 1200, "endOfSpeechSensitivity": "END_SENSITIVITY_LOW"}},
         "inputAudioTranscription": {"languageCodes": hint}, "outputAudioTranscription": {},
         "contextWindowCompression": {"slidingWindow": {}}, "sessionResumption": {},

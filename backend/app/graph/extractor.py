@@ -94,7 +94,7 @@ def validate_candidate(value: str, key: str, conv: Conv) -> str | None:
     # Split on spaces/punctuation only: \w drops Indic vowel signs and would chop Telugu words into letters.
     toks = [w for w in _SPLIT.split(value.lower()) if w]
     kind = next((f["kind"] for f in conv.field_defs() if f["key"] == key), "free")
-    if not toks or (sum(ch.isalpha() for ch in value) < 2 and kind != "number"):
+    if not toks or (sum(ch.isalpha() for ch in value) < 2 and kind not in ("number", "phone")):
         return None
     if value.lower().strip(" .!?।") in {"ఊఁ", "హ్మ్", "హ్మ్ హ్మ్", "umm", "hmm", "hmm hmm", "uh", "uhh"}:
         return None
@@ -184,6 +184,24 @@ def _survey_number(text: str) -> str | None:
     nums = [n for n in nums if n is not None]
     return "/".join(nums) if nums else None
 
+def _phone(text: str, lang: str) -> str | None:
+    """'98480 12345', 'nine eight four ...', 'double nine' -> 10-digit Indian mobile, else None."""
+    words = {k: v for k, v in i18n.numbers(lang).items() if 0 <= v <= 9} | {"zero": 0, "oh": 0, "sunna": 0}
+    digits, repeat = "", 1
+    for t in _SPLIT.split(text.lower().replace("+", " ")):
+        if t in ("double", "triple"):
+            repeat = 2 if t == "double" else 3
+            continue
+        d = t if t.isdigit() else (str(words[t]) if t in words else "")
+        digits += d * (repeat if len(d) == 1 else 1)
+        repeat = 1
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    return digits if len(digits) == 10 and digits[0] in "6789" else None
+
+
 def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
     fd = field_def(rtype, key)
     out: dict = {"fields": {}, "extras": {}}
@@ -194,6 +212,8 @@ def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
             val = conv.extras.get("original") or "-"
     elif fd["kind"] == "number":
         val = _survey_number(text)
+    elif fd["kind"] == "phone":
+        val = _phone(text, conv.lang)
     else:
         val = clean_value(text)
         if fd["kind"] == "place" and val:
@@ -250,7 +270,7 @@ def extract(text: str, conv: Conv, mode: str) -> dict:
     rtype = conv.request_type
     raw_key = conv.current_field if mode == "field" and conv.current_field in ("village", "mandal", "district") and conv.extras.get(f"raw_{conv.current_field}") else None
     rules = extract_all_rules(text, rtype, conv.lang) if mode == "all" else extract_field_rules(text, rtype, conv.current_field, conv)
-    if not config.USE_LLM:
+    if not config.USE_LLM or (mode == "field" and field_def(rtype, conv.current_field)["kind"] == "phone"):
         if raw_key:
             conv.extras.pop(f"raw_{raw_key}", None)
         return rules
@@ -297,4 +317,9 @@ if __name__ == "__main__":
     c = Conv(id="x", request_type="pension_stopped", current_field="village")
     v = extract_field_rules("మా ఊరు రామాపురం", "pension_stopped", "village", c)
     assert v["fields"]["village"] == "రామాపురం" and v["implied"]["mandal"] == "శంకర్‌పల్లి", v
+    assert _phone("98480 12345", "en-IN") == "9848012345"
+    assert _phone("+91 98480 12345", "en-IN") == "9848012345"
+    assert _phone("nine eight four eight zero one two three four five", "en-IN") == "9848012345"
+    assert _phone("double nine eight four eight zero one two three four", "en-IN") == "9984801234"
+    assert _phone("12345", "en-IN") is None
     print("ok")

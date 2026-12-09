@@ -1,5 +1,7 @@
 import { useCallback, useRef } from 'react';
 
+const SAY = 'Say exactly this text to the user, in the same language, with no additions, and do not call any tool: ';
+
 const b64 = (buffer) => {
   const bytes = new Uint8Array(buffer); let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -8,6 +10,7 @@ const b64 = (buffer) => {
 
 export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) {
   const state = useRef({ ws: null, stream: null, input: null, output: null, source: null, node: null, gain: null, paused: true, active: false, errors: 0, setupTimer: null, toolTimer: null, nextAt: 0, sources: new Set(), sawVoice: false, userSpoke: false, userText: '', awaitingTool: false, drift: false, level: 0, closeAfterTurn: false });
+  const sayText = (text) => `${state.current.pace ? state.current.pace + ' ' : ''}${SAY}${text}`;
   const close = useCallback(() => {
     const s = state.current; s.active = false; clearTimeout(s.setupTimer); clearTimeout(s.toolTimer);
     try { s.ws?.close(); } catch {} try { s.node?.disconnect(); s.source?.disconnect(); s.gain?.disconnect(); } catch {}
@@ -16,6 +19,7 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
   }, []);
   const start = useCallback(async (live, reply, sid) => {
     const s = state.current; close();
+    s.closeAfterTurn = false; s.userSpoke = false; s.pace = '';
     try {
       s.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       s.input = new AudioContext({ sampleRate: 16000 }); s.output = new AudioContext({ sampleRate: 24000 });
@@ -23,12 +27,13 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
       const ws = new WebSocket(`${live.ws_url}?access_token=${encodeURIComponent(live.token)}`); s.ws = ws; ws.binaryType = 'arraybuffer';
       s.active = true; s.paused = true;
       const sendReply = (msg) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
-      const finishAudio = () => { if (s.paused && s.active && s.sources.size === 0) { s.paused = false; onStatus('listening'); } };
+      // After the letter is done Live closes; the HTTP recorder keeps listening for "print".
+      const finishAudio = () => { if (s.paused && s.active && s.sources.size === 0) { if (s.closeAfterTurn) { close(); onFallback(); return; } s.paused = false; onStatus('listening'); } };
       const handle = (raw) => {
         let msg; try { msg = JSON.parse(raw); } catch { return; }
         if (msg.setupComplete) {
           clearTimeout(s.setupTimer);
-          sendReply({ realtimeInput: { text: `Say exactly this text to the user, in the same language, with no additions, and do not call any tool: ${reply || ''}` } });
+          sendReply({ realtimeInput: { text: sayText(reply || '') } });
           return;
         }
         const content = msg.serverContent;
@@ -52,18 +57,18 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
             s.drift = false; s.awaitingTool = false;
             const text = s.userText.trim(); s.userText = '';
             if (text) onTool({ id: null, name: 'cheppu_turn', args: { utterance: text } }, (response) => {
-              if (response.step === 'DONE') s.closeAfterTurn = true;
-              if (response.say) sendReply({ realtimeInput: { text: `Say exactly this text to the user, in the same language, with no additions, and do not call any tool: ${response.say}` } });
+              if (response.pace) s.pace = response.pace; if (response.step === 'DONE') s.closeAfterTurn = true;
+              if (response.say) sendReply({ realtimeInput: { text: sayText(response.say) } });
             });
           }
-          s.paused = true; finishAudio(); if (s.closeAfterTurn && s.sources.size === 0) close();
+          s.paused = true; finishAudio();
         }
         if (msg.toolCall?.functionCalls) {
           clearTimeout(s.toolTimer); s.toolTimer = null; s.sawVoice = false;
           s.awaitingTool = false; s.drift = false; s.userText = '';
           // Guard: a tool call before the user has spoken is the model echoing our greeting, not user input.
           if (!s.userSpoke) { for (const call of msg.toolCall.functionCalls) sendReply({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: { say: '' } }] } }); return; }
-          for (const call of msg.toolCall.functionCalls) onTool(call, (response) => { if (response.step === 'DONE') s.closeAfterTurn = true; sendReply({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response }] } }); });
+          for (const call of msg.toolCall.functionCalls) onTool(call, (response) => { if (response.pace) s.pace = response.pace; if (response.step === 'DONE') s.closeAfterTurn = true; sendReply({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response }] } }); });
         }
       };
       ws.onmessage = (e) => { if (typeof e.data === 'string') handle(e.data); else if (e.data instanceof ArrayBuffer) handle(new TextDecoder().decode(e.data)); else e.data.text().then(handle); };
@@ -92,7 +97,7 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
   const say = useCallback((text) => {
     const s = state.current; if (!s.active || s.ws?.readyState !== WebSocket.OPEN) return false;
     s.paused = true;
-    s.ws.send(JSON.stringify({ realtimeInput: { text: `Say exactly this text to the user, in the same language, with no additions, and do not call any tool: ${text}` } }));
+    s.ws.send(JSON.stringify({ realtimeInput: { text: sayText(text) } }));
     return true;
   }, []);
   return { start, close, say, active: () => state.current.active, pause: () => { const s = state.current; s.paused = true; onStatus('idle'); }, interrupt: () => { const s = state.current; s.paused = false; s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); } };

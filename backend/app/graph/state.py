@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.config import REQUEST_TYPES
 
 STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
-CONFIRM_KINDS = {"name", "place", "number"}  # repeated back for yes/no; "free" fields are accepted directly
+CONFIRM_KINDS = {"name", "place", "number", "phone"}  # repeated back for yes/no; "free" fields are accepted directly
 
 
 class Letter(BaseModel):
@@ -38,6 +38,8 @@ class Conv(BaseModel):
     fails: int = 0
     silences: int = 0
     paused: bool = False
+    channel: str = "web"  # "web" | "phone"
+    age_band: str | None = None  # "young" | "adult" | "senior", guessed from the voice; sets speaking pace
     history: list[dict] = Field(default_factory=list)
     # Saved conversation: [{"role": "user"|"cheppu", "text", "step", "lang", "at"}]
     transcript: list[dict] = Field(default_factory=list)
@@ -72,3 +74,4 @@ class TurnState(TypedDict, total=False):
     reply: str
     choices: list[dict]
     deleted: bool
+    action: str  # client action for this turn, e.g. "print"
