@@ -37,7 +37,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open <http://localhost:8000>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
+Open <http://localhost:8741>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
 
 ### Shared demo device
 
@@ -53,7 +53,7 @@ python -m venv .venv
 # Activate it: Windows: .venv\Scripts\Activate.ps1 | macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python -m playwright install chromium
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8741
 ```
 
 In another terminal:
@@ -64,7 +64,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. The Vite server proxies `/api` to `http://localhost:8000`; set `VITE_API_TARGET` to change it. Add `?debug=1` to show the debug panel. Add `?live=0` to disable Gemini Live and use HTTP voice.
+Open <http://localhost:5741>. The Vite server proxies `/api` to `http://localhost:8741`; set `VITE_API_TARGET` to change it. Add `?debug=1` to show the debug panel. Add `?live=0` to disable Gemini Live and use HTTP voice.
 
 ## Tests
 

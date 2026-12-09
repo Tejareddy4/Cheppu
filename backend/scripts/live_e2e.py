@@ -17,7 +17,7 @@ import time
 import httpx
 import websockets
 
-API = os.getenv("CHEPPU_API", "http://localhost:8000/api/session")
+API = os.getenv("CHEPPU_API", "http://localhost:8741/api/session")
 WS = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="
 SILENCE = base64.b64encode(b"\0" * 3200).decode()  # 100 ms of 16 kHz PCM16
 SAY = "Say exactly this text to the user, in the same language, with no additions, and do not call any tool: "
