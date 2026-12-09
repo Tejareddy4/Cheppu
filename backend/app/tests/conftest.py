@@ -1,0 +1,31 @@
+"""Shared isolated API fixtures for the conversation tests."""
+import os
+import tempfile
+from pathlib import Path
+
+_TEST_ROOT = Path(tempfile.mkdtemp(prefix="cheppu-tests-"))
+os.environ["MOCK_MODE"] = "true"
+os.environ["DB_PATH"] = str(_TEST_ROOT / "sessions.sqlite3")
+os.environ["PDF_DIR"] = str(_TEST_ROOT / "pdfs")
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def say(client, sid, text, event="text"):
+    response = client.post(f"/api/session/{sid}/text", json={"text": text, "event": event})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.fixture
+def say_fn():
+    return say

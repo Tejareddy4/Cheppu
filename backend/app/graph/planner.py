@@ -1,0 +1,390 @@
+"""Planner: the only coordinator. Routes each turn through the agents; agents never call each other."""
+import re
+
+from langgraph.graph import END, START, StateGraph
+
+from app.config import REQUEST_TYPES, field_def
+from app.graph.classifier import classifier_node
+from app.graph.confirmer import confirmer_node, no_words, yes_words
+from app.graph.drafter import drafter_node
+from app.graph.extractor import extractor_node
+from app.graph.question import question_node
+from app.graph.state import CONFIRM_KINDS, Conv, TurnState
+from app.services import i18n
+
+_SPLIT = re.compile(r"[\s,.!?;:।]+")
+_COMMON = ("applicant_name", "village", "mandal", "district")
+
+
+def _has(low: str, toks: set[str], phrases: list[str]) -> bool:
+    """Multi-word phrases match as substrings, single words only as whole tokens."""
+    return any((p.lower() in low) if " " in p else (p.lower() in toks) for p in phrases)
+
+
+def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
+    low = text.strip().lower()
+    toks = [t for t in _SPLIT.split(low) if t]
+    if not toks:
+        return None
+    if re.search(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+back\b", low):
+        return None
+    tset = set(toks)
+    for kind in ("delete", "restart", "stop", "back", "repeat"):
+        for phrase in i18n.commands(lang, kind):
+            p = phrase.lower().strip()
+            if " " in p:  # multi-word phrases (some are stems, e.g. "డేటా తొలగించ") inside a short utterance
+                if p in low and len(toks) <= 6:
+                    return kind
+            elif len(toks) <= 3 and p in tset:
+                return kind
+    return None
+
+
+def advance(c: Conv) -> None:
+    """Move to the next missing field (confirming heard candidates) or to SUMMARY."""
+    if c.extras.get("self") and not c.extras.get("relation") and not c.extras.get("relation_present") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
+        c.fields.setdefault("beneficiary_name", c.fields["applicant_name"])
+    for key in c.missing():
+        kind = field_def(c.request_type, key)["kind"]
+        if key in c.candidates:
+            if kind in CONFIRM_KINDS:
+                c.current_field, c.step = key, "CONFIRM_VALUE"
+                return
+            c.fields[key] = c.candidates.pop(key)
+            continue
+        c.current_field, c.step = key, "COLLECT"
+        return
+    c.current_field, c.step = None, "SUMMARY"
+
+
+def _ask(notes: list[str] | None = None, **kw) -> dict:
+    return {"next": "question", "notes": notes or [], **kw}
+
+
+def _not_heard(c: Conv) -> dict:
+    c.fails += 1
+    return _ask([i18n.ui(c.lang, "not_heard")])
+
+
+def _set_type(c: Conv, rtype: str, pending: list[str] | None = None) -> None:
+    c.request_type, c.pending_types, c.fails = rtype, pending or [], 0
+
+
+def _label(c: Conv, key: str) -> str:
+    return i18n.field(c.lang, c.request_type, key)["label"]
+
+
+def _start_edit(c: Conv, key: str) -> dict:
+    c.fields.pop(key, None)
+    c.candidates.pop(key, None)
+    c.letter, c.letter_lang = None, None
+    c.current_field, c.step, c.fails = key, "COLLECT", 0
+    return _ask([i18n.ui(c.lang, "lets_change", label=_label(c, key))])
+
+
+def _ask_which(c: Conv) -> dict:
+    c.step = "SUMMARY"
+    return _ask([i18n.ui(c.lang, "which_change")])
+
+
+def _switch_lang(c: Conv, lang: str | None) -> list[str]:
+    if lang and lang in i18n.LANGS and lang != c.lang:
+        c.lang = lang
+        return [i18n.ui(lang, "language_switched", language=i18n.name(lang))]
+    return []
+
+
+def _on_start(s: TurnState) -> dict:
+    c, text, event = s["conv"], s.get("text", "").strip(), s.get("event", "text")
+    if event == "start":
+        c.step = "DESCRIBE"
+        return _ask(greet=True, no_history=True)
+    if event == "resume":
+        return _ask([i18n.ui(c.lang, "welcome_back")] if c.paused else [], no_history=True)
+    if event == "lang":  # tapped the language switcher
+        return _ask(_switch_lang(c, s.get("lang")), no_history=True)
+    if event == "silence":
+        c.silences += 1
+        if c.silences >= 2:
+            c.silences, c.paused = 0, True
+            return _ask([i18n.ui(c.lang, "silent_pause")], say_only=True, no_history=True)
+        return _ask(ask_example=True, no_history=True)
+    c.silences = 0
+    c.paused = False
+
+    # Language is fixed by the user's explicit choice at the start; never switch from what they say.
+    notes: list[str] = []
+
+    cmd = detect_command(text, c.lang)
+    if cmd == "delete":
+        return _ask([i18n.ui(c.lang, "deleted")], say_only=True, deleted=True, no_history=True)
+    if cmd == "restart" or text == "__restart__":
+        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript)
+        return {"conv": new, **_ask(greet=True, no_history=True)}
+    if cmd == "stop":
+        c.paused = True
+        return _ask([i18n.ui(c.lang, "stopped")], say_only=True, no_history=True)
+    if cmd == "back":
+        if not c.history:
+            return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
+        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript})
+        return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
+    if cmd == "repeat":
+        if c.last_reply:
+            return _ask([c.last_reply], say_only=True, no_history=True, choices=c.last_choices)
+        return _ask(no_history=True)
+
+    if len(text) < 2 and not text.isdigit():  # "1" is a valid numbered choice
+        return _not_heard(c)
+    if c.step == "GREET":
+        c.step = "DESCRIBE"
+    if c.step == "DESCRIBE":
+        if text in REQUEST_TYPES:  # tapped a type button
+            _set_type(c, text)
+            advance(c)
+            return _ask(notes)
+        return {"next": "confirmer" if c.last_choices else "classifier", "notes": notes}
+    if c.step == "COLLECT":
+        if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
+            return _not_heard(c)
+        return {"next": "extractor", "extract_mode": "field", "notes": notes}
+    if c.step == "LETTER_LANG":
+        code = text if text in i18n.LANGS else i18n.lang_from_answer(text)
+        if code:
+            c.letter_lang, c.step, c.fails = code, "DRAFT", 0
+            return {"next": "drafter", "notes": notes}
+        return {"next": "confirmer", "notes": notes}
+    if c.step == "DRAFT":
+        return {"next": "drafter"}
+    return {"next": "confirmer", "notes": notes}
+
+
+def _after_classify(s: TurnState) -> dict:
+    c, cl = s["conv"], s["classification"]
+    if not cl["types"]:
+        c.fails += 1
+        if len([t for t in _SPLIT.split(s.get("text", "")) if t]) < 3:  # "hello", "ha": just ask again with an example
+            return _ask(ask_example=True)
+        return _ask([i18n.ui(c.lang, "unsupported")])
+    _set_type(c, cl["types"][0], cl["types"][1:])
+    c.step = "CONFIRM_TYPE"
+    return {"next": "extractor", "extract_mode": "all"}
+
+
+def _merge(c: Conv, ext: dict, refresh_implied: bool = False) -> None:
+    c.extras.update(ext.get("extras", {}))
+    for k, v in ext.get("fields", {}).items():
+        if not v:
+            continue
+        if k not in c.fields:
+            c.candidates[k] = v
+    for k, v in ext.get("implied", {}).items():  # a new village refreshes mandal/district
+        if refresh_implied and c.fields.get(k, v) != v:
+            c.fields.pop(k)  # confirmed value belongs to the old village: re-confirm the new one
+        if k not in c.fields and (refresh_implied or k not in c.candidates):
+            c.candidates[k] = v
+
+
+def _after_extract(s: TurnState) -> dict:
+    c, ext = s["conv"], s["extraction"]
+    if s.get("extract_mode") == "all":
+        ext["fields"] = {k: v for k, v in ext.get("fields", {}).items() if k in ("since_when", "description")}
+        _merge(c, ext)
+        return _ask()
+    key = c.current_field
+    if not ext.get("fields", {}).get(key):
+        return _not_heard(c)
+    c.candidates.pop(key, None)
+    c.fields.pop(key, None)  # we are collecting this field again: any old value is stale
+    if key == "village" and not ext.get("implied"):
+        for dependent in ("mandal", "district"):
+            c.fields.pop(dependent, None)
+            c.candidates.pop(dependent, None)
+    _merge(c, ext, refresh_implied=True)
+    c.fails = 0
+    if field_def(c.request_type, key)["kind"] in CONFIRM_KINDS:
+        c.step = "CONFIRM_VALUE"
+    else:
+        c.fields[key] = c.candidates.pop(key)
+        advance(c)
+    return _ask()
+
+
+def _intent(d: dict, lang: str) -> dict:
+    """Map tapped buttons onto yes / no / change intents."""
+    if d["intent"] == "choice":
+        v = d["value"]
+        if v == "__fine__":
+            return {"intent": "yes", "fine": True}
+        if v == "__change__":
+            return {"intent": "change", "field": None}
+        if v.lower() in yes_words(lang):
+            return {"intent": "yes", "fine": False}
+        if v.lower() in no_words(lang):
+            return {"intent": "no", "rest": ""}
+        if v.startswith("change:"):
+            return {"intent": "change", "field": v.split(":", 1)[1]}
+    return d
+
+
+def _after_confirm(s: TurnState) -> dict:
+    c, text = s["conv"], s.get("text", "")
+    d = _intent(s["decision"], c.lang)
+    it = d["intent"]
+    step = c.step
+
+    if step == "DESCRIBE":
+        if it == "choice" and d["value"] in REQUEST_TYPES:
+            _set_type(c, d["value"])
+            advance(c)
+            return _ask()
+        return {"next": "classifier"}
+
+    if step == "CONFIRM_TYPE":
+        if it == "choice" and d["value"] in REQUEST_TYPES:
+            _set_type(c, d["value"], [t for t in c.pending_types if t != d["value"]])
+            advance(c)
+            return _ask()
+        if it == "yes":
+            c.fails = 0
+            advance(c)
+            return _ask()
+        if it == "no":
+            c.fails += 1
+            c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, {}, [], "DESCRIBE"
+            return _ask([i18n.ui(c.lang, "ok")])
+        if len([t for t in _SPLIT.split(text) if t]) > 3:  # user re-described the problem
+            c.request_type, c.candidates, c.extras, c.step = None, {}, {}, "DESCRIBE"
+            return {"next": "classifier"}
+        return _not_heard(c)
+
+    if step == "CONFIRM_VALUE":
+        key = c.current_field
+        if it == "yes":
+            c.fields[key] = c.candidates.pop(key)
+            c.fails = 0
+            advance(c)
+            return _ask()
+        rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
+        if it == "no" and not d.get("rest"):
+            c.candidates.pop(key, None)
+            if field_def(c.request_type, key)["kind"] == "place":
+                c.extras[f"raw_{key}"] = rejected
+            c.step = "COLLECT"
+            return _ask([i18n.ui(c.lang, "say_correct")])
+        if it == "no":  # "no, Seetharampuram": the rest is the corrected value
+            c.extras[f"raw_{key}"] = rejected
+            c.step = "COLLECT"
+            return {"next": "extractor", "extract_mode": "field", "text": d["rest"]}
+        from app.graph.extractor import validate_candidate
+        correction = validate_candidate(text, key, c)
+        if len(text.split()) <= 4 and correction and not any(w in text.lower().split() for w in no_words(c.lang) | yes_words(c.lang)):
+            c.extras[f"raw_{key}"] = rejected
+            c.step = "COLLECT"
+            return {"next": "extractor", "extract_mode": "field", "text": text}
+        return _not_heard(c)  # unclear: ask the same confirmation again, never save it as the value
+
+    if step == "LETTER_LANG":
+        if it == "choice" and d["value"] in i18n.LANGS:
+            c.letter_lang, c.step, c.fails = d["value"], "DRAFT", 0
+            return {"next": "drafter"}
+        if it == "yes":  # "yes" = my own language
+            c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+            return {"next": "drafter"}
+        return _not_heard(c)
+
+    if step in ("SUMMARY", "REVIEW"):
+        if it == "change":
+            return _start_edit(c, d["field"]) if d.get("field") else _ask_which(c)
+        if step == "SUMMARY":
+            if it == "yes":
+                c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+                return {"next": "drafter"}
+            if it == "no":
+                return _ask_which(c)
+            return _not_heard(c)
+        # REVIEW asks "anything to change?": no / fine = done, bare yes = wants a change
+        if it == "no" or (it == "yes" and d.get("fine")):
+            c.step, c.fails = "DONE", 0
+            return _ask()
+        if it == "yes":
+            return _ask_which(c)
+        return _not_heard(c)
+
+    if step == "DONE":
+        if c.pending_types and it == "yes":
+            nxt = c.pending_types.pop(0)
+            keep = {k: v for k, v in c.fields.items() if k in _COMMON}
+            c.request_type, c.fields, c.candidates, c.letter, c.letter_lang = nxt, keep, {}, None, None
+            orig = c.extras.get("original", "")
+            c.extras = {"original": orig}
+            if nxt == "water_or_streetlight_complaint":
+                light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి", "बत्ती", "लाइट"))
+                c.extras["issue_kind"] = "light" if light else "water"
+            advance(c)
+            return _ask([i18n.ui(c.lang, "lets_write", title=i18n.rtype(c.lang, nxt)["title"])])
+        if c.pending_types and it == "no":
+            c.pending_types = []
+            return _ask([i18n.ui(c.lang, "thanks")], say_only=True)
+        return _ask()
+
+    return _ask()
+
+
+def planner(s: TurnState) -> dict:
+    last = s.get("last")
+    if last is None:
+        out = _on_start(s)
+    elif last == "classifier":
+        out = _after_classify(s)
+    elif last == "extractor":
+        out = _after_extract(s)
+    elif last == "confirmer":
+        out = _after_confirm(s)
+    elif last == "drafter":
+        s["conv"].step = "REVIEW"
+        out = _ask()
+    else:
+        out = _ask()
+    if "notes" in out:
+        out["notes"] = s.get("notes", []) + out["notes"]
+    return out
+
+
+def _build():
+    g = StateGraph(TurnState)
+    g.add_node("planner", planner)
+    agents = {"classifier": classifier_node, "extractor": extractor_node, "confirmer": confirmer_node, "drafter": drafter_node}
+    for name, fn in agents.items():
+        g.add_node(name, fn)
+        g.add_edge(name, "planner")
+    g.add_node("question", question_node)
+    g.add_edge(START, "planner")
+    g.add_conditional_edges("planner", lambda s: s["next"], [*agents, "question"])
+    g.add_edge("question", END)
+    return g.compile()
+
+
+GRAPH = _build()
+
+
+def _log(c: Conv, role: str, text: str) -> None:
+    import time
+
+    c.transcript.append({"role": role, "text": text, "step": c.step, "lang": c.lang, "at": round(time.time(), 1)})
+
+
+def run_turn(conv: Conv, text: str = "", event: str = "text", lang: str | None = None) -> dict:
+    if event == "text" and text.strip():
+        _log(conv, "user", text.strip())
+    elif event == "silence":
+        _log(conv, "user", "(silence)")
+    before = conv.snapshot()
+    out = GRAPH.invoke({"conv": conv, "text": text, "event": event, "lang": lang, "last": None, "notes": []})
+    c: Conv = out["conv"]
+    if not out.get("no_history") and (c.step, c.current_field) != (before["step"], before["current_field"]):
+        c.history = (c.history + [before])[-20:]
+    c.last_reply, c.last_choices = out["reply"], out.get("choices", [])
+    if event != "resume":
+        _log(c, "cheppu", out["reply"])
+    return out

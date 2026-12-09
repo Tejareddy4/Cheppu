@@ -1,0 +1,119 @@
+"""Question agent: turns the current state into the reply (in the user's language) and tap choices."""
+import re
+
+from app.config import REQUEST_TYPES, field_def
+from app.graph.state import Conv, TurnState
+from app.services import i18n, village_match
+
+_SAMPLE = re.compile(r"\s*\(SAMPLE - verify before use\)")
+LETTER_LANG_OPTIONS = ("en-IN", "hi-IN")  # offered besides the user's own language
+
+
+def spoken(s: str) -> str:
+    return _SAMPLE.sub("", s)
+
+
+def yes_no(lang: str) -> list[dict]:
+    return [{"label": i18n.ui(lang, "yes"), "value": i18n.ui(lang, "yes")}, {"label": i18n.ui(lang, "no"), "value": i18n.ui(lang, "no")}]
+
+
+def _numbered(lang: str, items: list[str]) -> str:
+    return " ".join(f"{i}. {x}." for i, x in enumerate(items, 1)) + " " + i18n.ui(lang, "numbered_suffix")
+
+
+def _type_choices(lang: str) -> list[dict]:
+    return [{"label": i18n.rtype(lang, key)["title"], "value": key} for key in REQUEST_TYPES]
+
+
+def letter_lang_choices(lang: str) -> list[dict]:
+    codes = list(dict.fromkeys([lang, *LETTER_LANG_OPTIONS]))
+    return [{"label": i18n.name(c), "value": c} for c in codes]
+
+
+def summary_text(c: Conv) -> str:
+    return " ".join(f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {c.fields.get(f['key'], '-')}." for f in c.field_defs())
+
+
+def display_prompt(c: Conv) -> str:
+    """A short visual cue; the full reply remains available to the voice channel."""
+    if c.step in ("GREET", "DESCRIBE"):
+        return i18n.ui(c.lang, "ask_problem")
+    if c.step == "CONFIRM_TYPE" and c.request_type:
+        return i18n.rtype(c.lang, c.request_type)["title"]
+    if c.step == "COLLECT" and c.request_type:
+        return i18n.rtype(c.lang, c.request_type)["fields"][c.current_field]["question"]
+    if c.step == "LETTER_LANG":
+        return i18n.ui(c.lang, "letter_lang_question")
+    return ""
+
+
+def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
+    L = c.lang
+    ex = s.get("ask_example", False)
+    many_fails = c.fails >= 2
+    step = c.step
+
+    if step in ("GREET", "DESCRIBE"):
+        text = i18n.ui(L, "greeting" if s.get("greet") else "ask_problem")
+        if ex:
+            text += " " + i18n.ui(L, "example_problem")
+        if many_fails:
+            ch = _type_choices(L)
+            return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", ch
+        return text, []
+
+    rt = i18n.rtype(L, c.request_type)
+    if step == "CONFIRM_TYPE":
+        text = i18n.ui(L, "confirm_type", title=rt["title"])
+        if many_fails:
+            ch = _type_choices(L)
+            return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", yes_no(L) + ch
+        return text, yes_no(L)
+
+    if step == "COLLECT":
+        fd = rt["fields"][c.current_field]
+        text = fd["question"]
+        if ex or c.fails >= 1:
+            text += " " + i18n.ui(L, "example_prefix", example=fd["example"])
+        if many_fails and field_def(c.request_type, c.current_field)["kind"] == "place":
+            names = village_match.choices(c.current_field, c.fields.get("village"), c.lang)
+            return text + " " + _numbered(L, names), [{"label": n, "value": n} for n in names]
+        return text, []
+
+    if step == "CONFIRM_VALUE":
+        fd = rt["fields"][c.current_field]
+        return i18n.ui(L, "confirm_value", label=fd["label"], value=c.candidates.get(c.current_field, "")), yes_no(L)
+
+    if step == "SUMMARY":
+        text = i18n.ui(L, "summary", summary=summary_text(c))
+        ch = [{"label": i18n.ui(L, "all_ok"), "value": i18n.ui(L, "yes")}] + [
+            {"label": i18n.ui(L, "change_label", label=rt["fields"][f["key"]]["label"]), "value": f"change:{f['key']}"} for f in c.field_defs()
+        ]
+        return text, ch
+
+    if step == "LETTER_LANG":
+        ch = letter_lang_choices(L)
+        return f"{i18n.ui(L, 'letter_lang_question')} {_numbered(L, [x['label'] for x in ch])}", ch
+
+    if step == "REVIEW" and c.letter:
+        text = i18n.ui(L, "review", readback=c.letter.readback)
+        return text, [{"label": i18n.ui(L, "review_ok"), "value": "__fine__"}, {"label": i18n.ui(L, "review_change"), "value": "__change__"}]
+
+    if step == "DONE":
+        docs = " ".join(f"{i}. {spoken(d)}." for i, d in enumerate(rt["documents"], 1))
+        text = i18n.ui(L, "done", office=spoken(rt["office"]), docs=docs)
+        if c.pending_types:
+            nxt = i18n.rtype(L, c.pending_types[0])["title"]
+            return f"{text} {i18n.ui(L, 'second_problem', title=nxt)}", yes_no(L)
+        return text, [{"label": i18n.ui(L, "new_letter"), "value": "__restart__"}]
+
+    return "…", []
+
+
+def question_node(s: TurnState) -> dict:
+    c = s["conv"]
+    notes = s.get("notes", [])
+    if s.get("say_only"):
+        return {"reply": " ".join(notes), "choices": s.get("choices", []), "last": "question"}
+    text, choices = build(c, s)
+    return {"reply": " ".join(notes + [text]), "choices": choices, "last": "question"}

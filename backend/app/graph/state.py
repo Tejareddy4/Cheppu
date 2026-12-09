@@ -1,0 +1,74 @@
+"""Conversation state (persisted) and per-turn graph state."""
+from typing import Any, TypedDict
+
+from pydantic import BaseModel, Field
+
+from app.config import REQUEST_TYPES
+
+STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
+CONFIRM_KINDS = {"name", "place", "number"}  # repeated back for yes/no; "free" fields are accepted directly
+
+
+class Letter(BaseModel):
+    date: str
+    from_lines: list[str]
+    to: str
+    subject: str
+    body: str
+    enclosures: list[str]
+    signer: str
+    readback: str
+    lang: str = "te-IN"  # language the letter is written in
+
+
+class Conv(BaseModel):
+    id: str
+    step: str = "GREET"
+    lang: str = "te-IN"  # language the user speaks; replies follow it
+    letter_lang: str | None = None  # language of the letter PDF (office language)
+    request_type: str | None = None
+    pending_types: list[str] = Field(default_factory=list)  # second problem, offered after the first is done
+    fields: dict[str, str] = Field(default_factory=dict)  # confirmed values only
+    candidates: dict[str, str] = Field(default_factory=dict)  # heard but not yet confirmed
+    extras: dict[str, str] = Field(default_factory=dict)  # relation, issue_kind (water|light), original description
+    current_field: str | None = None
+    letter: Letter | None = None
+    last_reply: str = ""
+    last_choices: list[dict] = Field(default_factory=list)
+    fails: int = 0
+    silences: int = 0
+    paused: bool = False
+    history: list[dict] = Field(default_factory=list)
+    # Saved conversation: [{"role": "user"|"cheppu", "text", "step", "lang", "at"}]
+    transcript: list[dict] = Field(default_factory=list)
+
+    def field_defs(self) -> list[dict]:
+        return REQUEST_TYPES[self.request_type]["fields"] if self.request_type else []
+
+    def missing(self) -> list[str]:
+        return [f["key"] for f in self.field_defs() if f["key"] not in self.fields]
+
+    def snapshot(self) -> dict:
+        return self.model_dump(exclude={"history", "transcript"})
+
+
+class TurnState(TypedDict, total=False):
+    conv: Conv
+    text: str
+    event: str  # "text" | "silence" | "start" | "resume" | "lang"
+    lang: str | None  # explicit language (switcher tap or STT-detected)
+    last: str | None  # which agent just ran
+    next: str  # where the planner routes next
+    # agent inputs / outputs
+    extract_mode: str  # "all" | "field"
+    classification: dict[str, Any]
+    extraction: dict[str, Any]
+    decision: dict[str, Any]
+    notes: list[str]  # short Telugu prefixes for the reply, e.g. "సరిగ్గా వినపడలేదు"
+    ask_example: bool
+    greet: bool
+    say_only: bool  # reply is just the notes (stop, delete, pause)
+    no_history: bool  # do not push an undo snapshot for this turn
+    reply: str
+    choices: list[dict]
+    deleted: bool

@@ -1,0 +1,76 @@
+import json
+import os
+import time
+from pathlib import Path
+
+APP_DIR = Path(__file__).resolve().parent
+ROOT_DIR = APP_DIR.parent.parent
+
+
+def _load_dotenv() -> None:
+    # ponytail: tiny .env reader; values already in the environment win.
+    for p in (ROOT_DIR / ".env", APP_DIR.parent / ".env"):
+        if not p.exists():
+            continue
+        for line in p.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_dotenv()
+
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "") or "claude-sonnet-5-5"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+# A single small model per task keeps prototype usage predictable on a free-tier project.
+# Override these from the environment if AI Studio shows different limits for the project.
+GEMINI_MODELS = [os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite")]
+GEMINI_DRAFT_MODELS = [os.getenv("GEMINI_DRAFT_MODEL", "gemini-3.8-flash")]
+GEMINI_TTS_MODELS = [os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")]
+GEMINI_STT_MODELS = [os.getenv("GEMINI_STT_MODEL", "gemini-3.5-flash-lite")]
+GEMINI_VOICE = "Kore"
+LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
+SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
+SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
+SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
+SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
+# Speech in/out: Gemini when its key is set (user choice), else Sarvam.
+SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
+# Gemini when its key is set, else Claude.
+LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
+
+_mock = os.getenv("MOCK_MODE", "").strip().lower()
+# Empty MOCK_MODE: mock when keys are missing.
+MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SPEECH_PROVIDER))
+USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
+USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # server-side speech (Gemini or Sarvam) is on
+# Turned off at runtime when Sarvam says the key is out of credits or invalid; the browser takes over speech.
+sarvam_ok = True
+gemini_speech_cooldown_until = 0.0
+
+
+def speech_available() -> bool:
+    return USE_SARVAM and sarvam_ok and time.monotonic() >= gemini_speech_cooldown_until
+
+
+def gemini_speech_exhausted() -> None:
+    global gemini_speech_cooldown_until
+    gemini_speech_cooldown_until = time.monotonic() + 600
+
+
+def sarvam_failed(status: int) -> None:
+    global sarvam_ok
+    if status in (401, 402, 403):
+        sarvam_ok = False
+
+DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
+PDF_DIR = Path(os.getenv("PDF_DIR", str(APP_DIR.parent / "letters")))
+
+REQUEST_TYPES: dict = json.loads((APP_DIR / "data" / "request_types.json").read_text(encoding="utf-8"))
+VILLAGES: list = json.loads((APP_DIR / "data" / "villages.json").read_text(encoding="utf-8"))
+
+
+def field_def(rtype: str, key: str) -> dict:
+    return next(f for f in REQUEST_TYPES[rtype]["fields"] if f["key"] == key)

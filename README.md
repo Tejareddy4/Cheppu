@@ -1,0 +1,132 @@
+# Cheppu
+
+Cheppu is a voice-first letter writer for rural citizens. Pick one of 11 Indian languages, explain the problem aloud, answer a few questions, and get a PDF letter in that language.
+It confirms important details before drafting and provides the suggested office and document checklist.
+
+## How it works
+
+Gemini Live (`gemini-3.8-live`) can act as the ear and mouth for a live conversation. It has one tool, `cheppu_turn`, and sends what it hears to the app.
+The LangGraph planner and its classifier, extractor, confirmer, question and drafter agents own the conversation state and are the single source of truth.
+
+```text
+ You speak
+    │
+    ▼
+ Gemini Live ── cheppu_turn ──► LangGraph planner + agents
+    ▲                                   │
+    └──────── spoken reply ◄────────────┘
+                    │
+                    ▼
+                Letter PDF
+
+ Live unavailable or disabled ──► HTTP flow: Gemini STT → planner → Gemini LLM/TTS
+                                      (Sarvam/Anthropic can be used instead; browser speech is last resort)
+```
+
+The HTTP voice flow uses Gemini speech recognition, language model calls and speech synthesis when `GEMINI_API_KEY` is set. The free-tier defaults use Gemini 3.5 Flash-Lite for frequent classification, extraction and transcription; Gemini 3.8 Flash for the final letter draft; Gemini 3.8 Flash-Lite TTS for spoken HTTP replies; and Gemini 3.8 Live for live conversation. On quota errors, text planning falls back to local rules and speech falls back to the browser where supported. Sarvam speech services and Anthropic text models are optional alternatives. If provider keys are unavailable, `MOCK_MODE` is automatic.
+
+Gemini limits are per project, model and usage tier. Check the project's current RPM, TPM and RPD in [Google AI Studio](https://aistudio.google.com/rate-limit?timeRange=last-28-days); the published limits can change. `GEMINI_TEXT_MODEL`, `GEMINI_DRAFT_MODEL`, `GEMINI_STT_MODEL`, `GEMINI_TTS_MODEL` and `GEMINI_LIVE_MODEL` can be set in `.env` after checking model availability for that project. The Live Transcribe and Live Translate models serve specialized speech tasks and are not used for Cheppu's conversation agent. Daily quotas reset at midnight Pacific time.
+
+Gemini Live currently starts for Telugu, Hindi, Tamil, Kannada, Malayalam and English. Other supported languages use the HTTP voice flow.
+
+## Run
+
+```bash
+cp .env.example .env
+# Add GEMINI_API_KEY to .env for Gemini Live and Gemini HTTP services.
+docker compose up --build
+```
+
+Open <http://localhost:8000>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
+
+### Shared demo device
+
+The app opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
+
+### Local development without Docker
+
+In one terminal:
+
+```bash
+cd backend
+python -m venv .venv
+# Activate it: Windows: .venv\Scripts\Activate.ps1 | macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m playwright install chromium
+uvicorn app.main:app --reload
+```
+
+In another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. The Vite server proxies `/api` to `http://localhost:8000`; set `VITE_API_TARGET` to change it. Add `?debug=1` to show the debug panel. Add `?live=0` to disable Gemini Live and use HTTP voice.
+
+## Tests
+
+```bash
+cd backend
+python -m pytest -q
+```
+
+With Docker running and `GEMINI_API_KEY` configured, run the live voice end-to-end script (replace the example utterances with the lines you want to try):
+
+```bash
+docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మకు పెన్షన్ రావడం లేదు" "అవును" "నా పేరు రాములు"
+```
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | App and provider status |
+| POST | `/api/session` | Start a conversation; optional JSON `{ "lang": "te-IN" }` |
+| GET | `/api/session/{id}` | Resume and get current conversation state |
+| POST | `/api/session/{id}/text` | Submit text, silence, or an explicit language-switch event |
+| POST | `/api/session/{id}/audio` | Submit recorded audio for transcription |
+| POST | `/api/session/{id}/live` | Mint Gemini Live connection details for the session |
+| GET | `/api/session/{id}/transcript` | Read the session transcript and confirmed fields |
+| GET | `/api/session/{id}/letter.pdf` | Get the drafted PDF (409 until it is ready) |
+| DELETE | `/api/session/{id}` | Delete the session and its PDF |
+
+## Conversation
+
+The planner guides the user through: **DESCRIBE → CONFIRM_TYPE → COLLECT → CONFIRM_VALUE → SUMMARY → DRAFT → REVIEW → DONE**. It asks for missing details, confirms names and places, then reads back the draft for review.
+
+Voice commands work during the conversation: repeat the last prompt, go back one step, restart, stop, or delete my data. The available phrases are translated for each language.
+
+The language chosen at the start is used for the conversation and letter. It is not auto-switched based on speech. The app has an explicit language switch control; the resulting letter stays in the selected conversation language.
+
+## Privacy
+
+- Aadhaar, bank account and OTP-like numbers are redacted before transcript text is stored. Do not treat this as a substitute for avoiding sensitive information.
+- Audio is processed in memory and is not stored by the app. A text transcript is saved with the session and deleted when the session is deleted.
+- Gemini's free tier may use submitted data for model training. Use a paid API key before real people use the service.
+
+## Data you can edit
+
+- `backend/app/data/request_types.json` — request categories and the information each one collects.
+- `backend/app/data/villages.json` — village names and their mandal/district mappings.
+- `backend/app/data/i18n.json` — translations, prompts, command phrases, office names and document checklists.
+
+Office and document values are SAMPLE data. Verify them before real use.
+
+## Demo script: Telugu pension request
+
+1. Choose **తెలుగు** and tap the microphone to begin.
+2. Say: “మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ రావడం లేదు.”
+3. Confirm that the app understood the pension problem: “అవును.”
+4. Give the applicant's name, then confirm it when repeated.
+5. Give the beneficiary's name, then confirm it.
+6. Say a village name; when the app repeats it, correct it aloud: “కాదు, సీతారాంపురం.”
+7. Confirm the suggested mandal and district, then confirm the summary.
+8. Listen to the letter readback; say it is fine, or ask to change a detail.
+9. Download, print or share the generated PDF and review the office and document checklist.
+
+## Built with
+
+Claude Code (multi-agent), Codex CLI, and dictated with Wispr Flow.
