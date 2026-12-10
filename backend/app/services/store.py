@@ -27,6 +27,13 @@ _SCHEMA = [
     "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS ai_calls (at {real} NOT NULL, job TEXT, model TEXT, ms INTEGER, ok INTEGER, tokens_in INTEGER, tokens_out INTEGER)",
     "CREATE INDEX IF NOT EXISTS ai_calls_at ON ai_calls (at)",
+    # Front desk: one row per queue token per day ("A-07"), and pending voice commands awaiting a yes.
+    "CREATE TABLE IF NOT EXISTS desk_tokens (id TEXT PRIMARY KEY, day TEXT NOT NULL, seq INTEGER NOT NULL, name TEXT, mobile TEXT, "
+    "request_type TEXT, office TEXT, submission_key TEXT, note TEXT, status TEXT NOT NULL, created {real} NOT NULL, "
+    "updated {real} NOT NULL, handled {real}, by_email TEXT)",
+    "CREATE INDEX IF NOT EXISTS desk_tokens_day ON desk_tokens (day)",
+    "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
+    "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
 ]
 _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE EXTENSION IF NOT EXISTS vector",
@@ -223,6 +230,74 @@ def save_member(mobile: str, member_id: str | None, name: str, details: dict) ->
         c.execute(_q("INSERT INTO members (id, mobile, name, details, updated) VALUES (?,?,?,?,?)"),
                   (mid, mobile, name, json.dumps(details, ensure_ascii=False), time.time()))
         return mid
+
+
+# ---- front desk queue ------------------------------------------------------
+
+_DESK_COLS = ("id", "day", "seq", "name", "mobile", "request_type", "office", "submission_key", "note", "status", "created", "updated", "handled", "by_email")
+
+
+def _desk(r) -> dict:
+    return dict(zip(_DESK_COLS, r))
+
+
+def desk_add(day: str, by: str, **cols) -> dict:
+    """New 'waiting' token with the day's next number. Count + insert under one lock so two desks never share a number."""
+    now = time.time()
+    with _db() as c:
+        seq = c.execute(_q("SELECT coalesce(max(seq), 0) + 1 FROM desk_tokens WHERE day=?"), (day,)).fetchone()[0]
+        row = {"id": f"{day}:A-{seq:02d}", "day": day, "seq": seq, **{k: cols.get(k) for k in _DESK_COLS[3:9]},
+               "status": "waiting", "created": now, "updated": now, "handled": None, "by_email": by}
+        c.execute(_q(f"INSERT INTO desk_tokens ({', '.join(_DESK_COLS)}) VALUES ({', '.join('?' * len(_DESK_COLS))})"),
+                  tuple(row[k] for k in _DESK_COLS))
+    return row
+
+
+def desk_list(day: str) -> list[dict]:
+    return [_desk(r) for r in _run(f"SELECT {', '.join(_DESK_COLS)} FROM desk_tokens WHERE day=? ORDER BY seq", (day,), fetch=True)]
+
+
+def desk_get(tid: str) -> dict | None:
+    rows = _run(f"SELECT {', '.join(_DESK_COLS)} FROM desk_tokens WHERE id=?", (tid,), fetch=True)
+    return _desk(rows[0]) if rows else None
+
+
+def desk_update(tid: str, from_status: tuple[str, ...], by: str, **cols) -> bool:
+    """Change a token only while it is still in one of from_status: two desks acting on one token cannot both win."""
+    sets = {**cols, "updated": time.time(), "by_email": by}
+    rows = _run(f"UPDATE desk_tokens SET {', '.join(f'{k}=?' for k in sets)} WHERE id=? AND status IN ({', '.join('?' * len(from_status))}) RETURNING id",
+                (*sets.values(), tid, *from_status), fetch=True)
+    return bool(rows)
+
+
+def desk_resolution_put(rid: str, by: str, intent: str, payload: dict, candidates: dict | None, expires: float) -> None:
+    _run("INSERT INTO desk_resolutions (id, by_email, intent, payload, candidates, status, expires) VALUES (?,?,?,?,?,?,?)",
+         (rid, by, intent, json.dumps(payload, ensure_ascii=False), json.dumps(candidates or {}, ensure_ascii=False), "pending", expires))
+    _run("DELETE FROM desk_resolutions WHERE expires<?", (time.time() - 86400,))  # keep a day for repeat confirms
+
+
+def desk_resolution_get(rid: str, by: str) -> dict | None:
+    rows = _run("SELECT intent, payload, candidates, status, expires, confirm_key, result FROM desk_resolutions WHERE id=? AND by_email=?",
+                (rid, by), fetch=True)
+    if not rows:
+        return None
+    r = rows[0]
+    return {"intent": r[0], "payload": json.loads(r[1]), "candidates": json.loads(r[2] or "{}"), "status": r[3], "expires": r[4],
+            "confirm_key": r[5], "result": json.loads(r[6]) if r[6] else None}
+
+
+def desk_resolution_claim(rid: str, by: str, key: str | None) -> bool:
+    """pending -> executing, once, before expiry."""
+    return bool(_run("UPDATE desk_resolutions SET status='executing', confirm_key=? WHERE id=? AND by_email=? AND status='pending' AND expires>? RETURNING id",
+                     (key, rid, by, time.time()), fetch=True))
+
+
+def desk_resolution_finish(rid: str, result: dict | None) -> None:
+    """Consumed with its result, or back to pending (result None) so the desk can retry after an error."""
+    if result is None:
+        _run("UPDATE desk_resolutions SET status='pending', confirm_key=NULL WHERE id=? AND status='executing'", (rid,))
+    else:
+        _run("UPDATE desk_resolutions SET status='consumed', result=? WHERE id=?", (json.dumps(result, ensure_ascii=False), rid))
 
 
 # ---- RAG chunks (Postgres only) -------------------------------------------

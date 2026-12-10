@@ -30,7 +30,8 @@ def _key(kid: str):
 
 def verify(token: str) -> dict:
     kid = jwt.get_unverified_header(token).get("kid", "")
-    return jwt.decode(token, _key(kid), algorithms=["EdDSA"], issuer=_origin(), audience=_origin())
+    # leeway: Neon Auth's clock can run ahead of this machine's; without it a fresh token fails "not yet valid (iat)".
+    return jwt.decode(token, _key(kid), algorithms=["EdDSA"], issuer=_origin(), audience=_origin(), leeway=60)
 
 
 def require_admin(authorization: str | None = Header(default=None)) -> dict:

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createAuthClient } from '@neon/neon-js/auth';
 import { LANGS } from './languages.js';
 import './admin.css';
+import Desk from './Desk.jsx';
 
 const KINDS = ['name', 'place', 'number', 'phone', 'free']; // backend templates.KINDS
 const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
@@ -13,19 +14,23 @@ async function token() {
   return data?.session?.token;
 }
 
-async function api(path, opts = {}) {
-  const res = await fetch(`/api/admin${path}`, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${await token()}` } });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `${res.status} ${res.statusText}`);
+export async function api(path, opts = {}) {
+  const url = path.startsWith('/api/') ? path : `/api/admin${path}`; // other staff APIs (/api/desk) share the sign-in
+  const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${await token()}` } });
+  if (!res.ok) {
+    const { detail } = await res.json().catch(() => ({}));
+    throw new Error((Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail) || `${res.status} ${res.statusText}`);
+  }
   return res.headers.get('content-type')?.includes('json') ? res.json() : res.blob();
 }
-const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const openPdf = async (path) => window.open(URL.createObjectURL(await api(path)), '_blank');
+export const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const openPdf = async (path) => window.open(URL.createObjectURL(await api(path)), '_blank');
 const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 const money = (n) => (n == null ? '–' : `$${n < 1 ? n.toFixed(4) : n.toFixed(2)}`);
 const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 // The busy/error state every panel needs.
-function useTask() {
+export function useTask() {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const run = async (label, fn) => {
@@ -34,7 +39,7 @@ function useTask() {
   };
   return { busy, err, run };
 }
-const Status = ({ busy, err }) => <>{busy && <span className="adm-msg">{busy}</span>}{err && <span className="adm-err" role="alert">{err}</span>}</>;
+export const Status = ({ busy, err }) => <>{busy && <span className="adm-msg">{busy}</span>}{err && <span className="adm-err" role="alert">{err}</span>}</>;
 
 /* ---------- charts ---------- */
 
@@ -574,10 +579,10 @@ function SignIn({ onDone }) {
 }
 
 const NAV = [
-  ['overview', 'Overview', '▦'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
+  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
   ['house', 'Households', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
 ];
-const PAGES = { overview: Overview, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
+const PAGES = { overview: Overview, desk: Desk, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
 
 export default function Admin() {
   const [state, setState] = useState('loading');

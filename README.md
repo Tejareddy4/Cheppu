@@ -111,6 +111,26 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 
 Gemini Live has no unlimited tier: limits are per project and model (see AI Studio). Use a paid key for real users.
 
+## Front desk
+
+The admin page has a **Front desk** tab (`/admin#desk`) for staff at the office counter. It uses the same sign-in as admin.
+
+- **Tokens.** Each citizen at the counter gets a daily token (`A-01`, `A-02`, …) as a walk-in, or from a finished letter found by mobile number. A token moves from *waiting* to *called* to *served*, or to *no-show*. A no-show can be put back in the queue. **Send to…** hands a token to another office, where it waits again.
+- **Alerts.** These show tokens waiting 30 minutes or more, and today's letters that WhatsApp could not deliver.
+- **Voice commands.** Speak (Chrome/Edge speech recognition) or type, for example "call next", "A-7 served", "A-7 no-show", "send A-7 to Tahsildar", "new token for Ramulu 9876543210" or "find 9876543210". Local rules read the command first; the configured LLM is tried only when they miss. A command that changes data is read back and runs only after **Yes**. It expires after 5 minutes and runs only once. When a name matches several tokens, the desk picks one.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/desk/queue` | Today's tokens and counts; optional `day`, `status` |
+| POST | `/api/desk/queue/walk-in` | New token: `{name, mobile}` or `{submission_key}` |
+| POST | `/api/desk/queue/call-next` | Call the first waiting token |
+| POST | `/api/desk/queue/{token}/status` | `{status: called \| served \| no_show \| waiting}` |
+| POST | `/api/desk/queue/{token}/handoff` | `{office}`: send the token to another office |
+| GET | `/api/desk/citizens/{mobile}` | Household, letters and today's tokens for a mobile number |
+| GET | `/api/desk/alerts` | Long waits and failed WhatsApp deliveries |
+| POST | `/api/desk/voice/resolve` | `{transcript, context: {token}}` → navigate, confirm, disambiguate or reject |
+| POST | `/api/desk/voice/{id}/confirm` | Run a resolved command once; `Idempotency-Key` makes a retry return the same result |
+
 ## Admin: PDF form templates
 
 Open `http://localhost:8741/admin`. Sign-in uses Neon Auth: set `NEON_AUTH_URL` (the branch's Neon Auth base URL) and `ADMIN_EMAILS` (comma-separated) in `.env`. Create an account with an email from `ADMIN_EMAILS`, then enter the code that is emailed to you. Other accounts are refused.
