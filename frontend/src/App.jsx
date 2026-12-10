@@ -19,8 +19,8 @@ const iconForType = (value) => {
   return TYPE_ICONS[found] || '📄';
 };
 
-function Orb({ status, level = 0, onClick, disabled, start = false, label }) {
-  return <button type="button" className={`orb orb-${status}${start ? ' orb-start' : ''}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
+function Orb({ status, level = 0, onClick, disabled, label }) {
+  return <button type="button" className={`orb orb-${status}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
     {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">{status === 'speaking' ? '🔊' : '🎙️'}</span>}
   </button>;
 }
@@ -29,10 +29,8 @@ export default function App() {
   const s = useVoiceSession();
   const { data, sessionId, status } = s;
   const [level, setLevel] = useState(0);
-  const [takeOpen, setTakeOpen] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
   const [audioPrimed, setAudioPrimed] = useState(false);
-  const [speech, setSpeech] = useState('');
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState('');
@@ -53,13 +51,6 @@ export default function App() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [status, s.level]);
-
-  useEffect(() => {
-    if (!s.speech) return;
-    let last = '';
-    const poll = setInterval(() => { const next = s.speech.current?.audio; if (next && next !== last) { last = next; next.addEventListener('ended', () => setSpeech(''), { once: true }); } }, 250);
-    return () => clearInterval(poll);
-  }, [s.speech]);
 
   useEffect(() => {
     const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
@@ -109,17 +100,13 @@ export default function App() {
           {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}</button>)}
         </div>
       </div>}
-      {!sessionId && !s.loading ? <>
+      {!sessionId ? <>
         <div className="brand"><span lang="te">చెప్పు</span></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
         <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
         <div className="lang-grid" role="group" aria-label="Choose language">
           {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
         </div>
-      </> : s.loading ? <div className="loader" aria-label="Loading" /> : s.needsTap ? <>
-        <Avatar status={status} gesture={s.gesture} speech={s.speech} />
-        <p className="status-guide" role="status">{guide.continue}</p>
-        <Orb status="idle" start onClick={action} label={guide.continue} />
       </> : <>
         <div className="step-dots" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n <= stepNumber(step) ? 'active' : ''} />)}</div>
         {done ? <>
@@ -128,11 +115,11 @@ export default function App() {
           {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open letter PDF"><span aria-hidden="true">📄</span><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></a> : <div className="document-icon" aria-hidden="true">📄</div>}
           <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
           <div className="done-tools">
-            <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { setSpeech(data.reply); window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
+            <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
             <button className="corner restart" onClick={newConversation} aria-label={labels.startOver}>🔄</button>
             <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onClick={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={deleteArmed ? labels.deleteData : labels.deleteData}>🗑️</button>
           </div>
-          {(data?.checklist?.length || data?.office) ? <details className="take" open={takeOpen} onToggle={(e) => setTakeOpen(e.currentTarget.open)}><summary>🧳 <span>{labels.whatToTake}</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
+          {(data?.checklist?.length || data?.office) ? <details className="take"><summary>🧳 <span>{labels.whatToTake}</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
         </> : <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} />
           <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p>

@@ -59,8 +59,8 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
     if done:
         from app.services import pdf
 
-        pdf.make_pdf(c.id, c.letter)
-        submit.submit(c)
+        if pdf.ensure_pdf(c.id, c.letter):  # a repeat at DONE ("print", silence) reuses the PDF and the submission
+            submit.submit(c)
     audio = tts.speak(reply, c.lang, c.age_band) if speak else None
     return {
         "session_id": c.id,

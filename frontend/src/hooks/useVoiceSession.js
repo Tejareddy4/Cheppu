@@ -6,7 +6,6 @@ import { useLiveVoice } from './useLiveVoice';
 import { printPdf } from '../components/DoneActions';
 
 const KEY = 'cheppu_session_id';
-const LANG_KEY = 'cheppu_lang';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR_NO_SPEECH_MS = 8000;
 const CONFIRM_STEPS = ['CONFIRM_VALUE', 'CONFIRM_TYPE'];
@@ -26,11 +25,6 @@ const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
   set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } },
   clear: () => { try { localStorage.removeItem(KEY); } catch { /* private mode */ } },
-};
-const langStore = {
-  get: () => { try { return localStorage.getItem(LANG_KEY) || DEFAULT_LANG; } catch { return DEFAULT_LANG; } },
-  set: (v) => { try { localStorage.setItem(LANG_KEY, v); } catch { /* private mode */ } },
-  clear: () => { try { localStorage.removeItem(LANG_KEY); } catch { /* private mode */ } },
 };
 
 // Browser speech recognition (mock mode). Resolves { text } | { silence: true }.
@@ -75,10 +69,8 @@ export function useVoiceSession() {
   const [data, setData] = useState(null); // last TurnResponse
   const [sessionId, setSessionId] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | listening | thinking | speaking | paused
-  const [loading, setLoading] = useState(false);
   const [banner, setBanner] = useState(false); // network error
   const [micError, setMicError] = useState(null); // error name
-  const [needsTap, setNeedsTap] = useState(false); // resumed session waiting for a user gesture
   const [lang, setLang] = useState(DEFAULT_LANG); // shared device always opens at language selection
   const [gesture, setGesture] = useState(null); // { type: nod | shake | laugh, id } for the avatar
   const [heard, setHeard] = useState(false); // local end-of-speech fired: show "…" until the reply arrives
@@ -130,7 +122,6 @@ export function useVoiceSession() {
   function changeLang(l) {
     if (!l) return;
     langRef.current = l;
-    langStore.set(l);
     setLang(l);
   }
 
@@ -248,7 +239,6 @@ export function useVoiceSession() {
       store.clear();
       sidRef.current = null;
       setSessionId(null);
-      setNeedsTap(false);
     } else {
       store.set(resp.session_id);
       sidRef.current = resp.session_id;
@@ -300,7 +290,6 @@ export function useVoiceSession() {
     // A shared kiosk must never show the previous visitor's answers after reload.
     const previousId = store.get();
     store.clear();
-    langStore.clear();
     if (previousId) api.deleteSession(previousId).catch(() => {});
     return () => interrupt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -308,18 +297,6 @@ export function useVoiceSession() {
 
   // ---- public actions ----------------------------------------------------
   function onMic() {
-    if (needsTap) {
-      setNeedsTap(false);
-      if (liveModeRef.current) { live.say(dataRef.current?.reply || ''); return; }
-      if (liveAllowed && LIVE_LANGS.includes(langRef.current) && sidRef.current) {
-        api.getLive(sidRef.current).then(async (token) => {
-          if (token.enabled && await live.start(token, dataRef.current?.reply || '', sidRef.current)) liveModeRef.current = true;
-          else apply(dataRef.current, ++runRef.current);
-        }).catch(() => apply(dataRef.current, ++runRef.current));
-        return;
-      }
-      return apply(dataRef.current, ++runRef.current);
-    }
     if (status === 'listening') return liveModeRef.current ? live.pause() : mockRef.current ? srRef.current?.stop() : rec.stop();
     if (status === 'speaking') return liveModeRef.current ? live.interrupt() : stopPlayRef.current?.(); // skip speech, continue loop
     if (status === 'idle' || status === 'paused') listen();
@@ -327,14 +304,12 @@ export function useVoiceSession() {
 
   function pauseForTyping() {
     interrupt();
-    setNeedsTap(false);
     setStatus('idle');
   }
 
   function sendText(text, event = 'text') {
     if (liveModeRef.current) {
       live.interrupt();
-      setNeedsTap(false);
       const run = ++runRef.current;
       setStatus('thinking'); setBanner(false);
       const id = sidRef.current;
@@ -346,7 +321,6 @@ export function useVoiceSession() {
       return;
     }
     interrupt();
-    setNeedsTap(false);
     const id = sidRef.current;
     send(() => api.sendText(id, text, event));
   }
@@ -361,7 +335,6 @@ export function useVoiceSession() {
   function switchLang(l) {
     if (!sidRef.current || l === langRef.current) return;
     interrupt();
-    setNeedsTap(false);
     changeLang(l);
     quietRef.current = true;
     const id = sidRef.current;
@@ -372,7 +345,6 @@ export function useVoiceSession() {
     const id = sidRef.current || store.get();
     interrupt();
     store.clear();
-    langStore.clear();
     sidRef.current = null;
     dataRef.current = null;
     redoRef.current = null;
@@ -383,15 +355,13 @@ export function useVoiceSession() {
     setStatus('idle');
     setBanner(false);
     setMicError(null);
-    setNeedsTap(false);
     setHeard(false);
     setGesture(null);
     if (id) api.deleteSession(id).catch(() => {});
   }
 
   return {
-    data, sessionId, status, heard, loading, banner, micError, needsTap, lang, gesture, speech, level: rec.level,
-    srMissing: !!data?.mock && !SR,
+    data, sessionId, status, heard, banner, micError, lang, gesture, speech, level: rec.level,
     onMic,
     pauseForTyping,
     choose: (value) => sendText(value, 'text'),

@@ -77,7 +77,6 @@ button:disabled{cursor:wait;filter:saturate(.7)}
 .status-guide{margin:0;text-align:center;font-size:clamp(18px,4.2vw,22px);font-weight:750;line-height:1.2}
 .voice-controls .orb{margin:4px 0 0;width:clamp(112px,16vh,145px);height:clamp(112px,16vh,145px);display:flex;flex-direction:column;gap:2px;font-size:42px}
 .orb small{display:block;font-size:clamp(13px,2.8vw,17px);line-height:1.15;font-weight:700;max-width:92%;text-align:center}
-.orb-start{display:flex;flex-direction:column;gap:4px}
 .type-toggle{min-height:44px;border:2px solid #176c63;border-radius:14px;background:#ffffffe0;color:#164b42;font-size:17px;font-weight:750;padding:5px 16px}
 .type-panel{position:absolute;z-index:4;bottom:calc(env(safe-area-inset-bottom) + 10px);left:12px;right:12px;background:#fffef7;border:2px solid #176c63;border-radius:20px;padding:16px;box-shadow:0 12px 40px #12333155;display:flex;flex-direction:column;gap:9px}
 .type-panel label{font-size:19px;font-weight:750}
@@ -124,3 +123,5 @@ button:disabled{cursor:wait;filter:saturate(.7)}
 .stage-done .done-tools{position:static;inset:auto;order:2;width:100%;display:flex;justify-content:space-between;gap:10px;margin-top:4px;pointer-events:auto}
 .stage-done .done-tools .corner{position:static;inset:auto;flex:none}
 @media(max-height:720px){.letter-preview{min-height:86px}.stage-done .done-action{min-height:66px}.stage-done .avatar{height:clamp(115px,17vh,150px)}}
+/* Long titles ("Water supply or streetlight complaint") need two full lines: grow instead of clipping. */
+.choice-card{height:auto;min-height:clamp(76px,12vh,105px)}

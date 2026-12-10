@@ -6,45 +6,70 @@ const D = '/api/desk';
 const STATUS_TONE = { waiting: 'warning', called: 'good', served: 'neutral', no_show: 'critical' };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const label = (s) => s.replace('_', '-');
+const wait = (m) => (m < 1 ? 'just now' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
+const EXAMPLES = ['call next', 'A-7 served', 'A-7 no-show', 'send A-7 to Tahsildar', 'new token for Ramulu 9876543210', 'find 9876543210'];
+// The number staff read out to the citizen, big enough to read across the counter.
+const NewToken = ({ t }) => t && <p role="status" style={{ margin: 0, fontSize: 20 }}>Token <b style={{ fontSize: 32, color: 'var(--brand)' }}>{t.token}</b> {t.name || t.mobile || ''}{t.office ? ` · ${t.office}` : ''}</p>;
+
+const YES = /^(yes|yeah|yep|ok|okay|confirm|sure|do it|haan|ha|avunu)$/;
+const NO = /^(no|nope|cancel|stop|leave it|nahi|vaddu)$/;
 
 function VoiceBar({ selected, onNavigate, onChanged }) {
   const [text, setText] = useState('');
-  const [res, setRes] = useState(null);
+  const [res, setResState] = useState(null);
   const [done, setDone] = useState('');
+  const [made, setMade] = useState(null);
   const [listening, setListening] = useState(false);
   const key = useRef('');
+  const pending = useRef(null); // the read-back awaiting an answer; a ref, so a speech callback from an older render sees it
   const task = useTask();
+  const setRes = (r) => { pending.current = r; setResState(r); };
 
   const resolve = (transcript) => task.run('Understanding…', async () => {
-    setDone('');
+    setDone(''); setMade(null);
     const r = await api(`${D}/voice/resolve`, json('POST', { transcript, context: selected ? { token: selected } : undefined }));
     key.current = crypto.randomUUID();
-    if (r.nextAction === 'navigate') { onNavigate(r.target); setRes(null); setText(''); } else setRes(r);
+    if (r.nextAction === 'navigate') { onNavigate(r.target); setRes(null); } else setRes(r);
+    setText(''); // the box is free for the answer ("yes", "A-3") or the next command
+    return r;
   });
   const confirm = (pick) => task.run('Saving…', async () => {
-    const out = await api(`${D}/voice/${res.resolutionId}/confirm`, {
+    const out = await api(`${D}/voice/${pending.current.resolutionId}/confirm`, {
       ...json('POST', { selectedEntityId: pick ?? null }), headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key.current },
     });
-    setDone(out.message); setRes(null); setText(''); onChanged();
+    setDone(out.message); setMade(out.intent === 'walk_in' ? out.result : null); setRes(null); setText(''); onChanged();
   });
-  const listen = () => {
+  // An open read-back is answered by "yes" / "no", or by the token number when asked which one; anything else is a new command.
+  const heard = async (said, byVoice) => {
+    const p = pending.current;
+    const t = said.toLowerCase().replace(/[.,!?]/g, '').trim();
+    if (p?.nextAction === 'confirm' && YES.test(t)) return confirm();
+    if (p && NO.test(t)) { setRes(null); setText(''); return; }
+    const n = t.match(/(\d{1,4})$/)?.[1];
+    const pick = n && p?.candidates?.find((c) => c.id === `A-${n.padStart(2, '0')}`);
+    if (p?.nextAction === 'disambiguate' && pick) return confirm(pick.id);
+    const r = await resolve(said);
+    if (byVoice && ['confirm', 'disambiguate'].includes(r?.nextAction)) listen(); // hands-free: wait for the answer
+  };
+  function listen() {
     const rec = new SR();
     rec.lang = 'en-IN';
-    rec.onresult = (e) => { const t = e.results[0][0].transcript; setText(t); resolve(t); };
+    rec.onresult = (e) => { const t = e.results[0][0].transcript; setText(t); heard(t, true); };
     rec.onend = () => setListening(false);
-    rec.onerror = (e) => task.run('', () => Promise.reject(new Error(`Microphone: ${e.error}`)));
+    rec.onerror = (e) => { if (e.error !== 'no-speech') task.run('', () => Promise.reject(new Error(`Microphone: ${e.error}`))); };
     setListening(true); rec.start();
-  };
+  }
 
   return (
     <div className="adm-card">
-      <form className="adm-row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) resolve(text.trim()); }}>
+      <form className="adm-row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) heard(text.trim(), false); }}>
         {SR && <button type="button" className={listening ? 'adm-primary' : ''} onClick={listen} disabled={listening} aria-label="Speak a command">{listening ? 'Listening…' : '🎤 Speak'}</button>}
-        <input className="adm-grow" value={text} onChange={(e) => setText(e.target.value)} placeholder={'Say or type: "call next", "A-7 served", "send A-7 to Tahsildar"'} aria-label="Desk command" />
+        <input className="adm-grow" value={text} onChange={(e) => setText(e.target.value)} placeholder={res?.nextAction === 'confirm' ? 'Say or type: yes / no' : res?.nextAction === 'disambiguate' ? 'Say or type the token, e.g. A-3' : 'Say or type: "call next", "A-7 served", "send A-7 to Tahsildar"'} aria-label="Desk command" />
         <button className="adm-primary">Go</button>
         <Status {...task} />
       </form>
-      {done && <p className="adm-msg" role="status">{done}</p>}
+      {made ? <NewToken t={made} /> : done && <p className="adm-msg" role="status">{done}</p>}
+      {!res && !done && <div className="adm-row"><span className="adm-msg">Try:</span>{EXAMPLES.map((x) => <button key={x} type="button" onClick={() => setText(x)}>{x}</button>)}</div>}
       {res?.nextAction === 'confirm' && (
         <div className="adm-row" role="alert">
           <b>{res.readBack.summary}?</b>
@@ -89,7 +114,7 @@ function Queue({ q, selected, setSelected, reload }) {
               <td>{r.title || '–'}</td>
               <td>{r.office || '–'}</td>
               <td><span className={`adm-pill st-${STATUS_TONE[r.status]}`}>{label(r.status)}</span></td>
-              <td>{r.waitMinutes} min</td>
+              <td>{wait(r.waitMinutes)}</td>
               <td className="adm-row" onClick={(e) => e.stopPropagation()}>
                 {r.status === 'waiting' && <button onClick={() => act(r.token, 'status', { status: 'called' })}>Call</button>}
                 {['waiting', 'called'].includes(r.status) && <>
@@ -113,11 +138,12 @@ function Queue({ q, selected, setSelected, reload }) {
 
 function WalkIn({ reload }) {
   const [f, setF] = useState({ name: '', mobile: '' });
+  const [made, setMade] = useState(null);
   const task = useTask();
   const submit = (e) => {
     e.preventDefault();
     task.run('Adding…', async () => {
-      await api(`${D}/queue/walk-in`, json('POST', { name: f.name.trim() || null, mobile: f.mobile.trim() || null }));
+      setMade(await api(`${D}/queue/walk-in`, json('POST', { name: f.name.trim() || null, mobile: f.mobile.trim() || null })));
       setF({ name: '', mobile: '' }); reload();
     });
   };
@@ -126,10 +152,11 @@ function WalkIn({ reload }) {
       <div className="adm-row">
       <h3>Walk-in</h3>
       <input placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Name" />
-      <input placeholder="Mobile" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} inputMode="tel" pattern="[6-9][0-9]{9}" aria-label="Mobile" />
+      <input placeholder="Mobile (10 digits)" value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value.replace(/\D/g, '').slice(-10) })} inputMode="tel" pattern="[6-9][0-9]{9}" title="10-digit mobile number starting with 6-9" aria-label="Mobile" />
       <button className="adm-primary">Give token</button>
       <Status {...task} />
       </div>
+      <NewToken t={made} />
     </form>
   );
 }
@@ -139,7 +166,8 @@ function Citizen({ mobile, setMobile, reload }) {
   const task = useTask();
   const load = (m) => task.run('Loading…', async () => setC(await api(`${D}/citizens/${m}`)));
   useEffect(() => { if (mobile) load(mobile); }, [mobile]);
-  const token = (key) => task.run('Adding…', async () => { await api(`${D}/queue/walk-in`, json('POST', { submission_key: key })); reload(); load(mobile); });
+  const [made, setMade] = useState(null);
+  const token = (key) => task.run('Adding…', async () => { setMade(await api(`${D}/queue/walk-in`, json('POST', { submission_key: key }))); reload(); load(mobile); });
   return (
     <div className="adm-card">
       <form className="adm-row" onSubmit={(e) => { e.preventDefault(); setMobile(e.target.m.value.trim()); }}>
@@ -148,13 +176,14 @@ function Citizen({ mobile, setMobile, reload }) {
         <button className="adm-primary">Find</button>
         <Status {...task} />
       </form>
+      <NewToken t={made} />
       {c && <>
         <p>Household: {c.members.map((m) => m.name).join(', ') || 'none saved'} · Tokens today: {c.tokens.map((t) => `${t.token} (${label(t.status)})`).join(', ') || 'none'}</p>
         <table className="adm-table">
           <tbody>
             {c.submissions.map((s) => (
               <tr key={s.id}>
-                <td>{new Date(s.created_at).toLocaleString()}</td><td>{s.request_type}</td><td>{s.office}</td>
+                <td>{new Date(s.created_at).toLocaleString()}</td><td>{s.title}</td><td>{s.office}</td>
                 <td className="adm-row">
                   <button onClick={() => task.run('Opening…', () => openPdf(`/submissions/${encodeURIComponent(s.id)}/pdf`))}>PDF</button>
                   <button onClick={() => token(s.id)}>Give token</button>

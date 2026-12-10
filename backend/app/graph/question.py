@@ -65,7 +65,8 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
         if many_fails:
             ch = _type_choices(L)
             return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", ch
-        return text, []
+        # Picture cards from the first question: someone unsure what to say can tap. Spoken text stays short.
+        return text, _type_choices(L)
 
     rt = i18n.rtype(L, c.request_type)
     if step == "MEMBER":

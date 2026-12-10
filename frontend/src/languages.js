@@ -62,8 +62,6 @@ const LABELS = {
 };
 const KEYS = ['download','share','print','whatToTake','startOver','deleteData','letterReady','reviewFine','reviewChange','didNotHear'];
 export const STATUS = Object.fromEntries(LANGS.map(({ code }) => [code, Object.fromEntries(KEYS.map((key, i) => [key, LABELS[code][i]]))]));
-const LEGACY = { listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', paused: 'Paused', tapMic: 'Tap the mic', start: 'Start' };
-export const tr = (lang, key) => { const value = STATUS[lang]?.[key] || LEGACY[key] || STATUS[DEFAULT_LANG]?.[key] || key; return [value, value]; };
 
 export const bcp = (lang) => (lang || DEFAULT_LANG).replace(/^od/, 'or');
 export const iso2 = (lang) => bcp(lang).slice(0, 2);

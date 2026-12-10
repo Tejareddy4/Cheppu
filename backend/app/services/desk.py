@@ -148,5 +148,6 @@ def alerts() -> list[dict]:
 
 def citizen(mobile: str) -> dict:
     """Everything the desk knows about one mobile: household, letters, today's tokens."""
-    return {"mobile": mobile, "members": store.members(mobile), "submissions": store.list_submissions(mobile),
+    subs = [{**s, "title": (config.REQUEST_TYPES.get(s["request_type"]) or {}).get("title_en", s["request_type"])} for s in store.list_submissions(mobile)]
+    return {"mobile": mobile, "members": store.members(mobile), "submissions": subs,
             "tokens": [r for r in list_queue()["items"] if r["mobile"] == mobile]}
