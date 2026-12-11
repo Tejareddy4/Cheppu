@@ -3,6 +3,7 @@ import * as api from '../api';
 import { useRecorder, playEarcon } from './useRecorder';
 import { DEFAULT_LANG, bcp, iso2, STATUS } from '../languages';
 import { useLiveVoice } from './useLiveVoice';
+import * as officer from '../avatar/liveOfficer';
 
 const KEY = 'cheppu_session_id';
 const LANG_KEY = 'cheppu_lang';
@@ -148,6 +149,7 @@ export function useVoiceSession() {
         resolve();
       };
       stopPlayRef.current = () => {
+        officer.interrupt();
         audio?.pause();
         window.speechSynthesis?.cancel();
         finish();
@@ -173,7 +175,10 @@ export function useVoiceSession() {
 
       if (resp.audio) {
         audio = new Audio(`data:${resp.audio_mime || 'audio/wav'};base64,${resp.audio}`);
-        audio.onended = finish;
+        // With the video officer live, she speaks the reply; Cheppu's copy plays muted to keep the turn timing,
+        // and the mic waits until she has finished.
+        if (officer.isLive()) { audio.muted = true; officer.sendEncoded(resp.audio); }
+        audio.onended = () => { officer.waitDone().then(finish); };
         audio.onerror = () => { audio = null; synth(); };
         speech.current = { audio, synth: false, boundaryAt: 0 };
         audio.play().catch(() => { audio = null; synth(); });

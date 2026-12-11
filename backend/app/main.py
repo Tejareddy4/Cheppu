@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import letter, live, session, voice
+from app.api import avatar, letter, live, session, voice
 
 logging.basicConfig(level=logging.INFO)
 
@@ -17,6 +17,7 @@ app.include_router(session.router)
 app.include_router(live.router)
 app.include_router(voice.router)
 app.include_router(letter.router)
+app.include_router(avatar.router)
 
 
 @app.get("/api/health")

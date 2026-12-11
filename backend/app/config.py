@@ -37,6 +37,14 @@ SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
 # Speech in/out: Gemini when its key is set (user choice), else Sarvam.
+# Live video officer (LemonSlice renders her, LiveKit carries the video). Any empty = keep the SVG avatar.
+LEMONSLICE_API_KEY = os.getenv("LEMONSLICE_API_KEY", "")
+LEMONSLICE_AGENT_ID = os.getenv("LEMONSLICE_AGENT_ID", "")
+LEMONSLICE_IMAGE_URL = os.getenv("LEMONSLICE_IMAGE_URL", "")
+LEMONSLICE_MODEL = os.getenv("LEMONSLICE_MODEL", "")
+LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
 SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
 # Gemini when its key is set, else Claude.
 LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
