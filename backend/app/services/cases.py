@@ -19,7 +19,7 @@ DEFAULT_DEPARTMENTS = [
     {"key": key, "name": name, "officer": officer, "mobile": "", "days": 21, "keywords": words} for key, name, officer, words in (
         ("general", "Mandal Parishad (Prajavani cell)", "MPDO", []),
         ("revenue", "Revenue", "Tahsildar", ["land", "pattadar", "passbook", "survey", "mutation", "encroach", "certificate", "భూమి", "పట్టా", "పాస్ బుక్", "సర్వే", "ఆక్రమణ", "ज़मीन", "जमीन", "पट्टा"]),
-        ("water", "Rural Water Supply", "Assistant Engineer, RWS", ["water", "tap", "borewell", "pipe", "pipeline", "leak", "drinking", "తాగు", "లీక్", "నీళ్ల", "నీరు", "నీటి", "కుళాయి", "బోరు", "పైప్", "पानी", "नल"]),
+        ("water", "Rural Water Supply", "Assistant Engineer, RWS", ["water", "tap", "borewell", "pipe", "pipeline", "drinking", "తాగు", "నీళ్ల", "నీరు", "నీటి", "కుళాయి", "బోరు", "పైప్", "पानी", "नल"]),
         ("electricity", "Electricity (DISCOM)", "Assistant Engineer, Electrical", ["electric", "current", "power cut", "transformer", "streetlight", "street light", "కరెంట్", "విద్యుత్", "ట్రాన్స్‌ఫార్మర్", "లైట్", "వీధి దీప", "बिजली", "ट्रांसफार्मर"]),
         ("panchayat", "Panchayat Raj and Rural Development", "Panchayat Secretary", ["road", "drain", "garbage", "sanitation", "job card", "nrega", "sewage", "sewer", "manhole", "overflow", "flood", "gutter", "pothole", "dump", "stray", "mosquito", "రోడ్", "డ్రైనేజీ", "డ్రైన్", "మురుగు", "మ్యాన్‌హోల్", "మ్యాన్ హోల్", "పొంగ", "వరద", "గుంత", "చెత్త", "దోమ", "ఉపాధి", "सड़क", "नाली", "कचरा", "सीवर", "मैनहोल", "गड्ढा"]),
         ("welfare", "Pensions and Welfare", "Welfare Assistant", ["pension", "widow", "disab", "పెన్షన్", "పింఛ", "వితంతు", "వికలాంగ", "पेंशन"]),

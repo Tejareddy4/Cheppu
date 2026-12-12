@@ -84,6 +84,7 @@ def test_water_on_the_road_goes_to_the_right_department():
                        ("Drain is blocked and rain water is flooding our street", "panchayat"),
                        ("The drinking water pipe is leaking on the road", "water"),
                        ("Big pothole on the main road", "panchayat"),
+                       ("The sewer is leaking", "panchayat"),
                        ("People keep dumping garbage near the temple", "panchayat"),
                        ("మ్యాన్‌హోల్ నుంచి మురుగు నీరు పొంగుతోంది", "panchayat"),
                        ("తాగు నీటి పైప్ లీక్ అవుతోంది", "water"),
