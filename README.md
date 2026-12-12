@@ -109,7 +109,17 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 - **RAG.** Put official checklists and circulars as `.md`/`.txt` files in `backend/app/data/policies/`, then run `python scripts/ingest_docs.py` from `backend/`. It embeds them with Gemini (`gemini-embedding-001`, 768 dimensions) into Neon pgvector, along with each request type's office and document checklist. In Gemini Live, a question such as "which documents do I need?" calls the `cheppu_ask` tool. Cheppu answers only from those documents, then repeats the pending question.
 - **Phone line (Sarvam).** Full setup (agent prompt, tools, webhooks): [backend/phone-agent.md](backend/phone-agent.md). Short version: set `AGENT_TOKEN`, deploy the backend on HTTPS, and give the Sarvam voice agent two tools. `cheppu_turn` POSTs `{call_id, text, lang, caller}` to `/api/agent/turn`. `cheppu_ask` POSTs `{question, lang}` to `/api/agent/ask`. Both send header `X-Agent-Token`. The agent speaks each returned `say` text word for word, using the returned `pace`. The caller's number is offered as the WhatsApp number and confirmed by voice.
 
+### Grievance office
+
+Every request becomes a case in `/admin/submissions`: a department (picked from the words of the problem, forwarded by an officer when wrong), an officer, a priority, a due date, checks (valid mobile, every question answered, problem described, eligibility, no duplicate) and a history. Rejecting needs a reason; closing needs a note of what was done. Departments, their officers, days to solve and words are edited in `/admin/settings`. The default of 21 days is the CPGRAMS limit.
+
+The questions, office and documents of a service are edited in `/admin/services`; the originals stay in `backend/app/data/services/<key>`. New wording is translated into all 11 languages, which needs a Gemini key.
+
+Mobile numbers are stored as 10 digits however they are typed or spoken. `/track` with mobile and reference shows the progress; with the mobile alone, only dates and statuses.
+
 ### WhatsApp (Evolution API)
+
+The server address, key and instance can be set in `/admin/settings`, which also shows the QR code to link a phone; saved values override `.env`.
 
 Citizens can also chat with Cheppu on WhatsApp (text or voice notes) through a self-hosted [Evolution API](https://github.com/EvolutionAPI/evolution-api): a linked WhatsApp Web session, no Meta templates. It is unofficial, so use it for pilots; the number can be banned for bulk messaging.
 

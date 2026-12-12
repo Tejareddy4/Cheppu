@@ -124,5 +124,6 @@ def fill(body: FillIn, inline: bool = False):
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'{disp}; filename="{title or rid}.pdf"',
                              "X-Record-Id": rid,
+                             "X-Reference": store.ref(rid),
                              "X-Filled-Fields": str(len(info["values"])),
                              "X-Missing-Fields": ",".join(info["missing"])[:1800]})

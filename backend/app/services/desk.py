@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from app import config
-from app.services import store
+from app.services import cases, store
 
 IST = timezone(timedelta(hours=5, minutes=30))  # ponytail: one office timezone; make it a setting if Cheppu leaves India
 STATUSES = ("waiting", "called", "served", "no_show")
@@ -148,6 +148,7 @@ def alerts() -> list[dict]:
 
 def citizen(mobile: str) -> dict:
     """Everything the desk knows about one mobile: household, letters, today's tokens."""
-    subs = [{**s, "title": (config.REQUEST_TYPES.get(s["request_type"]) or {}).get("title_en", s["request_type"])} for s in store.list_submissions(mobile)]
+    titles = store.template_titles()
+    subs = [{**s, "title": cases.title(s["request_type"], titles)} for s in store.list_submissions(mobile)]
     return {"mobile": mobile, "members": store.members(mobile), "submissions": subs,
             "tokens": [r for r in list_queue()["items"] if r["mobile"] == mobile]}

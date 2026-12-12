@@ -240,7 +240,7 @@ def _record_view(r: dict) -> dict:
             letter = {}
     letter = letter if isinstance(letter, dict) else {}
     fields = r.get("fields") or {}
-    return {"id": r["id"], "created_at": str(r.get("created_at") or ""), "lang": r.get("lang") or "",
+    return {"id": r["id"], "ref": r["ref"], "created_at": str(r.get("created_at") or ""), "lang": r.get("lang") or "",
             "mobile": r.get("mobile") or fields.get("mobile") or "",
             "form_id": letter.get("form_id") or r.get("request_type") or "",
             "form_title": letter.get("form_title") or "", "problem": letter.get("problem") or "",
@@ -249,13 +249,18 @@ def _record_view(r: dict) -> dict:
             "values": fields, "missing": letter.get("missing") or [], "unknown": letter.get("unknown") or {}}
 
 
+def _mobile_of(d: dict, values: dict) -> str | None:
+    """The citizen's number: the `mobile` blank, else the first phone blank that was answered."""
+    return values.get("mobile") or next((values[f["key"]] for f in d["fields"] if f["kind"] == "phone" and values.get(f["key"])), None)
+
+
 def save_record(problem: str, form_id: str, values: dict, lang: str = "", confidence: float | None = None,
                 reason: str = "") -> dict:
     """The citizen's problem and answers, stored as JSON (submissions table) so the fill step -
     now or later - works from the saved data, not from a live request."""
     import uuid
 
-    from app.services import store
+    from app.services import cases, store
 
     t = store.get_template(form_id)
     if not t:
@@ -266,9 +271,10 @@ def save_record(problem: str, form_id: str, values: dict, lang: str = "", confid
     letter = {"kind": "form", "status": "saved", "problem": problem, "form_id": form_id,
               "form_title": d.get("title", ""), "labels": labels_for(d, lang or d.get("form_lang", "")),
               "confidence": confidence, "reason": reason, "missing": m["missing"], "unknown": m["unknown"]}
-    if not store.add_submission(key, lang or d.get("form_lang", "en-IN"), form_id, m["values"].get("mobile"),
+    if not store.add_submission(key, lang or d.get("form_lang", "en-IN"), form_id, _mobile_of(d, m["values"]),
                                 m["values"], letter, d.get("office", ""), "forms"):
         raise RuntimeError("could not save the record")
+    cases.open_case(key, form_id, m["values"], "forms", problem)
     return _record_view(store.get_submission(key))
 
 
@@ -298,7 +304,7 @@ def fill_record(key: str, values: dict | None = None) -> tuple[bytes, dict]:
     stored = r.get("fields") or {}
     if values:  # the citizen loaded a saved record and edited some answers
         m0 = map_values(t["data"], values)
-        store.set_submission_fields(key, m0["values"])
+        store.set_submission_fields(key, m0["values"], _mobile_of(t["data"], m0["values"]))
         stored = m0["values"]
     m = map_values(t["data"], stored)
     pdf = templates.fill(form_id, m["values"], pdf=t["pdf"], data=t["data"])

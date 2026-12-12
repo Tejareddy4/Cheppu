@@ -28,7 +28,6 @@ SARVAM_URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}
 LANG_NAME = {"te": "Telugu", "hi": "Hindi", "en": "English", "ta": "Tamil", "kn": "Kannada", "ml": "Malayalam", "mr": "Marathi",
              "gu": "Gujarati", "bn": "Bengali", "od": "Odia", "pa": "Punjabi"}
 OPT_OUT = {"opt_out", "opted_out", "do_not_call", "dnc"}  # final variable `disposition` values that add the number to the DNC list
-_MOBILE = re.compile(r"[6-9]\d{9}")
 
 
 class CallError(Exception):
@@ -50,14 +49,7 @@ def mask(mobile: str) -> str:
 
 # ---- number parsing --------------------------------------------------------
 
-def normalize(raw: str) -> str | None:
-    """Last-10-digit Indian mobile from '98480 12345', '+91 98480-12345', '09848012345'; None when invalid."""
-    d = re.sub(r"\D", "", raw)
-    if len(d) == 12 and d.startswith("91"):
-        d = d[2:]
-    elif len(d) == 11 and d.startswith("0"):
-        d = d[1:]
-    return d if _MOBILE.fullmatch(d) else None
+normalize = store.mobile10
 
 
 def parse_numbers(text: str, skip: set[str] = frozenset()) -> tuple[list[tuple[str, str]], list[dict]]:
