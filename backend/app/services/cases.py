@@ -116,6 +116,8 @@ def checks(row: dict, others: list[dict]) -> list[dict]:
     if row.get("eligibility"):
         ok = row["eligibility"].get("result") != "override"
         out.append({"ok": ok, "text": "Answers match the eligibility rules" if ok else "Applied although an answer does not match the rules"})
+    if row.get("citizen_fixed") == "no":
+        out.append({"ok": False, "text": "The citizen says the problem is not fixed: look at it again"})
     same = [o["ref"] for o in others if o["id"] != row["id"] and row["mobile"] and o["mobile"] == row["mobile"]
             and (o["request_type"], o["department"]) == (row["request_type"], row["department"]) and o["status"] not in DONE]
     out.append({"ok": not same, "text": f"Same number has an open request of this kind: {', '.join(same)}" if same else "No other open request of this kind"})
@@ -138,7 +140,7 @@ def view(rows: list[dict]) -> list[dict]:
 
 
 def update(key: str, by: str, department: str | None = None, assignee: str | None = None, priority: str | None = None,
-           due_at: float | None = None, note: str = "") -> None:
+           due_at: float | None = None, note: str = "", office_ref: str | None = None) -> None:
     """Forward, assign, set priority or due date, or write an office note. Raises KeyError / ValueError."""
     row = store.get_submission(key)
     if not row:
@@ -158,12 +160,15 @@ def update(key: str, by: str, department: str | None = None, assignee: str | Non
         change["priority"] = log_["priority"] = priority
     if due_at and abs(due_at - cur["due_at"]) > 60:
         change["due_at"] = log_["due_at"] = due_at
+    if office_ref is not None and office_ref.strip() != (cur.get("office_ref") or ""):
+        # The number the receiving office or portal gave: the request is acknowledged, not just sent.
+        change["office_ref"] = log_["office_ref"] = office_ref.strip()[:60]
     if note.strip():
         log_["note"] = note.strip()[:500]
     if change:
         store.set_case(key, **change)
     if log_:
-        store.add_event(key, "forwarded" if "department" in change else "updated", by, log_)
+        store.add_event(key, "forwarded" if "department" in change else "acknowledged" if change.keys() == {"office_ref"} else "updated", by, log_)
     if "department" in change and (to := deps[department]["mobile"]):
         # The officer gets the problem and the place, never the citizen's name or number.
         place = ", ".join(str(row["fields"][k]) for k in ("village", "mandal") if row["fields"].get(k))
@@ -190,7 +195,11 @@ def status_message(row: dict) -> str:
     lines = [i18n.ui(lang, "case_update", ref=row["ref"], title=name, status=i18n.ui(lang, f"case_{row['status']}"))]
     if row["status"] == "rejected" and row["reason"]:
         lines.append(i18n.ui(lang, f"reason_{row['reason']}"))
-    return whatsapp.chat_message("\n\n".join([*lines, *([row["status_note"]] if row["status_note"] else [])]), lang=lang)
+    lines += [row["status_note"]] if row["status_note"] else []
+    if row["status"] in ("approved", "closed"):  # the office's answer is not the problem fixed: ask the citizen
+        link = f" {config.APP_URL}/track?ref={row['ref']}" if config.APP_URL else ""
+        lines.append(i18n.ui(lang, "case_fixed_ask", ref=row["ref"], link=link))
+    return whatsapp.chat_message("\n\n".join(lines), lang=lang)
 
 
 def _send(mobile: str, text: str) -> None:
@@ -213,10 +222,27 @@ def clean_ref(raw: str) -> str:
     return f"CH-{x[:6]}" if x else ""
 
 
+def stages(row: dict) -> list[dict]:
+    """Where the request really is. A letter is not a filed complaint, and an office closing it is not the citizen saying it
+    is fixed, so each step is shown on its own: letter ready, sent to the office, acknowledged, office answered, citizen says."""
+    acknowledged = bool(row.get("office_ref")) or row["status"] != "received" or bool(row.get("assignee"))
+    return [{"key": "letter", "done": True}, {"key": "sent", "done": True},
+            {"key": "acknowledged", "done": acknowledged, "ref": row.get("office_ref") or None},
+            {"key": "office_done", "done": row["status"] in DONE},
+            {"key": "citizen_fixed", "done": row.get("citizen_fixed") == "yes", "answer": row.get("citizen_fixed")}]
+
+
+def citizen_says(row: dict, fixed: bool) -> None:
+    """The citizen answers "is it fixed?" after the office has answered. A "no" is put in front of the office again."""
+    store.set_citizen_fixed(row["id"], fixed)
+    store.add_event(row["id"], "citizen", "citizen", {"fixed": fixed})
+
+
 def public_status(row: dict) -> dict:
     """What a citizen sees with mobile + reference: progress only, no personal details and no officer notes."""
     r = view([row])[0]
     steps = [{"at": e["at"], "kind": e["kind"], "status": e["detail"].get("status"), "department": e["detail"].get("department")}
              for e in store.events(r["id"]) if e["kind"] in ("received", "status", "forwarded")]
     return {"ref": r["ref"], "title": r["title"], "office": r["office"], "submitted_at": r["created_at"], "status": r["status"], "note": r["status_note"],
-            "updated_at": r["status_at"], "lang": r["lang"], "department": r["department_name"], "due_at": None if r["status"] in DONE else r["due_at"], "steps": steps}
+            "updated_at": r["status_at"], "lang": r["lang"], "department": r["department_name"], "due_at": None if r["status"] in DONE else r["due_at"], "steps": steps,
+            "office_ref": r.get("office_ref") or None, "stages": stages(r), "citizen_fixed": r.get("citizen_fixed"), "can_confirm": r["status"] in DONE}

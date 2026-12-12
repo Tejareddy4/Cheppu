@@ -194,6 +194,8 @@ function Overview({ go }) {
         <div className="adm-card"><DayBars data={s.per_day} k="ai_calls" title="AI calls per day" unit="calls" /></div>
       </div>
       <div className="adm-grid3">
+        <div className="adm-card"><BarList title="Where requests stand" rows={s.stages || []} /></div>
+        <div className="adm-card"><BarList title="By department" rows={s.by_department || []} /></div>
         <div className="adm-card"><BarList title="By form" rows={s.by_form} /></div>
         <div className="adm-card"><BarList title="By language" rows={s.by_lang.map((r) => ({ ...r, name: LANG_EN[r.name] || r.name }))} /></div>
         <div className="adm-card"><BarList title="By channel" rows={s.by_channel} /></div>

@@ -42,6 +42,9 @@ _SAY = {
     "status": {"te-IN": "మీ దరఖాస్తు {title}, నంబరు {ref}. ప్రస్తుత స్థితి: {status}.{note}",
                "hi-IN": "आपका आवेदन {title}, नंबर {ref}. अभी की स्थिति: {status}.{note}",
                "en-IN": "Your request {title}, reference {ref}. Current status: {status}.{note}"},
+    "acknowledged": {"te-IN": " కార్యాలయం దీన్ని నంబరు {office_ref} తో నమోదు చేసింది.",
+                     "hi-IN": " कार्यालय ने इसे नंबर {office_ref} से दर्ज किया है।",
+                     "en-IN": " The office has acknowledged it with number {office_ref}."},
     "no_status": {"te-IN": "ఈ నంబరుతో దరఖాస్తు ఏదీ దొరకలేదు. మీ సీ హెచ్ రిఫరెన్స్ నంబరు చెప్తారా?",
                   "hi-IN": "इस नंबर पर कोई आवेदन नहीं मिला। क्या आप अपना सी एच रेफरेंस नंबर बताएंगे?",
                   "en-IN": "I could not find a request on this number. Can you tell me your C H reference number?"},
@@ -250,6 +253,8 @@ def status(mobile: str, ref: str, lang: str) -> dict:
     note = f" {hit['status_note']}." if hit.get("status_note") else ""
     if st == "rejected" and hit.get("missing_docs"):
         note += " " + ", ".join(hit["missing_docs"]) + "."
+    if office_ref := (hit.get("office_ref") or "").strip():  # the office's own number, only once the office gave one
+        note += say("acknowledged", lang, office_ref=" ".join(re.sub(r"[^A-Za-z0-9]", "", office_ref)))
     spoken_ref = " ".join(hit["ref"].replace("-", ""))  # one character at a time
     return {"state": "ANSWERED", "speech": say("status", lang, title=title, ref=spoken_ref, status=word, note=note), "found": True,
             "ref": hit["ref"], "status": st, "title": title, "office": _plain(hit["office"])}

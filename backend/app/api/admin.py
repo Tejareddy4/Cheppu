@@ -218,6 +218,26 @@ def track(mobile: str, ref: str = ""):
     return cases.public_status(hit)
 
 
+class FixedIn(BaseModel):
+    mobile: str = Field(max_length=20)
+    ref: str = Field(max_length=20)
+    fixed: bool
+
+
+@public.post("/track/fixed")
+def track_fixed(body: FixedIn):
+    """Public: once the office has answered, the citizen says whether the problem is really fixed. Needs mobile and reference,
+    like the full status. Kept apart from the office's own status: an office closing a case is not the problem being fixed."""
+    digits, want = store.mobile10(body.mobile), cases.clean_ref(body.ref)
+    hit = next((r for r in store.list_submissions(digits) if r["ref"] == want), None) if digits and want else None
+    if not hit:
+        raise HTTPException(404, "no request found for this mobile and reference")
+    if hit["status"] not in cases.DONE:
+        raise HTTPException(409, "The office has not answered this request yet")
+    cases.citizen_says(hit, body.fixed)
+    return cases.public_status(store.get_submission(hit["id"]))
+
+
 # ---- grievance office: cases, departments, settings ---------------------------
 
 class CaseIn(BaseModel):
@@ -226,6 +246,7 @@ class CaseIn(BaseModel):
     priority: str | None = None
     due_at: float | None = Field(default=None, gt=0, lt=4102444800, allow_inf_nan=False)  # Unix seconds, before 2100
     note: str = Field(default="", max_length=500)  # office only: the citizen never sees it
+    office_ref: str | None = Field(default=None, max_length=60)  # the acknowledgement number the receiving office or portal gave
 
 
 @router.put("/submissions/{key}/case")
@@ -726,6 +747,20 @@ def stats(days: int = 30, _: dict = Depends(auth.require_admin)):
         m["avg_ms"] = round(m.pop("ms") / m["calls"])
         m["cost"] = ai.cost(m["model"], m["tokens_in"], m["tokens_out"], prices)
     ai_day = Counter(time.strftime("%Y-%m-%d", time.gmtime(c[0])) for c in calls)
+    # Where requests really stand: sent is not acknowledged, and the office closing a case is not the citizen saying it is fixed.
+    stand, cases_now = Counter(), []
+    try:  # The overview must still load if one old row is odd, so these two charts are best effort.
+        cases_now = cases.view([r for r in store.list_submissions(None, limit=5000) if str(r.get("created_at") or "")[:10] >= start])
+        for r in cases_now:
+            st = {x["key"]: x for x in cases.stages(r)}
+            stand["Sent to the office"] += 1
+            stand["Acknowledged by the office"] += bool(st.get("acknowledged", {}).get("done"))
+            stand["Answered by the office"] += bool(st.get("office_done", {}).get("done"))
+            stand["Citizen confirmed fixed"] += r.get("citizen_fixed") == "yes"
+            stand["Citizen says not fixed"] += r.get("citizen_fixed") == "no"
+    except Exception:
+        log.exception("case stages for the overview failed")
+        stand, cases_now = Counter(), []
     costs = [m["cost"] for m in models.values() if m["cost"] is not None]
     return {
         "days": days,
@@ -741,6 +776,9 @@ def stats(days: int = 30, _: dict = Depends(auth.require_admin)):
         "by_lang": [{"name": k or "?", "count": n} for k, n in Counter(r[1] for r in subs).most_common()],
         "by_channel": [{"name": k or "web", "count": n} for k, n in Counter(r[3] for r in subs).most_common()],
         "whatsapp": [{"name": k, "count": n} for k, n in wa.most_common()],
+        "stages": [{"name": k, "count": stand[k]} for k in ("Sent to the office", "Acknowledged by the office", "Answered by the office",
+                                                           "Citizen confirmed fixed", "Citizen says not fixed")],
+        "by_department": [{"name": k, "count": n} for k, n in Counter(r.get("department_name") or "Unassigned" for r in cases_now).most_common()],
         "household_sizes": [{"name": f"{k} {'person' if k == 1 else 'people'}", "count": n}
                             for k, n in sorted(Counter(n for _, n in members).items())],
         "ai_models": sorted(models.values(), key=lambda m: -m["calls"]),
