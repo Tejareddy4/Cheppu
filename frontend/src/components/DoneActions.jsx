@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { letterDownloadUrl } from '../api';
 import { STATUS } from '../languages';
+import Icon from './Icon';
 
 const FILE = 'cheppu-letter.pdf';
 
@@ -31,10 +32,10 @@ export default function DoneActions({ url, sessionId, lang }) {
   }
   return <div className="done-actions">
     {url && <>
-      <a className="done-action primary" href={sessionId ? letterDownloadUrl(sessionId) : `${url}?download=1`} aria-label={labels.download}><span>⬇️</span>{labels.download}</a>
-      <button className="done-action" onClick={share} aria-label={labels.share}><span>📤</span>{labels.share}</button>
-      <button className="done-action" onClick={() => printPdf(url)} aria-label={labels.print}><span>🖨️</span>{labels.print}</button>
+      <a className="done-action primary" href={sessionId ? letterDownloadUrl(sessionId) : `${url}?download=1`} aria-label={labels.download}><Icon name="download" size={26} /><span>{labels.download}</span></a>
+      <button className="done-action" onClick={share} aria-label={labels.share}><Icon name="share" size={24} /><span>{labels.share}</span></button>
+      <button className="done-action" onClick={() => printPdf(url)} aria-label={labels.print}><Icon name="print" size={24} /><span>{labels.print}</span></button>
     </>}
-    {message && <p role="alert">{message}</p>}
+    {message && <p className="done-note" role="alert">{message}</p>}
   </div>;
 }

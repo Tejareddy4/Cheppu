@@ -5,6 +5,7 @@ import { LANGS, STATUS, NEW_LABEL, guideFor } from './languages';
 import Avatar from './components/Avatar';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
+import Icon from './components/Icon';
 
 const debug = new URLSearchParams(window.location.search).get('debug') === '1';
 const FIELD_ICONS = { applicant_name: '👤', beneficiary_name: '👵', village: '🏘️', mandal: '📍', district: '📍', since_when: '📅', survey_number: '🔢', description: '💬', location_detail: '🛣️' };
@@ -21,7 +22,7 @@ const iconForType = (value) => {
 
 function Orb({ status, level = 0, onClick, disabled, label }) {
   return <button type="button" className={`orb orb-${status}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
-    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <span aria-hidden="true">{status === 'speaking' ? '🔊' : '🎙️'}</span>}
+    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <Icon name={status === 'speaking' ? 'speaker' : 'mic'} size={46} weight={2.1} />}
   </button>;
 }
 
@@ -92,53 +93,59 @@ export default function App() {
 
   return <main className="app" data-phase={phase}>
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
-      {sessionId && <button type="button" className="new-conversation" onClick={newConversation} aria-label={NEW_LABEL[s.lang] || 'New'}>+ <span>{NEW_LABEL[s.lang] || 'New'}</span></button>}
-      {sessionId && <button ref={languageTriggerRef} type="button" className="corner globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label="Change language" aria-expanded={languagePickerOpen}>🌐</button>}
-      {sessionId && languagePickerOpen && <div ref={languagePickerRef} className="language-switcher" role="dialog" aria-modal="true" aria-label="Choose language">
-        <button type="button" className="language-switcher-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label="Close language menu">×</button>
-        <div className="lang-grid lang-grid-switch">
-          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}</button>)}
+      {sessionId && <header className="topbar">
+        <button type="button" className="new-conversation" onClick={newConversation} aria-label={NEW_LABEL[s.lang] || 'New'}><Icon name="plus" size={18} weight={2.6} /><span>{NEW_LABEL[s.lang] || 'New'}</span></button>
+        <div className="step-dots" role="img" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n < stepNumber(step) ? 'active' : n === stepNumber(step) ? 'active current' : ''} />)}</div>
+        <button ref={languageTriggerRef} type="button" className="icon-btn globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label="Change language" aria-expanded={languagePickerOpen}><Icon name="globe" size={22} /></button>
+      </header>}
+      {sessionId && languagePickerOpen && <div className="sheet-backdrop" onClick={() => setLanguagePickerOpen(false)}>
+        <div ref={languagePickerRef} className="sheet language-switcher" role="dialog" aria-modal="true" aria-label="Choose language" onClick={(e) => e.stopPropagation()}>
+          <span className="grabber" aria-hidden="true" />
+          <div className="sheet-head"><h2>{guide.choose}</h2><button type="button" className="sheet-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label="Close language menu"><Icon name="xmark" size={16} weight={2.8} /></button></div>
+          <div className="lang-grid lang-grid-switch">
+            {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}{s.lang === l.code && <Icon name="check" size={18} weight={2.8} className="lang-check" />}</button>)}
+          </div>
         </div>
       </div>}
       {!sessionId ? <>
-        <div className="brand"><span lang="te">చెప్పు</span></div>
+        <div className="brand"><span lang="te">చెప్పు</span><small lang="en">Cheppu</small></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
         <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
         <div className="lang-grid" role="group" aria-label="Choose language">
           {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
         </div>
       </> : <>
-        <div className="step-dots" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n <= stepNumber(step) ? 'active' : ''} />)}</div>
         {done ? <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} happy />
           <p className="caption" aria-live="polite" lang={s.lang}>{labels.letterReady}</p>
-          {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open letter PDF"><span aria-hidden="true">📄</span><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></a> : <div className="document-icon" aria-hidden="true">📄</div>}
+          {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open letter PDF"><span className="doc-tile" aria-hidden="true"><Icon name="doc" size={30} weight={1.8} /></span><span className="letter-meta"><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></span><Icon name="chevron" size={20} className="chev" /></a> : <div className="document-icon" aria-hidden="true"><Icon name="doc" size={56} weight={1.5} /></div>}
           <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
           <div className="done-tools">
-            <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply">🔊</button>
-            <button className="corner restart" onClick={newConversation} aria-label={labels.startOver}>🔄</button>
-            <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onClick={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={deleteArmed ? labels.deleteData : labels.deleteData}>🗑️</button>
+            <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply"><Icon name="speaker" /></button>
+            <button className="corner restart" onClick={newConversation} aria-label={labels.startOver}><Icon name="restart" /></button>
+            <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onClick={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={labels.deleteData}><Icon name="trash" />{deleteArmed && <span>{labels.deleteData}</span>}</button>
           </div>
-          {(data?.checklist?.length || data?.office) ? <details className="take"><summary>🧳 <span>{labels.whatToTake}</span></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
+          {(data?.checklist?.length || data?.office) ? <details className="take"><summary><Icon name="bag" size={20} /><span>{labels.whatToTake}</span><Icon name="chevron" size={16} className="chev" /></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
         </> : <>
           <Avatar status={status} gesture={s.gesture} speech={s.speech} />
           <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p>
           {s.micError && <div className="mic-error" role="alert">{guide.micError}</div>}
           {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
-          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? (i ? '✗' : '✓') : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter">✓</button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? (i ? '✗' : '✓') : step === 'REVIEW' ? (i ? '✏️' : '✓') : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
+          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={40} weight={3} /> : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter"><Icon name="check" size={40} weight={3} /></button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={42} weight={3} /> : step === 'REVIEW' ? <Icon name={i ? 'pencil' : 'check'} size={40} weight={i ? 2.2 : 3} /> : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
           <div className="voice-controls">
             <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
             <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={micAction} />
             <p className="action-hint">{micAction}</p>
-            <button type="button" className="type-toggle" onClick={() => { if (!typing) s.pauseForTyping(); setTyping((open) => !open); }} aria-expanded={typing}>⌨️ {guide.type}</button>
+            <button type="button" className="type-toggle" onClick={() => { if (!typing) s.pauseForTyping(); setTyping((open) => !open); }} aria-expanded={typing}><Icon name="keyboard" size={20} /><span>{guide.type}</span></button>
           </div>
-          {typing && <form className="type-panel" onSubmit={submitTyped}>
-            <button type="button" className="type-panel-close" onClick={() => setTyping(false)} aria-label="Close typed answer">×</button>
+          {typing && <form className="type-panel sheet" onSubmit={submitTyped}>
+            <span className="grabber" aria-hidden="true" />
+            <button type="button" className="sheet-close type-panel-close" onClick={() => setTyping(false)} aria-label="Close typed answer"><Icon name="xmark" size={16} weight={2.8} /></button>
             <label htmlFor="typed-answer">{guide.type}</label>
             <textarea id="typed-answer" value={typedAnswer} onChange={(e) => setTypedAnswer(e.target.value)} placeholder={guide.placeholder} rows="3" autoFocus />
             <button type="submit" disabled={!typedAnswer.trim() || status === 'thinking'}>{guide.send}</button>
           </form>}
-          {s.banner && <button className="retry" onClick={(e) => { e.stopPropagation(); s.retry(); }}>Retry</button>}
+          {s.banner && <button className="retry" onClick={(e) => { e.stopPropagation(); s.retry(); }}><Icon name="restart" size={18} />Retry</button>}
         </>}
       </>}
     </section>
