@@ -20,14 +20,17 @@ aws ssm get-parameter --name "$APP_ENV_PARAMETER" --with-decryption \
   --region "$AWS_REGION" --query Parameter.Value --output text > app.env.next
 test -s app.env.next
 docker run --rm --entrypoint cat "$APP_IMAGE" /opt/cheppu-deploy/compose.yaml > compose.yaml.next
+docker run --rm --entrypoint cat "$APP_IMAGE" /opt/cheppu-deploy/Caddyfile > Caddyfile.next
 
 if [[ -f release.env ]]; then
   cp release.env release.env.previous
   cp compose.yaml compose.yaml.previous
   cp app.env app.env.previous
+  cp Caddyfile Caddyfile.previous
 fi
 mv app.env.next app.env
 mv compose.yaml.next compose.yaml
+mv Caddyfile.next Caddyfile
 printf 'APP_IMAGE=%s\nAPP_URL=%s\n' "$APP_IMAGE" "$APP_URL" > release.env
 compose=(docker compose --env-file runtime.env --env-file release.env -f compose.yaml)
 
@@ -42,6 +45,7 @@ else
     cp release.env.previous release.env
     cp compose.yaml.previous compose.yaml
     cp app.env.previous app.env
+    cp Caddyfile.previous Caddyfile
     # Compose must read the prior image instead of exported values from this deployment.
     unset APP_IMAGE APP_URL
     "${compose[@]}" up -d --wait --wait-timeout 300

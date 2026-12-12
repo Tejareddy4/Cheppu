@@ -9,6 +9,24 @@ x-service: &service
       max-file: '3'
 
 services:
+  caddy:
+    <<: *service
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      APP_URL: ${APP_URL:?Set the public HTTPS URL}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
   app:
     <<: *service
     image: ${APP_IMAGE:?Set APP_IMAGE to the tested image digest}
@@ -25,7 +43,7 @@ services:
       DB_PATH: /data/cheppu.db
       PDF_DIR: /data/letters
     ports:
-      - '8741:8741'
+      - '127.0.0.1:8741:8741'
     volumes:
       - app-data:/data
     healthcheck:
@@ -94,6 +112,7 @@ services:
       retries: 12
 
 volumes:
+  caddy-data:
   app-data:
   evolution-instances:
   postgres-data:

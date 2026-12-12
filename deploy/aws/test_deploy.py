@@ -18,6 +18,7 @@ def test_failed_release_restores_previous_files():
         original = {
             'release.env': 'APP_IMAGE=old-image\nAPP_URL=https://old.example\n',
             'compose.yaml': 'old-compose\n',
+            'Caddyfile': 'old-caddy\n',
             'app.env': 'old-configuration\n',
             'runtime.env': 'EVOLUTION_API_KEY=test\nWHATSAPP_WEBHOOK_SECRET=test\nPOSTGRES_PASSWORD=test\n',
         }
