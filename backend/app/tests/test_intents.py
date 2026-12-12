@@ -107,9 +107,9 @@ def test_limits_read_from_an_order_need_its_own_words(admin, monkeypatch):
 
 
 def test_answers_letters_and_sessions_are_encrypted_with_a_key(client, say_fn, monkeypatch):
-    store.add_submission("plain:pension_new", "en-IN", "pension_new", "9200000008", {"village": "Oldpur"}, {"body": "x"}, "o", "web")
+    store.add_submission("plain:pension_new", "en-IN", "pension_new", "9200000008", {"village": "Oldpur"}, {"body": "x"}, "o", "web", pdf=b"%PDF old")
     monkeypatch.setattr(config, "DATA_KEY", Fernet.generate_key().decode())
-    store.add_submission("sealed:pension_new", "en-IN", "pension_new", "9200000008", {"village": "Secretpur"}, {"body": "y"}, "o", "web")
+    store.add_submission("sealed:pension_new", "en-IN", "pension_new", "9200000008", {"village": "Secretpur"}, {"body": "y"}, "o", "web", pdf=b"%PDF new")
     store.save_member("9200000008", None, "Lakshmi", {"village": "Secretpur"})
     try:
         raw = str(store._run("SELECT fields, letter FROM submissions WHERE session_id='sealed:pension_new'", fetch=True)) + str(
@@ -117,6 +117,11 @@ def test_answers_letters_and_sessions_are_encrypted_with_a_key(client, say_fn, m
         assert "Secretpur" not in raw and "enc:" in raw
         assert store.get_submission("sealed:pension_new")["fields"] == {"village": "Secretpur"} and store.get_submission("sealed:pension_new")["letter"] == {"body": "y"}
         assert store.get_submission("plain:pension_new")["fields"] == {"village": "Oldpur"}  # written before the key
+        stored = lambda: bytes(store._run("SELECT pdf FROM submissions WHERE session_id='sealed:pension_new'", fetch=True)[0][0])
+        assert stored().startswith(b"enc:") and store.submission_pdf("sealed:pension_new") == b"%PDF new"
+        store.set_submission_result("sealed:pension_new", {"body": "z"}, b"%PDF newer")
+        assert stored().startswith(b"enc:") and store.submission_pdf("sealed:pension_new") == b"%PDF newer"
+        assert store.submission_pdf("plain:pension_new") == b"%PDF old"
         assert "Secretpur" in [p["details"].get("village") for p in profiles.people("9200000008")]
         sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
         say_fn(client, sid, "my pension stopped, call 9848012345")

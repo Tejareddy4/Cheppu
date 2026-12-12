@@ -124,7 +124,7 @@ def _records() -> dict[str, str]:
 def sync(limit: int = MAX_EMBED_PER_SYNC) -> dict:
     """Re-embed only what changed; delete sources of records that left the window. Never raises."""
     if not (store.PG and config.GEMINI_API_KEY):
-        return {"indexed": 0, "reason": "needs Postgres and GEMINI_API_KEY"}
+        return {"indexed": 0, "pending": 0, "reason": "needs Postgres and GEMINI_API_KEY"}
     out = {"indexed": 0, "removed": 0, "pending": 0}
     try:
         want = _records()

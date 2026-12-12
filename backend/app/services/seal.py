@@ -31,6 +31,18 @@ def open_text(text: str) -> str:
     return _fernet(config.DATA_KEY).decrypt(text[len(_MARK):].encode()).decode()
 
 
+def seal_bytes(data: bytes | None) -> bytes | None:
+    return _MARK.encode() + _fernet(config.DATA_KEY).encrypt(data) if data and config.DATA_KEY else data
+
+
+def open_bytes(data: bytes | None) -> bytes | None:
+    if not data or not data.startswith(_MARK.encode()):
+        return data
+    if not config.DATA_KEY:
+        raise RuntimeError("This file is encrypted: set DATA_KEY to the key it was saved with")
+    return _fernet(config.DATA_KEY).decrypt(data[len(_MARK):])
+
+
 def dumps(value) -> str:
     """JSON text for a TEXT or JSONB column; sealed, it is one JSON string."""
     text = json.dumps(value, ensure_ascii=False)
