@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheppu civic services demo</title>
+<meta name="claude:search" content="A clickable demo of a voice assistant for village government services. Fill a grievance by talking to an officer, book a hospital slot, ask a phone helpline about documents or complaint status, run village call campaigns and update cases from an office dashboard. Teal tabs, chat bubbles, a phone mock-up and tables, all with sample data.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Cheppu <span>civic services demo</span></div>
+  <nav id="tabs">
+    <button data-tab="citizen" class="on">1. Grievance by voice</button>
+    <button data-tab="appointments">2. Hospital booking</button>
+    <button data-tab="helpline">3. Phone helpline</button>
+    <button data-tab="village">4. Village calls</button>
+    <button data-tab="office">5. Office dashboard</button>
+    <button data-tab="roadmap">Roadmap</button>
+  </nav>
+  <div class="tools">
+    <label><input type="checkbox" id="speak"> Speak replies</label>
+    <button id="reset" class="ghost">Reset demo data</button>
+  </div>
+</header>
+<p class="banner">Mock demo: sample data only. No real calls, messages, bookings or portal uploads happen. Telugu lines and document lists are samples to be checked.</p>
+<main>
+  <section id="citizen" class="tab on"></section>
+  <section id="appointments" class="tab"></section>
+  <section id="helpline" class="tab"></section>
+  <section id="village" class="tab"></section>
+  <section id="office" class="tab"></section>
+  <section id="roadmap" class="tab"></section>
+</main>
+<dialog id="letter"><pre id="letter-body"></pre><p class="muted">Demo letter (mock). Use Print, then Save as PDF.</p><div class="say"><button class="btn" id="letter-print">Print</button><button class="btn alt" id="letter-copy">Copy text</button><button class="btn alt" id="letter-close">Close</button></div></dialog>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
