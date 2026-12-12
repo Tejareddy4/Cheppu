@@ -29,9 +29,10 @@ def wa(monkeypatch):
     from app.api import whatsapp_chat
 
     whatsapp_chat._seen.clear()
+    store._run("DELETE FROM whatsapp_contacts")
     monkeypatch.setattr(config, "WHATSAPP_WEBHOOK_SECRET", "s3cret")
     sent = []
-    monkeypatch.setattr(evolution, "send_text", lambda number, text: sent.append((number, text)))
+    monkeypatch.setattr(evolution, "send_text", lambda number, text, **kwargs: sent.append((evolution.whatsapp_history.normalize_phone(number), text)))
     return sent
 
 

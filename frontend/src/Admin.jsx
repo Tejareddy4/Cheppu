@@ -36,7 +36,7 @@ export async function api(path, opts = {}) {
   }
   if (!res.ok) {
     const { detail } = await res.json().catch(() => ({}));
-    throw new Error((Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail) || `${res.status} ${res.statusText}`);
+    throw Object.assign(new Error((Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail) || `${res.status} ${res.statusText}`), { status: res.status });
   }
   return res.headers.get('content-type')?.includes('json') ? res.json() : res.blob();
 }
@@ -489,10 +489,10 @@ function WhatsApp() {
     timer = setTimeout(poll, 10000);
     return () => { stopped = true; clearTimeout(timer); };
   }, [connection?.state]);
-  return <><section className="adm-card">
+  return <><section className={`adm-card ${connection?.state === 'open' ? 'wa-connected' : ''}`}>
     <h1>WhatsApp connection</h1>
     <p role="status">{connection?.state === 'open' ? 'Connected' : `State: ${connection?.state || 'checking'}`}</p>
-    <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below. The code and connection status refresh automatically.</p>
+    {connection?.state !== 'open' && <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below. The code and connection status refresh automatically.</p>}
     <button disabled={!!busy} onClick={refresh}>Refresh status</button>
     {connection?.state !== 'open' && <button disabled={!!busy} onClick={link}>Show QR code</button>}
     <Status busy={busy} err={err} />

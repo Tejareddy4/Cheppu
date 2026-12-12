@@ -10,7 +10,6 @@ import httpx
 
 from app import config
 from app.services import whatsapp_history
-from app.services.whatsapp import _to_e164
 
 SECRET_HEADER = "x-cheppu-webhook-secret"
 _WRAPPERS = ("ephemeralMessage", "viewOnceMessage", "viewOnceMessageV2", "documentWithCaptionMessage")
@@ -78,12 +77,12 @@ def _send(number: str, route: str, body: dict, summary: str, timeout: int = 30, 
 
 
 def send_text(number: str, text: str, *, log_history: bool = True) -> None:
-    _send(number, "sendText", {"number": _to_e164(number), "text": text}, text, log_history=log_history)
+    _send(number, "sendText", {"number": whatsapp_history.normalize_phone(number), "text": text}, text, log_history=log_history)
 
 
 def send_document(number: str, pdf: Path, filename: str, caption: str = "") -> None:
     _send(number, "sendMedia", {
-        "number": _to_e164(number), "mediatype": "document", "mimetype": "application/pdf",
+        "number": whatsapp_history.normalize_phone(number), "mediatype": "document", "mimetype": "application/pdf",
         "media": base64.b64encode(pdf.read_bytes()).decode(), "fileName": filename, "caption": caption},
         f"[PDF document] {caption}", timeout=60)
 
@@ -102,6 +101,7 @@ class Inbound:
     key: dict
     message_id: str
     unsupported: bool = False
+    name: str = ""
 
 
 def parse_inbound(payload: dict) -> Inbound | None:
@@ -139,4 +139,5 @@ def parse_inbound(payload: dict) -> Inbound | None:
     unsupported = any(kind in msg for kind in ("imageMessage", "videoMessage", "documentMessage", "stickerMessage", "locationMessage", "contactMessage", "contactsArrayMessage"))
     if not (audio or text or unsupported):
         return None
-    return Inbound(phone, text, audio, key, str(key.get("id") or ""), unsupported)
+    name = data.get("pushName")
+    return Inbound(phone, text, audio, key, str(key.get("id") or ""), unsupported, name[:120] if isinstance(name, str) else "")

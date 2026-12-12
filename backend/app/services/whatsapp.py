@@ -14,12 +14,12 @@ def chat_message(reply: str, choices: list[dict] | None = None, lang: str = i18n
     """WhatsApp-native formatting; the conversation engine keeps owning the words and choices."""
     parts = ["*Cheppu*", reply.strip()]
     if choices:
-        parts += ["\n".join(f"{n}. {c['label']}" for n, c in enumerate(choices, 1)), i18n.ui(lang, "wa_choices")]
+        parts += ["\n".join(f"{n}. {c['label']}" for n, c in enumerate(choices, 1)), f"_{i18n.ui(lang, 'wa_choices')}_"]
     return "\n\n".join(parts)
 
 
 def document_caption(title: str, lang: str) -> str:
-    return f"*Cheppu* · 📄\n\n{title}\n\n{i18n.ui(lang, 'wa_document')}"
+    return f"*Cheppu* · 📄\n\n*{title}*\n\n_{i18n.ui(lang, 'wa_document')}_"
 
 
 def enabled() -> bool:
