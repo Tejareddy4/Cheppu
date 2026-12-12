@@ -313,7 +313,8 @@ def public_sources() -> dict[str, str]:
         docs[notices.source(n["id"])] = notices.doc(n)
     for form in store.list_templates(active_only=True):
         d = form["data"]
-        lines = [f"Published form: {form['title']}", f"Submit at: {d.get('office') or 'Confirm with the office'}",
+        lines = [f"Published form: {form['title']}", *([f"About this form: {d['description'].strip()}"] if (d.get("description") or "").strip() else []),
+                 f"Submit at: {d.get('office') or 'Confirm with the office'}",
                  "Documents required: " + "; ".join(d.get("documents", [])),
                  "Questions on the form: " + "; ".join(f.get("question_en") or f.get("label_en", "") for f in d.get("fields", []))]
         lines += [" ".join([tr.get("title", ""), *tr.get("keywords", [])]) for tr in d.get("i18n", {}).values()]
