@@ -5,7 +5,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -280,6 +280,48 @@ def household(mobile: str, _: dict = Depends(auth.require_admin)):
     return {"mobile": mobile, "max_members": store.MAX_MEMBERS, "members": [profile(m) for m in store.members(mobile)]}
 
 
+# ---- citizens: everyone who is saved or has applied ---------------------------
+
+@router.get("/citizens")
+def citizens_list(q: str = Query("", max_length=100), standing: str = Query("", pattern="^(pending|eligible|rejected|closed|none)?$"),
+                  page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100), _: dict = Depends(auth.require_admin)):
+    """One page of citizens (search by name, number, village or mandal; filter by standing) with the counts for each filter."""
+    from app.services import profiles
+
+    return profiles.citizens(q, standing, page, size)
+
+
+@router.get("/citizens/{cid:path}")
+def citizen_detail(cid: str, _: dict = Depends(auth.require_admin)):
+    """A citizen's profile, as in households, plus the other people on the same number."""
+    from app.services import profiles
+
+    if not (c := profiles.citizen(cid)):
+        raise HTTPException(404, "citizen not found")
+    return c
+
+
+class CitizenIn(BaseModel):
+    name: str = Field(max_length=120)
+    details: dict[str, str] = {}  # strings only: forms read them back as text
+
+
+@router.put("/citizens/{mid}")
+def citizen_fix(mid: str, body: CitizenIn, _: dict = Depends(auth.require_admin)):
+    """Staff correct a saved person's name and details (what the next form fills in). Only saved people can be edited."""
+    from app.services import profiles
+
+    member, name = store.get_member(mid), body.name.strip()
+    if not member:
+        raise HTTPException(404, "citizen not found")
+    if not name:
+        raise HTTPException(400, "The name cannot be empty")
+    details = {k.strip()[:40]: v.strip()[:300] for k, v in body.details.items() if k.strip() and v.strip()}
+    details["applicant_name"] = name  # the next form prefills details, not the member's display name
+    store.save_member(member["mobile"], mid, name, details)
+    return profiles.citizen(mid)
+
+
 # ---- knowledge base -------------------------------------------------------
 
 def _need_kb() -> None:
@@ -289,7 +331,9 @@ def _need_kb() -> None:
 
 @router.get("/kb")
 def kb_list(_: dict = Depends(auth.require_admin)):
-    return {"enabled": bool(store.PG and config.GEMINI_API_KEY), "docs": store.kb_sources()}
+    docs = store.kb_sources()
+    titles = {notices.source(n["id"]): n["title"] for n in store.list_notices()} if docs else {}
+    return {"enabled": _kb_ready(), "docs": [{**d, "title": titles.get(d["source"])} for d in docs]}  # a notice's source is only its id
 
 
 @router.get("/kb/doc")
@@ -310,7 +354,7 @@ def read_upload(file: UploadFile | None, name: str, text: str) -> tuple[str, str
         else:
             text = raw.decode("utf-8", errors="replace")
         name = name.strip() or file.filename
-    return name.strip(), text.strip()
+    return name.strip(), text.replace("\0", "").strip()  # some PDFs carry NULs, which Postgres refuses
 
 
 @router.post("/kb")
@@ -335,9 +379,9 @@ def kb_remove(source: str, _: dict = Depends(auth.require_admin)):
 
 @router.post("/kb/sync")
 def kb_sync(_: dict = Depends(auth.require_admin)):
-    """Re-index the built-in office checklists and app/data/policies/ files."""
+    """Cut and embed every document again: built-in checklists, app/data/policies/, notices and everything that was added."""
     _need_kb()
-    return {"synced": {name: rag.ingest(name, text) for name, text in rag.builtin_sources().items()}}
+    return rag.reindex_all()
 
 
 class SearchIn(BaseModel):
@@ -349,9 +393,12 @@ class SearchIn(BaseModel):
 
 def kb_search(body: SearchIn) -> dict:
     _need_kb()
-    out = {"hits": rag.search(body.query, max(1, min(body.k, 20)))}
+    try:
+        out = {"hits": rag.search(body.query, max(1, min(body.k, 20)))}
+    except Exception as e:
+        raise HTTPException(502, f"Search failed: {e}") from e
     if body.answer:
-        out["answer"] = rag.answer(body.query, body.lang)
+        out["answer"] = rag.answer_from(body.query, body.lang, out["hits"][:4])
     return out
 
 

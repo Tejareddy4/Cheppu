@@ -3,7 +3,11 @@
 Built from what is already stored (members + their submissions with status, reason and missing documents), so there is
 nothing extra to keep in sync. Autofill itself stays in graph/planner.py (_prefill from the member's saved details).
 """
+import json
 import logging
+import re
+from collections import Counter
+from datetime import datetime, timezone
 
 from app import config
 from app.services import i18n, store
@@ -48,6 +52,97 @@ def eligibility(history: list[dict]) -> list[dict]:
 def profile(member: dict) -> dict:
     history = store.member_history(member["id"])
     return {**member, "history": history, "eligibility": eligibility(history)}
+
+
+_SAVED_KEYS = ("village", "mandal", "district")  # the personal details every form saves (submit.PERSONAL)
+_OPEN = ("received", "in_progress")
+
+
+def _epoch(ts) -> float:
+    d = datetime.fromisoformat(str(ts))  # SQLite: UTC text; Neon: aware datetime
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def people(mobile: str | None = None) -> list[dict]:
+    """Every citizen once: each saved person, plus people who applied but were never saved (grouped by number and name).
+    An older application with no person linked joins the saved person with the same number and name. Each has 'subs', newest first."""
+    members, subs = store.citizen_rows(mobile)
+    by_id, by_key = {}, {}
+    for mid, mob, name, details, updated in members:
+        by_id[mid] = by_key[(mob, name.strip().casefold())] = {"id": mid, "mobile": mob, "name": name, "saved": True, "details": json.loads(details), "updated": updated, "subs": []}
+    # The first application supplies an unsaved person's name and village; sort ties by id so DB row order cannot change it.
+    for key, mob, mid, rtype, status, created, fields in sorted(subs, key=lambda r: (str(r[5]), str(r[0]))):
+        p = by_id.get(mid)
+        if not p:
+            f = fields if isinstance(fields, dict) else json.loads(fields or "{}")
+            name = str(f.get("applicant_name") or "").strip()
+            p = by_key.setdefault((mob, name.casefold()), {"id": f"u:{mob or ''}:{name}", "mobile": mob, "name": name, "saved": False,
+                                                           "details": {k: f[k] for k in _SAVED_KEYS if f.get(k)}, "updated": None, "subs": []})
+        p["subs"].append({"id": key, "request_type": rtype, "status": status or "received", "created_at": created})
+    people = list(by_id.values()) + [p for p in by_key.values() if not p["saved"]]
+    for p in people:
+        p["subs"].sort(key=lambda s: (str(s["created_at"]), s["id"]), reverse=True)
+    return people
+
+
+def _digits(q: str) -> str:
+    """The number part of a search such as '+91 98480-12345' or '098480' ('' when it has letters)."""
+    if not re.fullmatch(r"[\s\d+()-]+", q):
+        return ""
+    return store.mobile10(q) or "".join(str(int(c)) for c in q if c.isdecimal()).removeprefix("0")
+
+
+def citizens(q: str = "", standing: str = "", page: int = 1, size: int = 20) -> dict:
+    """One page of the citizens list. standing: pending | eligible | rejected | closed | none (no application); a person counts under
+    every standing one of their services has (per service the latest application decides, as in eligibility())."""
+    q = q.strip().casefold()
+    digits = _digits(q)
+    rows = []
+    for p in people():
+        d = p["details"]
+        text = " ".join(str(v) for v in (p["name"], *(d.get(k, "") for k in _SAVED_KEYS))).casefold()
+        if q and q not in text and not (digits and digits in (p["mobile"] or "")):
+            continue
+        latest = {}  # per service, the newest application's standing
+        for s in p["subs"]:
+            latest.setdefault(s["request_type"], STANDING.get(s["status"], "pending"))
+        p["standing"] = dict(Counter(latest.values()))
+        p["active"] = max([p["updated"] or 0, *(_epoch(s["created_at"]) for s in p["subs"][:1])])  # newest sign of life
+        rows.append(p)
+    counts = {"all": len(rows), "none": sum(not p["subs"] for p in rows),
+              **{k: sum(k in p["standing"] for p in rows) for k in ("pending", "eligible", "rejected", "closed")}}
+    if standing:
+        rows = [p for p in rows if (not p["subs"] if standing == "none" else standing in p["standing"])]
+    rows.sort(key=lambda p: (-p["active"], p["name"].casefold()))
+    items = []
+    for p in rows[(page - 1) * size:page * size]:
+        last = p["subs"][0] if p["subs"] else None
+        items.append({
+            "id": p["id"], "mobile": p["mobile"], "name": p["name"], "village": p["details"].get("village", ""), "saved": p["saved"],
+            "applications": len(p["subs"]), "open": sum(s["status"] in _OPEN for s in p["subs"]),
+            "latest": last and {"title": _title("en-IN", last["request_type"]), "status": last["status"], "ref": store.ref(last["id"]), "date": str(last["created_at"])},
+            "standing": p["standing"], "updated": p["active"] or None,
+        })
+    return {"items": items, "total": len(rows), "page": page, "size": size, "counts": counts}
+
+
+def citizen(cid: str) -> dict | None:
+    """One citizen as profile() gives it, plus whether they are saved and the other people on the same number."""
+    if cid.startswith("u:"):
+        mobile = cid[2:].partition(":")[0]
+    else:
+        member = store.get_member(cid)
+        mobile = member and member["mobile"]
+        if not member:
+            return None
+    household = people(mobile or None)
+    me = next((p for p in household if p["id"] == cid), None)
+    if not me:
+        return None
+    keys = {s["id"] for s in me["subs"]}
+    history = [s for s in store.list_submissions(mobile or None, limit=1000) if s["id"] in keys]
+    return {"id": me["id"], "mobile": me["mobile"], "name": me["name"], "saved": me["saved"], "details": me["details"], "history": history,
+            "eligibility": eligibility(history), "others": [{"id": p["id"], "name": p["name"]} for p in household if p["id"] != cid]}
 
 
 def last_rejection(member_id: str, rtype: str) -> dict | None:

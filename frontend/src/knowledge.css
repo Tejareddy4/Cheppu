@@ -1,0 +1,14 @@
+/* Knowledge base: documents on the left, the test panel always in view on the right (above the list on a small screen). */
+.kb-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.kb-docs{order:-1;min-width:0}
+.kb-test{position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto;gap:16px}
+.kb-test h4,.kb-piece h4{margin:0;font-size:13px;color:var(--ink-2)}
+.kb-check{display:flex;align-items:center;gap:8px}
+.kb-hit{border-top:1px solid var(--line);padding-top:8px}.kb-hit b{overflow-wrap:anywhere}
+.kb-hit summary small{display:block;color:var(--ink-2)}.kb-hit .adm-score{min-width:0;margin-right:10px}
+.kb-hit.weak b,.kb-hit.weak .adm-score{color:var(--ink-2);font-weight:500}
+.kb-hit p{overflow-wrap:anywhere}
+.adm .kb-name{padding:0;color:var(--brand);font-weight:600;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.kb-nowrap{white-space:nowrap}
+.kb-piece pre{margin:4px 0 0;padding:12px;background:var(--bg);font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1100px){.kb-grid{grid-template-columns:minmax(0,1fr)}.kb-docs{order:0}.kb-test{position:static;max-height:none}}
