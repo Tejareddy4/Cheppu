@@ -47,3 +47,5 @@ python frontend/tests/portal-browser.py http://127.0.0.1:5742
 ```
 
 The browser script uses the existing Python Playwright dependency. It checks desktop/mobile navigation, chat history, cancellation, microphone denial, focus, Telugu, enlarged text, contrast, loading/empty/error/partial states and saves review screenshots under the ignored `docs/portal-review/` directory.
+
+Microphone cancellation also covers pending permission and capability checks: a late permission grant releases its tracks without starting capture after chat closes. Regression tests preserve normal manual-stop audio and ensure an older request cannot interrupt a newer recording.

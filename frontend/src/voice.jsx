@@ -137,8 +137,9 @@ export function useMic(lang, onError) {
   const rec = useRecorder();
   const sr = useRef(null);
   const alive = useRef(true), upload = useRef(null);
+  const attempt = useRef(0), starting = useRef(false);
   const [state, setState] = useState('idle'); // idle | listening | thinking
-  useEffect(() => { alive.current = true; return () => { alive.current = false; upload.current?.abort(); rec.cancel(); sr.current?.abort(); }; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; attempt.current++; upload.current?.abort(); rec.cancel(); sr.current?.abort(); }; }, []);
 
   const browserListen = () => new Promise((resolve, reject) => {
     if (!SR) { reject(new Error('This browser cannot listen. Type the answer instead.')); return; }
@@ -153,15 +154,18 @@ export function useMic(lang, onError) {
   });
 
   const listen = async ({ question = '', number = false } = {}) => {
+    const mine = ++attempt.current;
+    starting.current = true;
     hush();
     setState('listening');
     try {
       let text = '';
       const useServer = Date.now() >= browserListenUntil && await serverSpeech();
-      if (!alive.current) return null;
+      if (!alive.current || mine !== attempt.current) return null;
+      starting.current = false;
       if (useServer) {
         const out = await rec.record({ onEnd: () => setState('thinking') });
-        if (out.blob && alive.current) {
+        if (out.blob && alive.current && mine === attempt.current) {
           const fd = new FormData();
           fd.append('file', out.blob, 'speech.wav');
           fd.append('lang', lang);
@@ -178,17 +182,20 @@ export function useMic(lang, onError) {
           text = (await r.json()).text.trim();
         }
       } else text = await browserListen();
-      return alive.current ? (number ? digits(text) : text) : null;
+      return alive.current && mine === attempt.current ? (number ? digits(text) : text) : null;
     } catch (e) {
-      if (!alive.current) return null;
+      if (!alive.current || mine !== attempt.current) return null;
       const message = e.name === 'AbortError' ? 'Speech took too long. Try the microphone again, or type your answer.' : e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it in the browser, or type the answer.'
         : e.name === 'NotFoundError' ? 'No microphone was found. Type the answer instead.' : e.message;
       if (onError) onError(message);
       else toast.push(message);
       return null; // a fault, not silence: callers that loop must stop
-    } finally { setState('idle'); }
+    } finally { if (alive.current && mine === attempt.current) { starting.current = false; setState('idle'); } }
   };
-  const stop = () => { rec.stop(); sr.current?.stop(); };
+  const stop = () => {
+    if (starting.current) { attempt.current++; starting.current = false; setState('idle'); }
+    rec.stop(); sr.current?.stop();
+  };
   return { state, listen, stop };
 }
 

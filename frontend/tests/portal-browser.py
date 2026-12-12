@@ -124,8 +124,24 @@ with sync_playwright() as p:
     expect(page.get_by_text("Notices could not be loaded.", exact=False)).to_be_visible()
     expect(page.locator(".bill li").first).to_be_visible()
     page.screenshot(path=str(OUT / "partial-data.png"), full_page=True)
+    page.unroute("**/api/notices")
+    page.route("**/api/health", lambda route: route.fulfill(json={"speech_listen": True}))
+    page.reload()
+    page.evaluate("""() => {
+      window.stoppedTracks = 0;
+      navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+        window.allowMicrophone = () => resolve({getTracks: () => [{stop: () => window.stoppedTracks++}]});
+      });
+    }""")
+    page.locator(".chat-launch").click()
+    page.get_by_role("button", name="Speak your question", exact=True).click()
+    page.wait_for_function("typeof window.allowMicrophone === 'function'")
+    page.get_by_role("button", name="Close chat", exact=True).click()
+    page.evaluate("window.allowMicrophone()")
+    page.wait_for_function("window.stoppedTracks === 1")
+    expect(page.locator("dialog")).not_to_be_visible()
     assert not errors, errors
     browser.close()
 
 print(json.dumps({"result": "pass", "viewports": ["1440x900", "390x844"], "artifacts": str(OUT),
-                  "checks": "navigation, images, keyboard focus, dialog escape, typed chat/history, cancellation, microphone denial, loading, empty, error, partial, Telugu, large text, contrast, reduced motion"}))
+                  "checks": "navigation, images, keyboard focus, dialog escape, typed chat/history, cancellation, microphone denial, late microphone permission after close, loading, empty, error, partial, Telugu, large text, contrast, reduced motion"}))
