@@ -88,12 +88,12 @@ def title(rtype: str, titles: dict[str, str] | None = None) -> str:
     return rt["title_en"] if rt else (titles if titles is not None else store.template_titles()).get(rtype.removeprefix("tpl_"), rtype)
 
 
-def open_case(key: str, rtype: str, fields: dict, channel: str, problem: str = "") -> None:
+def open_case(key: str, rtype: str, fields: dict, channel: str, problem: str = "", urgent: bool = False) -> None:
     """Right after a request is saved. Never fails the citizen's submission: an unrouted row is routed when it is read."""
     try:
         d = route(rtype, {**fields, "problem": problem})
-        store.set_case(key, department=d["key"], due_at=time.time() + d["days"] * DAY)
-        store.add_event(key, "received", "", {"channel": channel, "department": d["name"]})
+        store.set_case(key, department=d["key"], due_at=time.time() + d["days"] * DAY, **({"priority": "urgent"} if urgent else {}))
+        store.add_event(key, "received", "", {"channel": channel, "department": d["name"], **({"danger": True} if urgent else {})})
     except Exception as e:
         log.warning("could not open the case for %s: %s", key, e)
 

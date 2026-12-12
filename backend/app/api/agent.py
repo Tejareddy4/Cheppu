@@ -22,7 +22,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import ai, conversations, eligibility, i18n, meetings, phone_lookup, rag, store
+from app.services import ai, conversations, eligibility, i18n, meetings, phone_lookup, rag, safety, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -272,6 +272,9 @@ def _t_lookup(a: dict, lang: str) -> dict:
     question = " ".join(str(a.get(k) or "") for k in ("question", "text", "topic")).strip()
     if not question:
         return _out(phone_lookup.say("none", lang), "NOT_FOUND", "Ask the caller what they want to know, then call lookup again.")
+    if safety.danger(question):
+        return _out(safety.line(lang), "DANGER", "Say this first, calmly. Then ask if they also want to file a complaint about it (start_request) "
+                    "or speak to a person (handoff). Never tell them it is safe.")
     r = phone_lookup.search(redact(question), lang)
     if r["state"] == "NEED_STATUS":  # lookup is public, a caller's status is not
         return _t_status(a, lang) if a.get("_authed") else _fallback("application_status", lang, "no_access")

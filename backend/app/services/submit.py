@@ -91,7 +91,7 @@ def submit(c: Conv) -> str:
     if not store.add_submission(key, c.lang, c.request_type, mobile, c.fields, c.letter.model_dump(), rt["office"], c.channel,
                                 member_id=c.member_id, pdf=src.read_bytes() if src.exists() else None, eligibility=eligibility.record(c)):
         return "already"
-    cases.open_case(key, c.request_type, c.fields, c.channel)
+    cases.open_case(key, c.request_type, c.fields, c.channel, urgent=bool(c.extras.get("danger")))
     if mobile:  # first time only, so repeats and "print" never add the same person twice
         mid = _save_member(c, mobile)
         if mid and mid != c.member_id:
