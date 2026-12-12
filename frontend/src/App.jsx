@@ -75,6 +75,9 @@ export default function App() {
     else s.askPending();
   };
 
+  // While the sheet is open, the conversation holds: no mic, no background question audio.
+  useEffect(() => { if (verifyOpen) s.hold(); }, [verifyOpen]);
+
   useEffect(() => {
     const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
     document.addEventListener('visibilitychange', requestLock);
