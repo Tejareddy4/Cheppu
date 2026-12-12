@@ -195,7 +195,11 @@ def status_message(row: dict) -> str:
     lines = [i18n.ui(lang, "case_update", ref=row["ref"], title=name, status=i18n.ui(lang, f"case_{row['status']}"))]
     if row["status"] == "rejected" and row["reason"]:
         lines.append(i18n.ui(lang, f"reason_{row['reason']}"))
-    return whatsapp.chat_message("\n\n".join([*lines, *([row["status_note"]] if row["status_note"] else [])]), lang=lang)
+    lines += [row["status_note"]] if row["status_note"] else []
+    if row["status"] in ("approved", "closed"):  # the office's answer is not the problem fixed: ask the citizen
+        link = f" {config.APP_URL}/track?ref={row['ref']}" if config.APP_URL else ""
+        lines.append(i18n.ui(lang, "case_fixed_ask", ref=row["ref"], link=link))
+    return whatsapp.chat_message("\n\n".join(lines), lang=lang)
 
 
 def _send(mobile: str, text: str) -> None:

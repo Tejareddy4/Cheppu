@@ -85,3 +85,17 @@ def test_phone_status_reads_the_office_acknowledgement_number(admin):
     speech = phone_lookup.status("9000066666", ref, "en-IN")["speech"]
     assert "acknowledged it with number P G R S 2 6 9." in speech
     assert "నంబరు P G R S 2 6 9 తో" in phone_lookup.status("9000066666", ref, "te-IN")["speech"]
+
+
+def test_closing_message_asks_the_citizen_if_it_is_fixed(admin, monkeypatch):
+    from app import config
+    from app.services import cases
+
+    key = "stages-msg:water_or_streetlight_complaint"
+    store.add_submission(key, "en-IN", "water_or_streetlight_complaint", "9000055555", {"description": "Drain blocked"}, {}, "MPDO", "web")
+    row = lambda: next(r for r in store.list_submissions("9000055555") if r["ref"] == store.ref(key))
+    assert "really fixed" not in cases.status_message(row())
+    monkeypatch.setattr(config, "APP_URL", "https://cheppu.example")
+    assert admin.put(f"/api/admin/submissions/{key}/status", json={"status": "closed", "note": "Drain cleaned"}).status_code == 200
+    msg = cases.status_message(row())
+    assert "Is the problem really fixed?" in msg and f"https://cheppu.example/track?ref={store.ref(key)}" in msg
