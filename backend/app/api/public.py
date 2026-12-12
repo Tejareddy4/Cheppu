@@ -1,11 +1,9 @@
 """Public portal API: services with their eligibility check, meetings, notices and free questions. No sign-in."""
-from datetime import datetime, timedelta, timezone
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import eligibility, form_agent, i18n, rag, store
+from app.services import eligibility, form_agent, i18n, meetings, rag, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api")
@@ -14,13 +12,24 @@ router = APIRouter(prefix="/api")
 @router.get("/meetings")
 def meetings_portal() -> dict:
     """Upcoming and past meetings for the public homepage — soonest first, then most recent first."""
-    now = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
-    key = lambda m: f"{m['date']} {m['time']}"
-    meetings = store.list_meetings()
-    return {
-        "upcoming": sorted((m for m in meetings if key(m) >= now), key=key),
-        "past": sorted((m for m in meetings if key(m) < now), key=key, reverse=True),
-    }
+    upcoming, past = meetings.split()
+    return {"upcoming": upcoming, "past": past}
+
+
+class MeetingQuestionIn(BaseModel):
+    question: str = Field(max_length=500)
+    name: str = Field(default="", max_length=80)
+    lang: str = i18n.DEFAULT
+
+
+@router.post("/meetings/{mid}/questions")
+def meeting_question(mid: str, body: MeetingQuestionIn) -> dict:
+    """A citizen's question for an upcoming meeting. Only the office sees the list."""
+    try:
+        meetings.ask(mid, body.question, body.name, "web", _lang(body.lang))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True}
 
 
 @router.get("/notices")

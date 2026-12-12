@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { checkEligibility, listMeetings, listNotices, listServices } from './api.js';
-import { hush, MicButton, speak, SpeakButton } from './voice.jsx';
+import { askMeeting, checkEligibility, listMeetings, listNotices, listServices } from './api.js';
+import { hush, MicButton, speak, SpeakButton, VoiceField } from './voice.jsx';
 import { PageHead, useSite } from './Site.jsx';
 import { toast } from './components/Toasts.jsx';
 import Icon from './components/Icon.jsx';
@@ -17,6 +17,30 @@ const clock = (hm, lang) => {
 const plain = (s) => s.replace(/\s*\(SAMPLE[^)]*\)/g, '');
 
 /* ---------- meetings ---------- */
+
+// A question sent before the meeting reaches the office list, so it can go on the agenda.
+function MeetingQuestion({ id }) {
+  const { lang, t } = useSite();
+  const [q, setQ] = useState('');
+  const [name, setName] = useState('');
+  const [state, setState] = useState(''); // '', 'sending', 'sent', or the error
+  const send = async (e) => {
+    e.preventDefault();
+    setState('sending');
+    try { await askMeeting(id, q, name, lang); setQ(''); setState('sent'); } catch (x) { setState(x.message); }
+  };
+  return (
+    <details><summary>{t('Send a question for this meeting', 'ఈ సమావేశానికి ప్రశ్న పంపండి')}</summary>
+      <form onSubmit={send}>
+        <VoiceField id={`mq-${id}`} area rows={2} label={t('Your question', 'మీ ప్రశ్న')} value={q} onChange={setQ} lang={lang} t={t} maxLength={300} required />
+        <VoiceField id={`mn-${id}`} label={t('Your name (if you like)', 'మీ పేరు (ఇష్టమైతే)')} value={name} onChange={setName} lang={lang} t={t} maxLength={80} autoComplete="name" />
+        <button className="btn" disabled={state === 'sending' || !q.trim()}>{t('Send to the office', 'కార్యాలయానికి పంపండి')}</button>
+        {state === 'sent' && <p role="status">{t('Sent. The office sees it before the meeting.', 'పంపాం. సమావేశానికి ముందు కార్యాలయం చూస్తుంది.')}</p>}
+        {state && state !== 'sent' && state !== 'sending' && <p role="alert">{state}</p>}
+      </form>
+    </details>
+  );
+}
 
 export function MeetingCard({ m, past }) {
   const { lang, t } = useSite();
@@ -37,6 +61,7 @@ export function MeetingCard({ m, past }) {
             <ol>{m.agenda.map((a, i) => <li key={i}><b>{a.name}</b>{a.description && ` ${a.description}`}</li>)}</ol>
           </details>
         )}
+        {!past && <MeetingQuestion id={m.id} />}
         <div className="row"><SpeakButton text={aloud} lang={lang} label={t('Hear', 'వినండి')} /><a className="more" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">{t('Share on WhatsApp', 'WhatsAppలో పంచుకోండి')}</a></div>
       </div>
     </article>

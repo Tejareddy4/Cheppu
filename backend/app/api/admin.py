@@ -10,7 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import admin_chat, ai, auth, cases, eligibility, notices, office, rag, service_forms, store, templates
+from app.services import admin_chat, ai, auth, cases, eligibility, intents, notices, office, rag, service_forms, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
@@ -32,7 +32,7 @@ def me(user: dict = Depends(auth.require_admin)):
 def _summary(t: dict) -> dict:
     d = t["data"]
     return {"id": t["id"], "title": t["title"], "active": t["active"], "office": d.get("office", ""), "documents": d.get("documents", []),
-            "form_lang": d.get("form_lang"), "fields": d["fields"], "service": d.get("service", ""), "request_type": templates.rkey(t["id"])}
+            "description": d.get("description", ""), "form_lang": d.get("form_lang"), "fields": d["fields"], "service": d.get("service", ""), "request_type": templates.rkey(t["id"])}
 
 
 @router.get("/templates")
@@ -79,6 +79,7 @@ class TemplateIn(BaseModel):
     form_lang: str = "en-IN"
     fields: list[FieldIn]
     active: bool = False
+    description: str = Field(default="", max_length=500)  # what it is for; helps find the form from a spoken problem
     service: str = ""  # the service this form belongs to; it then asks that service's eligibility questions
 
 
@@ -90,7 +91,7 @@ def update_template(tid: str, body: TemplateIn, _: dict = Depends(auth.require_a
     if body.service and body.service not in config.REQUEST_TYPES:
         raise HTTPException(400, "unknown service")
     old = t["data"]
-    data = {**old, "service": body.service, "title": body.title, "office": body.office, "documents": body.documents, "form_lang": body.form_lang,
+    data = {**old, "service": body.service, "description": body.description.strip(), "title": body.title, "office": body.office, "documents": body.documents, "form_lang": body.form_lang,
             "fields": [f.model_dump() for f in body.fields]}
     templates.normalize(data)
     changed = [(f["key"], f["label_en"], f["question_en"]) for f in data["fields"]] != [(f["key"], f["label_en"], f["question_en"]) for f in old["fields"]]
@@ -509,6 +510,24 @@ def meeting_remove(mid: str, _: dict = Depends(auth.require_admin)):
     return {"deleted": True}
 
 
+@router.get("/meetings/{mid}/questions")
+def meeting_questions(mid: str, _: dict = Depends(auth.require_admin)):
+    """What citizens want answered at this meeting, most asked first."""
+    from app.services import meetings
+
+    return {"questions": meetings.ranked(mid)}
+
+
+@router.get("/conversations")
+def conversations_list(channel: str = Query("", pattern="^(web|phone|outbound)?$"), page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+                       _: dict = Depends(auth.require_admin)):
+    """What was said, newest first, with numbers taken out. WhatsApp chats are under WhatsApp history."""
+    out = store.list_conversations(channel, size, (page - 1) * size)
+    for c in out["items"]:
+        c["title"] = config.REQUEST_TYPES.get(c["request_type"], {}).get("title_en")
+    return {**out, "page": page, "size": size}
+
+
 # ---- services: who can apply -------------------------------------------------
 
 @router.get("/services")
@@ -540,7 +559,22 @@ def service_limits(key: str, body: LimitsIn, _: dict = Depends(auth.require_admi
         raise HTTPException(400, "a limit must be a number from 0 up")
     out = eligibility.set_limits(key, body.limits)
     rag.sync_later()  # answers to free questions follow the new limits
+    intents.sweep_later()  # people turned away by the old limit
     return {"limits": out}
+
+
+@router.post("/services/limits/from-document")
+def limits_from_document(file: UploadFile | None = File(None), text: str = Form(""), _: dict = Depends(auth.require_admin)):
+    """New eligibility limits that a notice or order states. Nothing changes until the admin applies one with PUT /services/{key}/limits."""
+    _name, text = read_upload(file, "", text)
+    if not text:
+        raise HTTPException(400, "No text found. Scanned PDFs need a text layer; paste the text instead.")
+    if not config.USE_LLM:
+        return {"changes": [], "ai": False}
+    try:
+        return {"changes": eligibility.changes_in(text), "ai": True}
+    except Exception as e:
+        raise HTTPException(502, f"Could not read the document: {e}") from e
 
 
 class ServiceFieldIn(BaseModel):

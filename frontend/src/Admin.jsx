@@ -245,6 +245,26 @@ const prettyTime = (t) => {
   return `${h % 12 || 12}:${String(Number.isFinite(m) ? m : 0).padStart(2, '0')} ${ampm}`;
 };
 
+// What citizens want raised at this meeting, the most asked first: the top ones can go on the agenda.
+function MeetingQuestions({ id }) {
+  const [qs, setQs] = useState(null);
+  const task = useTask();
+  useEffect(() => { task.run('Loading questions…', async () => setQs((await api(`/meetings/${id}/questions`)).questions)); }, [id]);
+  return (
+    <section className="adm-stack">
+      <h4>Questions from citizens{qs && ` (${qs.length})`}</h4>
+      <Status {...task} />
+      {qs && !qs.length && <p className="adm-msg">Nobody has sent a question yet. Citizens can send one from the meetings page or by phone.</p>}
+      {!!qs?.length && (
+        <table className="adm-table">
+          <thead><tr><th>Question</th><th>Asked</th><th>By</th><th>From</th></tr></thead>
+          <tbody>{qs.map((q) => <tr key={q.question}><td>{q.question}</td><td>{fmt(q.count)}</td><td>{q.names.join(', ') || 'No name given'}</td><td>{q.channels.join(', ')}</td></tr>)}</tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 function Meetings() {
   const [ms, setMs] = useState(null);
   const [open, setOpen] = useState(null);
@@ -344,6 +364,7 @@ function Meetings() {
                         </tbody>
                       </table>
                     )}
+                    <MeetingQuestions id={open.id} />
                   </td>
                 </tr>
               ),

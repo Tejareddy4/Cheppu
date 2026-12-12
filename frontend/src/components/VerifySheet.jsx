@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { skipVerification, verifyDocument } from '../api';
+import { gray, isReady, NEEDED, SIZE } from '../steady.js';
 import Icon from './Icon';
 
 /* The identity verification sheet: eligibility result, a photo of the required ID document
@@ -56,8 +57,27 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     }
   }, [camera, streamTick]);
 
-  // Live capture: freeze the preview into a canvas, then a JPEG blob. Manual: the citizen
-  // places the ID and presses Capture, then confirms with "Verify this photo".
+  // The photo is taken by itself once the card is held still and in focus. The Capture button stays for when it is not.
+  useEffect(() => {
+    if (!camera) return undefined;
+    const canvas = Object.assign(document.createElement('canvas'), { width: SIZE.w, height: SIZE.h });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let last = null;
+    let good = 0;
+    const timer = setInterval(() => {
+      const v = videoRef.current;
+      if (!v?.videoWidth) return;
+      ctx.drawImage(v, 0, 0, SIZE.w, SIZE.h);
+      const now = gray(ctx.getImageData(0, 0, SIZE.w, SIZE.h).data);
+      good = last && isReady(last, now) ? good + 1 : 0;
+      last = now;
+      if (good >= NEEDED) { clearInterval(timer); takePhoto(); }
+    }, 250);
+    return () => clearInterval(timer);
+  }, [camera, streamTick]);
+
+  // Live capture: freeze the preview into a canvas, then a JPEG blob. The citizen then confirms with
+  // "Verify this photo" or retakes it.
   const takePhoto = () => {
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
@@ -145,7 +165,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
               <button type="button" className="verify-btn" onClick={takePhoto} autoFocus>{T('📷 Capture', '📷 ఫోటో తీయండి')}</button>
               <button type="button" className="verify-btn ghost" onClick={() => { stopCamera(); setCamera(false); }}>{T('Cancel', 'రద్దు')}</button>
             </div>
-            <small className="verify-note">{T('Place the card so it fills the frame, then press Capture.', 'కార్డును ఫ్రేమ్ నిండా ఉంచి, Capture నొక్కండి.')}</small>
+            <small className="verify-note">{T('Fill the frame with the card and hold still. The photo is taken by itself, or press Capture.', 'కార్డును ఫ్రేమ్ నిండా ఉంచి కదలకుండా పట్టుకోండి. ఫోటో దానంతట అదే తీస్తుంది, లేదా Capture నొక్కండి.')}</small>
           </div>
         )}
         {shot && !doc && (

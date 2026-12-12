@@ -3,14 +3,13 @@
 Built from what is already stored (members + their submissions with status, reason and missing documents), so there is
 nothing extra to keep in sync. Autofill itself stays in graph/planner.py (_prefill from the member's saved details).
 """
-import json
 import logging
 import re
 from collections import Counter
 from datetime import datetime, timezone
 
 from app import config
-from app.services import i18n, store
+from app.services import i18n, seal, store
 
 log = logging.getLogger("cheppu.profiles")
 STANDING = {"approved": "eligible", "rejected": "rejected", "received": "pending", "in_progress": "pending", "closed": "closed"}
@@ -69,20 +68,38 @@ def people(mobile: str | None = None) -> list[dict]:
     members, subs = store.citizen_rows(mobile)
     by_id, by_key = {}, {}
     for mid, mob, name, details, updated in members:
-        by_id[mid] = by_key[(mob, name.strip().casefold())] = {"id": mid, "mobile": mob, "name": name, "saved": True, "details": json.loads(details), "updated": updated, "subs": []}
+        by_id[mid] = by_key[(mob, name.strip().casefold())] = {"id": mid, "mobile": mob, "name": name, "saved": True, "details": seal.loads(details, {}),"updated": updated, "subs": []}
     # The first application supplies an unsaved person's name and village; sort ties by id so DB row order cannot change it.
     for key, mob, mid, rtype, status, created, fields in sorted(subs, key=lambda r: (str(r[5]), str(r[0]))):
         p = by_id.get(mid)
         if not p:
-            f = fields if isinstance(fields, dict) else json.loads(fields or "{}")
+            f = seal.loads(fields, {})
             name = str(f.get("applicant_name") or "").strip()
             p = by_key.setdefault((mob, name.casefold()), {"id": f"u:{mob or ''}:{name}", "mobile": mob, "name": name, "saved": False,
                                                            "details": {k: f[k] for k in _SAVED_KEYS if f.get(k)}, "updated": None, "subs": []})
         p["subs"].append({"id": key, "request_type": rtype, "status": status or "received", "created_at": created})
+    for i in store.list_intents(mobile):  # what they came for, also when nothing was ever submitted
+        if not (mob := i["mobile"]):
+            continue
+        name = (i["name"] or "").strip()
+        same = [p for p in by_key.values() if p["mobile"] == mob]
+        p = by_key.get((mob, name.casefold())) or (same[0] if not name and len(same) == 1 else None)
+        if not p:
+            p = by_key[(mob, name.casefold())] = {"id": f"u:{mob}:{name}", "mobile": mob, "name": name, "saved": False, "details": {}, "updated": None, "subs": []}
+        p.setdefault("intents", []).append(i)
     people = list(by_id.values()) + [p for p in by_key.values() if not p["saved"]]
     for p in people:
+        p.setdefault("intents", [])
         p["subs"].sort(key=lambda s: (str(s["created_at"]), s["id"]), reverse=True)
     return people
+
+
+def standings(p: dict) -> dict[str, str]:
+    """Per service, where the newest application stands."""
+    latest: dict[str, str] = {}
+    for s in p["subs"]:
+        latest.setdefault(s["request_type"], STANDING.get(s["status"], "pending"))
+    return latest
 
 
 def _digits(q: str) -> str:
@@ -103,11 +120,8 @@ def citizens(q: str = "", standing: str = "", page: int = 1, size: int = 20) -> 
         text = " ".join(str(v) for v in (p["name"], *(d.get(k, "") for k in _SAVED_KEYS))).casefold()
         if q and q not in text and not (digits and digits in (p["mobile"] or "")):
             continue
-        latest = {}  # per service, the newest application's standing
-        for s in p["subs"]:
-            latest.setdefault(s["request_type"], STANDING.get(s["status"], "pending"))
-        p["standing"] = dict(Counter(latest.values()))
-        p["active"] = max([p["updated"] or 0, *(_epoch(s["created_at"]) for s in p["subs"][:1])])  # newest sign of life
+        p["standing"] = dict(Counter(standings(p).values()))
+        p["active"] = max([p["updated"] or 0, *(_epoch(s["created_at"]) for s in p["subs"][:1]), *(i["updated"] for i in p["intents"][:1])])  # newest sign of life
         rows.append(p)
     counts = {"all": len(rows), "none": sum(not p["subs"] for p in rows),
               **{k: sum(k in p["standing"] for p in rows) for k in ("pending", "eligible", "rejected", "closed")}}
@@ -117,10 +131,12 @@ def citizens(q: str = "", standing: str = "", page: int = 1, size: int = 20) -> 
     items = []
     for p in rows[(page - 1) * size:page * size]:
         last = p["subs"][0] if p["subs"] else None
+        came = next((i for i in p["intents"] if i["outcome"] != "submitted"), None)  # the newest form they could not finish
         items.append({
             "id": p["id"], "mobile": p["mobile"], "name": p["name"], "village": p["details"].get("village", ""), "saved": p["saved"],
             "applications": len(p["subs"]), "open": sum(s["status"] in _OPEN for s in p["subs"]),
             "latest": last and {"title": _title("en-IN", last["request_type"]), "status": last["status"], "ref": store.ref(last["id"]), "date": str(last["created_at"])},
+            "came_for": came and {"title": _title("en-IN", came["request_type"]), "outcome": came["outcome"]},
             "standing": p["standing"], "updated": p["active"] or None,
         })
     return {"items": items, "total": len(rows), "page": page, "size": size, "counts": counts}
@@ -141,7 +157,10 @@ def citizen(cid: str) -> dict | None:
         return None
     keys = {s["id"] for s in me["subs"]}
     history = [s for s in store.list_submissions(mobile or None, limit=1000) if s["id"] in keys]
+    from app.services import intents  # intents imports this module
+
     return {"id": me["id"], "mobile": me["mobile"], "name": me["name"], "saved": me["saved"], "details": me["details"], "history": history,
+            "intents": [intents.view(i) for i in me["intents"]],
             "eligibility": eligibility(history), "others": [{"id": p["id"], "name": p["name"]} for p in household if mobile and p["id"] != cid]}
 
 

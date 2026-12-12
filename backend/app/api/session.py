@@ -7,15 +7,15 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app import config
-from app.graph.planner import run_turn
+from app.graph.planner import advance, run_turn
 from app.graph.question import display_prompt
 from app.graph.state import Conv
-from app.services import i18n, store, submit, tts, verify
+from app.services import conversations, i18n, intents, store, submit, tts, verify
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
 
-_PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "ELIGIBILITY": 0.17, "NOT_ELIGIBLE": 0.17, "MEMBER": 0.25, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
+_PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "ELIGIBILITY": 0.17, "NOT_ELIGIBLE": 0.17, "NOTIFY": 0.17, "MEMBER": 0.25, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
 
 
 class TextIn(BaseModel):
@@ -128,6 +128,13 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
     }
 
 
+def _save(c: Conv) -> None:
+    """The session, plus what the office keeps after it is gone: what the person came for, and the redacted conversation."""
+    intents.note(c)
+    store.save(c.id, c.model_dump_json())
+    conversations.keep(c)
+
+
 def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool | str = True, age_band: str | None = None) -> dict:
     if age_band in AGE_BANDS:
         c.age_band = age_band
@@ -136,7 +143,7 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
     if out.get("deleted"):  # "delete my data" said aloud: the submissions go too
         store.delete(c.id, submissions=True)
         return respond(c, out["reply"], [], transcript, deleted=True)
-    store.save(c.id, c.model_dump_json())
+    _save(c)
     return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak, action=out.get("action"))
 
 
@@ -154,7 +161,7 @@ def create_session(body: SessionIn | None = None):
             break
         out = run_turn(c, redact(str(body.answers[c.current_field]))[:40])
     c = out["conv"]
-    store.save(c.id, c.model_dump_json())
+    _save(c)
     return respond(c, out["reply"], out.get("choices", []), speak=body.speak)
 
 
@@ -193,6 +200,9 @@ async def verify_document(sid: str, file: UploadFile = File(...)):
     if not raw:
         raise HTTPException(400, "No image received")
     c.verification = {**c.verification, "stage": "done", "doc": verify.check_document(c, raw)}
+    verify.prefill(c)
+    if c.step == "COLLECT" and c.current_field in c.candidates:  # the card answered the question that was waiting
+        advance(c)
     store.save(c.id, c.model_dump_json())
     return verify.safe_view(c.verification)
 
