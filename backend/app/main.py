@@ -19,7 +19,6 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(session.router)
 app.include_router(live.router)
 app.include_router(voice.router)
-app.include_router(voice.speak_router)
 app.include_router(voice.form_voice)
 app.include_router(letter.router)
 app.include_router(letter.shared)
@@ -54,7 +53,10 @@ if config.FORMS_AUTOSCAN:
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM and config.sarvam_ok,
+    return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None,
+            "sarvam": config.speech_available(), "speech": config.speech_available(),
+            "speech_listen": config.speech_available(),
+            "speech_speak": any(config.provider_ready("tts", p) for p in config.speech_order()),
             "db": "neon" if config.DATABASE_URL else "sqlite", "whatsapp": evolution.enabled() or bool(config.WHATSAPP_TOKEN and config.WHATSAPP_PHONE_ID), "phone_agent": bool(config.AGENT_TOKEN)}
 
 

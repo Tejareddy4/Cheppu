@@ -83,9 +83,15 @@ def check(key: str, body: CheckIn) -> dict:
             "question": eligibility.view(key, q, lang) if q and not reason else None, "total": len(r["questions"])}
 
 
+class ChatTurn(BaseModel):
+    question: str = Field(min_length=2, max_length=600)
+    answer: str = Field(max_length=4000)
+
+
 class AskIn(BaseModel):
     question: str = Field(min_length=2, max_length=600)
     lang: str = i18n.DEFAULT
+    history: list[ChatTurn] = Field(default_factory=list, max_length=4)
 
 
 @router.post("/ask")
@@ -94,4 +100,5 @@ def ask(body: AskIn) -> dict:
     lang = _lang(body.lang)
     from app.services import phone_lookup
 
-    return {"answer": phone_lookup.answer(redact(body.question), lang, "web")}
+    history = "\n".join(f"Citizen: {redact(turn.question)}\nAssistant: {redact(turn.answer)}" for turn in body.history)
+    return {"answer": phone_lookup.answer(redact(body.question), lang, "web", history=history)}

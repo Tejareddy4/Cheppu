@@ -23,12 +23,16 @@ JOBS = {
     "embed": ("GEMINI_EMBED_MODEL", "Knowledge base search (768-dim embeddings)", False),
     "claude": ("ANTHROPIC_MODEL", "Claude (used when no Gemini key)", False),
     "voice": ("GEMINI_VOICE", "Gemini voice name", False),
+    "sarvam_text": ("SARVAM_TEXT_MODEL", "Sarvam text fallback", False),
+    "openai_text": ("OPENAI_TEXT_MODEL", "OpenAI text fallback", False),
+    "openai_stt": ("OPENAI_STT_MODEL", "OpenAI transcription fallback", False),
+    "openai_tts": ("OPENAI_TTS_MODEL", "OpenAI speech fallback", False),
 }
 KEYS = {
     "GEMINI_API_KEY": "Google Gemini",
     "ANTHROPIC_API_KEY": "Anthropic Claude",
     "SARVAM_API_KEY": "Sarvam (speech, used first)",
-    "OPENAI_API_KEY": "OpenAI (saved for later, not used yet)",
+    "OPENAI_API_KEY": "OpenAI (text and speech fallback)",
 }
 _ENV = {attr: getattr(config, attr) for attr, _, _ in JOBS.values()} | {k: getattr(config, k) for k in KEYS}
 
@@ -46,6 +50,10 @@ def apply(s: dict | None = None) -> None:
     for k in KEYS:
         setattr(config, k, (s.get("keys") or {}).get(k) or _ENV[k])
     config.refresh()
+    config.provider_cooldowns.clear()
+    from app.services import llm
+    llm._cool.clear()
+    llm._client = None
 
 
 def load() -> None:
@@ -67,7 +75,10 @@ def view() -> dict:
     keys = {k: {"label": label, "masked": _mask(getattr(config, k)),
                 "source": "admin" if (s.get("keys") or {}).get(k) else ("env" if _ENV[k] else "")} for k, label in KEYS.items()}
     return {"models": models, "keys": keys, "prices": s.get("prices") or {},
-            "status": {"llm": config.LLM_PROVIDER or "none", "speech": config.SPEECH_PROVIDER or "browser", "mock": config.MOCK_MODE},
+            "status": {"llm": config.LLM_PROVIDER or "none", "speech": config.SPEECH_PROVIDER or "browser", "mock": config.MOCK_MODE,
+                       "text_ready": config.text_order(),
+                       "stt_ready": [p for p in config.speech_order() if config.provider_ready("stt", p)],
+                       "tts_ready": [p for p in config.speech_order() if config.provider_ready("tts", p)]},
             "kb_key": bool(s.get("kb_key_hash"))}
 
 
