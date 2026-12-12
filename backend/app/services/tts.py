@@ -1,4 +1,4 @@
-"""Text-to-speech: Gemini TTS (default) or Sarvam bulbul. Returns base64 WAV, or None so the browser speaks instead."""
+"""Text-to-speech: Sarvam, Gemini, then OpenAI. Returns base64 WAV, or None so the browser speaks instead."""
 import base64
 import io
 import logging
@@ -51,31 +51,31 @@ def _synth_all(one, chunks: list[str]) -> list[bytes]:
 
 
 def _one(text: str, lang: str, age_band: str | None = None) -> bytes:
-    for attempt in range(2):  # retry once
-        try:
-            r = http.post(
-                URL,
-                headers={"api-subscription-key": config.SARVAM_API_KEY},
-                json={
-                    "text": text,
-                    "language_code": lang,
-                    "model": config.SARVAM_TTS_MODEL,
-                    "speaker": config.SARVAM_SPEAKER,
-                    "pace": SARVAM_PACE.get(age_band or "", 0.95),
-                    "speech_sample_rate": 22050,
-                    "output_audio_codec": "wav",
-                },
-                timeout=30,
-            )
-            if r.status_code in (401, 402, 403):
-                config.sarvam_failed(r.status_code)
-                raise RuntimeError(f"Sarvam TTS {r.status_code}: {r.text[:200]}")
-            r.raise_for_status()
-            return base64.b64decode(r.json()["audios"][0])
-        except Exception:
-            if attempt or not config.sarvam_ok:
-                raise
-    raise RuntimeError("unreachable")
+    r = http.post(
+        URL,
+        headers={"api-subscription-key": config.SARVAM_API_KEY},
+        json={
+            "text": text,
+            "language_code": lang,
+            "model": config.SARVAM_TTS_MODEL,
+            "speaker": config.SARVAM_SPEAKER,
+            "pace": SARVAM_PACE.get(age_band or "", 0.95),
+            "speech_sample_rate": 22050,
+            "output_audio_codec": "wav",
+        },
+        timeout=config.SPEECH_TIMEOUT,
+    )
+    r.raise_for_status()
+    return base64.b64decode(r.json()["audios"][0], validate=True)
+
+
+def _openai_one(text: str) -> bytes:
+    r = http.post("https://api.openai.com/v1/audio/speech",
+                  headers={"Authorization": f"Bearer {config.OPENAI_API_KEY}"},
+                  json={"model": config.OPENAI_TTS_MODEL, "voice": "coral", "input": text,
+                        "response_format": "wav", "speed": 0.95}, timeout=config.SPEECH_TIMEOUT)
+    r.raise_for_status()
+    return r.content
 
 
 def _join_wavs(wavs: list[bytes]) -> bytes:
@@ -102,7 +102,7 @@ def _gemini_one(text: str, age_band: str | None = None) -> bytes:
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": config.GEMINI_VOICE}}},
         },
-    }, timeout=40)
+    }, timeout=config.SPEECH_TIMEOUT)
     inline = next(p["inlineData"] for p in parts if "inlineData" in p)
     m = re.search(r"rate=(\d+)", inline.get("mimeType", ""))
     out = io.BytesIO()
@@ -118,23 +118,23 @@ _cache: dict[tuple, str] = {}  # ponytail: in-memory per process; fine for one c
 
 
 def speak(text: str, lang: str = "te-IN", age_band: str | None = None) -> str | None:
-    if not config.speech_available() or not text.strip():
+    if not config.speech_order() or not text.strip():
         return None
     key = (text, lang, age_band)
     if key in _cache:
         return _cache[key]
-    from app.services.llm import GeminiQuotaError
-
-    for provider in config.speech_order():  # Sarvam first, Gemini if Sarvam fails
+    for provider in config.speech_order():
+        if not config.provider_ready("tts", provider):
+            continue
         try:
-            one = (lambda chunk: _one(chunk, lang, age_band)) if provider == "sarvam" else (lambda chunk: _gemini_one(chunk, age_band))
+            one = {"sarvam": lambda chunk: _one(chunk, lang, age_band),
+                   "gemini": lambda chunk: _gemini_one(chunk, age_band), "openai": _openai_one}[provider]
             audio = base64.b64encode(_join_wavs(_synth_all(one, _plan(text)))).decode()
             if len(_cache) > 300:
                 _cache.clear()
             _cache[key] = audio
             return audio
         except Exception as e:
-            if isinstance(e, GeminiQuotaError):
-                config.gemini_speech_exhausted()
-            log.warning("TTS via %s failed: %s", provider, e)
+            config.provider_failed("tts", provider, e)
+            log.warning("TTS via %s failed (%s); trying fallback", provider, type(e).__name__)
     return None  # browser speaks instead
