@@ -107,7 +107,7 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
   ```json
   {
     "call_id": "{{call_id}}",
-    "service": "pension_stopped | water_or_streetlight_complaint | land_record_correction (optional)",
+    "service": "pension_new | pension_stopped | income_certificate | job_card | land_record_correction | water_or_streetlight_complaint | grievance (optional)",
     "text": "caller's words about the service (optional)",
     "question": "a free question about offices or documents (optional)",
     "lang": "te | hi | en (optional; else detected from the script of text/question)"
@@ -189,6 +189,16 @@ What changed in Cheppu:
 - URL: `{APP_URL}/api/agent/tools/application_status`, POST, header `X-Agent-Token`, timeout 10 s
 - Body: `{"call_id": "{{call_id}}", "caller_number": "<caller number variable>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
 - Response: `{"ok", "speech", "state": "ANSWERED|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
+
+### Status and filing need two settings per tool
+`application_status`, `start_request`, `continue_request` and the on-start hook answer `NO_ACCESS`/`FALLBACK` until both are set
+in the Sarvam tool editor (the Sarvam MCP server refuses to attach credentials, so this is done in the console):
+
+- **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server).
+- **Body**: `caller_number` = `@` **User Identifier** (the caller's phone number; filled on inbound calls only).
+
+`lookup` forwards a status question to `application_status` only when it carries the token; without it no status is given.
+A version must be committed and the deployment moved to it before callers get a change: check `app_version` on the deployment.
 
 ### Steps in the Sarvam dashboard (Cheppu Helpline)
 1. **Remove the on-start hook** (or set it to non-blocking if the console offers it). The agent does not need `call_id` any more.
