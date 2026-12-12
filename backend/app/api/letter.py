@@ -1,3 +1,6 @@
+"""Letter and filled-form PDF download."""
+import re
+
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
@@ -16,9 +19,12 @@ def get_letter(sid: str, download: int = Query(default=0)):
     path = PDF_DIR / f"{c.id}.pdf"
     if not path.exists():
         path = pdf.make_pdf(c.id, c.letter)
+    # A template letter IS the filled government form: name the file after it, so the citizen
+    # can tell the filled form apart from a plain letter.
+    name = re.sub(r"[^\w.-]+", "_", c.letter.subject)[:60].strip("_") if c.letter.template_id else ""
     return FileResponse(
         path,
         media_type="application/pdf",
-        filename="cheppu-letter.pdf",
+        filename=f"{name or 'cheppu-letter'}.pdf",
         content_disposition_type="attachment" if download == 1 else "inline",
     )

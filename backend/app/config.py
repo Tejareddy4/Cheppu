@@ -122,6 +122,9 @@ DESK_AGENT_NAME = "cheppu-desk"
 
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
 PDF_DIR = Path(os.getenv("PDF_DIR", str(APP_DIR.parent / "letters")))
+# Folder of government PDF forms the form agent indexes (backend/formate by default).
+FORMS_DIR = Path(os.getenv("FORMS_DIR", str(APP_DIR.parent / "formate")))
+FORMS_AUTOSCAN = os.getenv("FORMS_AUTOSCAN", "true").strip().lower() in ("1", "true", "yes")
 
 REQUEST_TYPES: dict = json.loads((APP_DIR / "data" / "request_types.json").read_text(encoding="utf-8"))
 VILLAGES: list = json.loads((APP_DIR / "data" / "villages.json").read_text(encoding="utf-8"))
