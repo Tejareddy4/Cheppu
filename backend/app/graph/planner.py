@@ -258,6 +258,23 @@ def _intent(d: dict, lang: str) -> dict:
     return d
 
 
+def _after_who(c: Conv, key: str, out: dict) -> dict:
+    """The instant 'who the problem is about' is confirmed, the eligibility check runs — long
+    before the letter. The verdict is spoken as a prefix to the next question, and the kiosk
+    opens the photo sheet (action 'verify'). Not eligible: the verdict is shown, the document
+    step is skipped, and the conversation simply continues."""
+    if not config.VERIFY_DOCS or c.verification.get("stage"):
+        return out
+    who = "beneficiary_name" if any(f["key"] == "beneficiary_name" for f in c.field_defs()) else "applicant_name"
+    if key != who:
+        return out
+    from app.services import verify
+
+    line = verify.gate(c)
+    out = {**out, "notes": [line] + (out.get("notes") or []), "action": "verify"}
+    return out
+
+
 def _after_confirm(s: TurnState) -> dict:
     c, text = s["conv"], s.get("text", "")
     d = _intent(s["decision"], c.lang)
@@ -297,7 +314,7 @@ def _after_confirm(s: TurnState) -> dict:
             if key == "mobile" and _load_household(c):
                 return _ask()
             advance(c)
-            return _ask()
+            return _after_who(c, key, _ask())
         rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
         if it == "no" and not d.get("rest"):
             c.candidates.pop(key, None)

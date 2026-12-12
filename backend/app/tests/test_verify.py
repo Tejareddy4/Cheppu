@@ -1,4 +1,5 @@
-"""Identity verification: the eligibility gate at SUMMARY, the document photo check and 'later'."""
+"""Identity verification: the early gate after 'who the problem is', age bars from the ID's
+date of birth, the document photo check, and 'later' always passing."""
 import io
 
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from app import config
 from app.services import verify as v
 from app.tests.conftest import say
-from app.tests.test_flow import fill_to_summary, start
+from app.tests.test_flow import fill_to_summary, new_mobile, start
 
 
 @pytest.fixture(autouse=True)
@@ -29,60 +30,107 @@ def _say(client, sid, text):
     return r.json()
 
 
-def _summary_session(client):
+def _problem(client):
     r = start(client)
     sid = r["session_id"]
     r = say(client, sid, "మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు")
     assert r["step"] == "CONFIRM_TYPE"
-    r = fill_to_summary(client, sid)
-    assert r["step"] == "SUMMARY"
     return sid, r
 
 
-def test_summary_confirm_gates_on_verification(client):
-    sid, _ = _summary_session(client)
-    out = _say(client, sid, "అవును")  # the summary confirm now runs the verification gate first
-    assert out["step"] == "SUMMARY" and out["action"] == "verify", out
-    assert out["verification"]["stage"] == "asked"  # mock mode: eligibility unknown, any photo ID
-    assert "verify" in out["reply"].lower() or "ధృవీకరణ" in out["reply"]
+def test_gate_fires_right_after_who_the_problem_is(client):
+    """The eligibility check runs the instant the beneficiary is confirmed — not at the end."""
+    sid, r = _problem(client)
+    r = _say(client, sid, "అవును")  # confirm the pension problem
+    seen = None
+    for _ in range(8):  # mobile, then the names
+        if r["verification"].get("stage"):
+            seen = r
+            break
+        key = next((f["key"] for f in r["fields"] if not f["confirmed"]), None)
+        r = _say(client, sid, {"mobile": new_mobile(), "applicant_name": "రాము", "beneficiary_name": "లక్ష్మి"}.get(key, "వివరాలు"))
+        if r["step"] == "CONFIRM_VALUE":
+            r = _say(client, sid, "అవును")
+    assert seen, "the gate never fired"
+    assert seen["step"] in ("COLLECT", "CONFIRM_VALUE")  # mid-conversation, not at the summary
+    assert seen["action"] == "verify" and seen["verification"]["stage"] == "asked"  # mock: unknown eligibility
+    assert seen["verification"]["min_age"] == 57  # pension bar
+    assert seen["reply"]  # the verdict is spoken with the next question
 
 
-def test_later_passes_the_gate_and_drafts(client):
-    sid, _ = _summary_session(client)
-    _say(client, sid, "అవును")  # verification ask
-    out = _say(client, sid, "తర్వాత")  # "later": skip the check, write the letter
-    assert out["step"] in ("DRAFT", "REVIEW"), out
-    assert out["verification"]["stage"] == "skipped"
-    assert out["letter_ready"] is False
+def test_summary_still_reached_and_later_passes(client):
+    sid, _ = _problem(client)
+    fill_to_summary(client, sid)  # the gate fires along the way; the conversation continues
+    r = _say(client, sid, "అవును")
+    assert r["action"] == "verify" and r["verification"]["stage"] == "asked"  # sheet still pending at the summary
+    r = _say(client, sid, "తర్వాత")  # "I'll do it later": pass the check, write the letter
+    assert r["step"] in ("DRAFT", "REVIEW"), r
+    assert r["verification"]["stage"] == "skipped"
 
 
-def test_later_button_word_and_english_later_too(client):
-    sid, _ = _summary_session(client)
+def test_later_button_word_too(client):
+    sid, _ = _problem(client)
+    fill_to_summary(client, sid)
     _say(client, sid, "అవును")
-    out = _say(client, sid, "__later__")  # the sheet's tapped button arrives as text
-    assert out["verification"]["stage"] == "skipped", out
+    r = _say(client, sid, "__later__")  # the sheet's tapped button arrives as text
+    assert r["verification"]["stage"] == "skipped", r
 
 
 def test_document_photo_check_and_continue(client):
-    sid, _ = _summary_session(client)
-    _say(client, sid, "అవును")  # the gate opens
-    # a tiny white "photo": the model is mocked off, so the verdict is a concern that never blocks
-    r = client.post(f"/api/session/{sid}/verify/document", files={"file": ("id.jpg", _png(), "image/jpeg")})
+    sid, _ = _problem(client)
+    fill_to_summary(client, sid)
+    r = c_doc = client.post(f"/api/session/{sid}/verify/document", files={"file": ("id.jpg", _png(), "image/jpeg")})
     assert r.status_code == 200, r.text
     v1 = r.json()
     assert v1["stage"] == "done" and v1["doc"]["verdict"] in ("pass", "concern", "fail")
-    out = _say(client, sid, "అవును")  # now the confirm proceeds: the gate is done
+    out = _say(client, sid, "అవును")  # the confirm proceeds: the gate is done
     assert out["step"] in ("DRAFT", "REVIEW"), out
     assert out["verification"]["doc"]["verdict"] == v1["doc"]["verdict"]
 
 
 def test_skip_endpoint_and_status(client):
-    sid, _ = _summary_session(client)
-    _say(client, sid, "అవును")
+    sid, _ = _problem(client)
+    fill_to_summary(client, sid)
     r = client.post(f"/api/session/{sid}/verify/skip")
     assert r.status_code == 200 and r.json()["stage"] == "skipped"
     got = client.get(f"/api/session/{sid}/verify").json()
     assert got["stage"] == "skipped" and "doc" not in got
+
+
+def test_age_bar_from_the_cards_date_of_birth():
+    class C:  # a stand-in conv: pension request, the name already collected
+        fields = {"applicant_name": "Kavitha"}
+        request_type = "pension_stopped"
+        lang = "en-IN"
+
+    card = {"doc_type": "aadhaar", "name": "Kavitha", "dob": "01/01/2009", "id_last4": "0123", "readable": True}
+    got = v._verdict_from(card, C)  # 17 years old on the card: below the pension bar
+    assert got["verdict"] == "fail" and got["age_ok"] is False and got["age"] == 17 and got["min_age"] == 57
+    assert "needs 57+" in got["reason"]
+
+    card2 = {**card, "dob": "15/06/1965"}  # 60ish: above the bar, name matches
+    got2 = v._verdict_from(card2, C)
+    assert got2["verdict"] == "pass" and got2["age_ok"] is True
+
+
+def test_stated_age_below_the_bar_skips_the_document_step(client):
+    """A form that collects the age: below the bar, the pre-check says not eligible and skips."""
+    from app.graph.state import Conv
+
+    c = Conv(id="t1", lang="en-IN", request_type="voter_id_correction")
+    c.fields = {"applicant_name": "Young", "age": "17"}
+    out = v.eligibility(c)  # voter services need 18+
+    assert out["eligible"] is False and out["min_age"] == 18 and "18+" in out["reason"]
+    reply = v.gate(c)
+    assert c.verification["stage"] == "done"  # shown, and the document step is skipped
+    assert "may not be eligible" in reply.lower() and "skipped" in reply.lower()
+
+
+def test_min_age_rules():
+    assert v.min_age_for("pension_stopped", "Pension stopped") == 57
+    assert v.min_age_for("tpl_1", "Cheyutha Pension Application") == 57
+    assert v.min_age_for("voter_id", "Voter correction") == 18
+    assert v.min_age_for("water_or_streetlight_complaint", "Water") is None
 
 
 def test_matching_rules():
@@ -98,9 +146,11 @@ def test_matching_rules():
 
 
 def test_name_and_age_crosscheck_build_the_verdict():
-    class C:  # a stand-in conv with fields
+    class C:
         fields = {"applicant_name": "Kavitha", "age": "34"}
-        verification = {}
+        request_type = "water_or_streetlight_complaint"  # no age bar: only the cross-check matters
+        lang = "en-IN"
+
     doc = {"doc_type": "aadhaar", "name": "Kavitha", "dob": "01/01/1992", "id_last4": "4321", "readable": True}
     got = v._verdict_from(doc, C)
     assert got["verdict"] == "pass" and got["name_match"] is True and got["age_match"] is True

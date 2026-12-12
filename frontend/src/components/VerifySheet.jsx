@@ -21,7 +21,9 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   const fileRef = useRef(null);
   const stage = verification?.stage;
   const eligible = verification?.eligible;
+  const minAge = verification?.min_age;
   const required = DOC_NAMES[verification?.required_doc] || DOC_NAMES.any;
+  const notEligible = stage === 'done' && eligible === false && !doc;  // shown, process skipped
 
   useEffect(() => () => stopCamera(), []);
 
@@ -95,19 +97,29 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         <button className="sheet-close" onClick={onClose} aria-label={T('Close', 'మూసివేయి')}><Icon name="xmark" size={16} weight={2.8} /></button>
         <h2>{T('Verify your identity', 'మీ గుర్తింపు ధృవీకరించండి')}</h2>
 
-        {/* 1. eligibility */}
-        {stage === 'asked' && !doc && (
+        {/* 1. eligibility — the verdict the moment "who the problem is" was confirmed */}
+        {(stage === 'asked' || notEligible) && !doc && (
           <div className={`verify-elig ${eligible === false ? 'bad' : 'ok'}`}>
             <b>{eligible === false ? T('Not eligible', 'అర్హత లేదు') : eligible === true ? T('Eligible to apply', 'దరఖాస్తుకు అర్హులు') : T('Eligibility unknown', 'అర్హత తెలియదు')}</b>
+            {verification?.criteria && <p>{verification.criteria}</p>}
             {verification?.reason && <p>{verification.reason}</p>}
-            <small>{eligible === false
+            {minAge && <small>{T(`Needs ${minAge}+ years of age`, `${minAge}+ ఏళ్ల వయస్సు అవసరం`)}</small>}
+            {notEligible && <p>{T('The document check is skipped. You can still complete the form — the office will confirm.', 'పత్ర తనిఖీ వదిలివేయబడింది. మీరు ఫారం పూర్తి చేయవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.')}</p>}
+            <small>{!notEligible && (eligible === false
               ? T('You may still continue — the office will confirm.', 'మీరు కొనసాగవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.')
-              : T(`Required proof: ${required}`, `అవసరమైన రుజువు: ${required}`)}</small>
+              : T(`Required proof: ${required}`, `అవసరమైన రుజువు: ${required}`))}</small>
           </div>
         )}
 
-        {/* 2. photo: live camera, or a file from the device */}
-        {!doc && !shot && !camera && (
+        {/* not eligible: shown, skipped — only Continue */}
+        {notEligible && (
+          <div className="verify-row">
+            <button type="button" className="verify-btn" onClick={onProceed} autoFocus>{T('Continue', 'కొనసాగించు')}</button>
+          </div>
+        )}
+
+        {/* 2. photo: live camera, or a file from the device (only when eligible) */}
+        {!doc && !notEligible && !shot && !camera && (
           <div className="verify-actions">
             <button type="button" className="verify-btn" onClick={startCamera}><span aria-hidden="true">📷</span>{T('Take a photo now', 'ఇప్పుడే ఫోటో తీయండి')}</button>
             <button type="button" className="verify-btn" onClick={() => fileRef.current?.click()}><span aria-hidden="true">📁</span>{T('Upload from device', 'ఫోన్ నుంచి అప్‌లోడ్')}</button>
@@ -133,13 +145,13 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
           </div>
         )}
 
-        {/* 3. verdict */}
+        {/* 3. verdict — the age bar is checked from the DOCUMENT's date of birth */}
         {doc && (
           <div className={`verify-result ${verdict.cls}`}>
             <b>{verdict.label}</b>
             {doc.doc_type && doc.doc_type !== 'unknown' && <small>{T('Document: ', 'పత్రం: ') + (DOC_NAMES[doc.doc_type] || doc.doc_type)}</small>}
             {doc.name && <small>{T('Name on card: ', 'కార్డు మీద పేరు: ') + doc.name}{doc.name_match === true ? ' ✓' : doc.name_match === false ? ' ✗' : ''}</small>}
-            {doc.age != null && <small>{T('Age: ', 'వయస్సు: ') + doc.age}{doc.age_match === true ? ' ✓' : doc.age_match === false ? ' ✗' : ''}</small>}
+            {doc.age != null && <small>{T('Age from card: ', 'కార్డు ప్రకారం వయస్సు: ') + doc.age}{doc.age_ok === false ? ` — ${T(`needs ${doc.min_age}+`, `${doc.min_age}+ అవసరం`)}` : doc.age_match === true ? ' ✓' : ''}</small>}
             {doc.reason && <p>{doc.reason}</p>}
             <div className="verify-row">
               <button type="button" className="verify-btn" onClick={onProceed} autoFocus>{T('Continue to my letter', 'నా లేఖకు కొనసాగండి')}</button>
@@ -149,7 +161,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         )}
 
         {err && <p className="verify-err" role="alert">{err}</p>}
-        {busy !== 'sending' && !doc && (
+        {busy !== 'sending' && !doc && !notEligible && (
           <button type="button" className="verify-later" onClick={doLater} disabled={busy === 'checking'}>
             {te ? 'తర్వాత చేస్తా — ఇప్పుడు లేఖ కావాలి' : "I'll do it later — continue now"}
           </button>

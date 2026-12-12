@@ -59,11 +59,15 @@ export default function App() {
 
   useEffect(() => { warm(); }, []);
 
-  // The backend asks for identity verification (action "verify") right after the summary is
-  // confirmed; the sheet also reopens after a page reload while the ask is still pending.
+  // The verification ask can arrive mid-conversation (right after "who the problem is") or at
+  // the summary confirm; the sheet floats over either. Continue sends the confirm only at SUMMARY.
   useEffect(() => {
-    if (data?.action === 'verify' || (data?.step === 'SUMMARY' && data?.verification?.stage === 'asked')) setVerifyOpen(true);
-  }, [data?.action, data?.step, data?.verification?.stage]);
+    if (data?.action === 'verify' || data?.verification?.stage === 'asked') setVerifyOpen(true);
+  }, [data?.action, data?.verification?.stage]);
+  const proceedFromSheet = () => {
+    setVerifyOpen(false);
+    if (step === 'SUMMARY') choose('yes');
+  };
 
   useEffect(() => {
     const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
@@ -162,12 +166,12 @@ export default function App() {
         </>}
       </>}
     </section>
-    {verifyOpen && step === 'SUMMARY' && (
+    {verifyOpen && (
       <VerifySheet
         verification={data?.verification}
         sessionId={sessionId}
         lang={s.lang}
-        onProceed={() => { setVerifyOpen(false); choose('yes'); }}
+        onProceed={proceedFromSheet}
         onClose={() => setVerifyOpen(false)}
       />
     )}
