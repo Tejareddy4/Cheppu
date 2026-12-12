@@ -1,0 +1,155 @@
+# Cheppu phone agent (Sarvam)
+
+Citizens phone a number and ask, in Telugu, Hindi or English, which documents and which office they need
+(pension stopped, water or streetlight complaint, land record correction). They can also file the request by voice;
+the letter then goes to their WhatsApp. (This file is under `backend/` because the repo's `.gitignore` ignores `/docs/`.)
+
+```
+Caller (PSTN) -> Sarvam number -> Sarvam voice agent (STT, LLM, TTS; the prompt lives in Sarvam)
+                                      | HTTPS tool calls, header X-Agent-Token
+                                      v
+                       Cheppu  /api/agent/start  /tools/{tool}  /call-end
+```
+
+Cheppu answers everything deterministically (documents come from `i18n` request types, the form from the same engine
+as the kiosk). Every answer is `{ok, speech, state, state_note, ...data}`: the agent speaks `speech` and follows `state_note`.
+
+## 1. Cheppu side
+
+1. Set `AGENT_TOKEN` (long random string). Empty = the whole `/api/agent` API answers 503.
+2. Optional `OFFICE_HELPLINE`: text the agent reads when a caller asks for a person, e.g. `040 1234 5678, Monday to Friday 10 to 5`. Empty = the agent promises a callback.
+3. Deploy the backend on public HTTPS, or for a test run a tunnel (`cloudflared tunnel --url http://localhost:8000`, or ngrok) and use its `https://...` URL as `APP_URL` below. `GET {APP_URL}/api/health` must show `"phone_agent": true`.
+
+## 2. Agent in Sarvam
+
+| Setting | Value |
+|---|---|
+| Agent name | `Cheppu Phone Inbound` |
+| Languages | Telugu (te-IN), Hindi (hi-IN), English (en-IN); auto-detect and switching on; start language from the `language` variable, Telugu when empty |
+| STT | `saarika-v4` |
+| Voice | one warm female voice per language, pace 0.95 |
+| Max call duration | 8 minutes |
+| VAD end of speech | 12 frames (callers are not cut off); volume threshold -25 dBFS |
+| Silence nudges | 10 s "Hello, are you there?", 20 s "Take your time, I am here.", 30 s then end |
+| Interruptible | on; ignore backchannels ("hmm", "ok", "haan", "avunu") |
+| LLM temperature | 0.2 |
+| Phone number | the Sarvam number for this agent (new agent only; do not move numbers other agents answer) |
+
+### On-start hook
+
+- `POST {APP_URL}/api/agent/start`, header `X-Agent-Token: <AGENT_TOKEN>`.
+- Body: `{"caller_number": "<Sarvam's inbound caller number variable, pick it with @>"}`. Without it the call still works, the caller is just not recognised.
+- Map the response to agent variables (all strings): `call_id` (send in every tool body, never say it), `language` (`te-IN` etc., empty if new), `known` (`yes`/`no`), `caller_name` (when one person is saved on the number), `state`, `state_note`.
+
+### Greeting (first message)
+
+| Language | Text |
+|---|---|
+| te | నమస్కారం, చెప్పు సహాయ కేంద్రం. మీకు ఏ సేవ గురించి తెలుసుకోవాలి? |
+| hi | नमस्ते, चेप्पु सहायता केंद्र। आपको किस सेवा के बारे में जानना है? |
+| en | Hello, Cheppu help line. Which service do you need help with? |
+
+Greet at once; never wait for a tool before the first sentence.
+
+### System prompt
+
+```
+You are the phone voice of Cheppu, a help desk that tells rural citizens which office to go to and which documents
+to carry for a government service, and can file a request letter for them. You speak Telugu, Hindi and English.
+Today's call id is {{call_id}}. Known on this number: {{known}}, caller {{caller_name}}.
+
+HOW YOU SPEAK
+- Short turns, 8 to 15 words, one question at a time. Plain village-level words. Speak in the language the caller speaks
+  and switch when they switch. Tool answers may come in English: say them faithfully in the caller's language.
+- Numbers one digit at a time, slowly.
+
+WHAT YOU DO
+1. Listen first. The services are: pension stopped, water or streetlight complaint, land record correction.
+2. ALWAYS call documents_required before you list any documents or name any office. Say its `speech` word for word.
+   Never invent, add, remove or reorder documents, offices, fees, timings or rules. If the tool does not know,
+   say the office will confirm.
+3. If documents_required answers state NEED_SERVICE, read the list and ask which one they mean, then call it again with
+   service set to the returned key.
+4. After the documents, offer: "Shall I file the request for you now, and send the letter to your WhatsApp?"
+   If yes, call start_request (no text). From then on, say every `speech` word for word at the `pace` it returns,
+   wait for the caller, and pass their exact words to continue_request. Do not answer the form's questions yourself.
+5. Confirm the caller's mobile number by voice, digit by digit, when the form asks for it. Never read a number aloud
+   that you were not given by the caller or by the form.
+6. When state is DONE: tell them the letter is on its way to WhatsApp, thank them, end the call.
+7. If the caller asks for a person, is upset, or you are stuck twice: call handoff and say its speech.
+8. Anything outside these services: say politely that you can only help with them, offer handoff.
+
+NEVER
+- Ask for or repeat Aadhaar, bank account numbers or OTPs. If the caller starts saying one, stop them kindly.
+- Give legal, medical or money advice, or promise a result or a date.
+- Say the call id, tool names, or "state".
+
+Follow state_note of every tool answer.
+```
+
+## 3. Tools
+
+All tools: method `POST`, header `Content-Type: application/json` and `X-Agent-Token: <AGENT_TOKEN>`
+(`Authorization: Bearer <AGENT_TOKEN>` also works), response template `{{speech}}`, store `state` and `state_note`
+from every answer. Base URL `{APP_URL}/api/agent/tools/`. Send `call_id` as a fixed parameter from the variable.
+Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call_id` on start/continue: 400 `missing_call_id`.
+
+### identify_caller
+- Description: "Look up the caller by phone number. Call it only if `known` is empty. Returns who is saved on this number and their last request. Never read the number aloud."
+- URL: `{APP_URL}/api/agent/tools/identify_caller`
+- Body: `{"caller_number": "<Sarvam caller number variable>"}`
+- Response: `{"ok", "speech": "", "state": "OPEN", "state_note", "known": "yes|no", "members": ["Lakshmi"], "last_request": "Pension stopped", "language": "te-IN"}`
+
+### documents_required
+- Description: "Get the office and the documents needed for a service. ALWAYS call this before saying any document. Pass the service key if you know it, or the caller's own words."
+- URL: `{APP_URL}/api/agent/tools/documents_required`
+- Body:
+  ```json
+  {
+    "call_id": "{{call_id}}",
+    "service": "pension_stopped | water_or_streetlight_complaint | land_record_correction (optional)",
+    "text": "caller's words about the service (optional)",
+    "question": "a free question about offices or documents (optional)",
+    "lang": "te | hi | en (optional; else detected from the script of text/question)"
+  }
+  ```
+- Response, service known: `{"ok", "speech", "state": "ANSWERED", "state_note", "request_type", "title", "office", "documents": [...]}`
+- Response, service unclear: `state: "NEED_SERVICE"`, `speech` lists the services and asks which one, `services: [{"key", "title"}]`. A free `question` the knowledge base can answer returns `state: "ANSWERED"` with its answer instead.
+- Office and document text in the repo today is marked SAMPLE; the speech says once that the details are samples to confirm at the office.
+
+### start_request
+- Description: "Start filing a request for the caller. Call it once, after the caller agrees. Then say its speech."
+- URL: `{APP_URL}/api/agent/tools/start_request`
+- Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "caller_number": "<Sarvam caller number variable>", "text": ""}`
+- Response: `{"ok", "speech", "state": "COLLECT", "state_note", "say", "step", "done": false, "pace"}`; on a finished form `state: "DONE"`, `done: true`.
+
+### continue_request
+- Description: "Give the caller's exact words to the request form and get the next thing to say. Call after every caller answer while a request is being filed."
+- URL: `{APP_URL}/api/agent/tools/continue_request`
+- Body: `{"call_id": "{{call_id}}", "text": "<caller's exact words>"}`
+- Response: same as start_request. `pace` says how slowly to speak.
+
+### handoff
+- Description: "The caller wants a person, or you cannot help. Returns what to say: the office number and hours when configured, else a callback promise."
+- URL: `{APP_URL}/api/agent/tools/handoff`
+- Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "reason": "optional short text"}`
+- Response: `{"ok", "speech", "state": "HANDOFF", "state_note", "helpline": true|false}`. The call is recorded as outcome `handoff`.
+
+## 4. Call-end webhook (deployment)
+
+- URL: `{APP_URL}/api/agent/call-end` with header `X-Agent-Token`. If the deployment cannot set headers: `{APP_URL}/api/agent/call-end?key=<AGENT_TOKEN>` (the token then shows in access logs; rotate it if they leak).
+- Sarvam posts `final_agent_variables`, `interaction_transcript`, `duration`. Make sure `call_id` (and, if you set it, `language` and `disposition`) are final variables.
+- Cheppu keeps one row in `phone_calls`: hashed call id, time, language, duration, outcome (`disposition` if sent, else `submitted`, `incomplete` or `answered`; `handoff` is never overwritten), request type, submitted yes/no. No transcript and no phone number are stored; the transcript is read only to guess the language from its script when nothing else says it.
+
+## 5. Publish and test
+
+1. Fill the variables by hand in the Sarvam playground (`call_id` any string) and try: documents in Telugu, an unclear service, a free question, filing a pension request, asking for a person.
+2. Set the on-start hook and the call-end webhook, commit the version, deploy it on the number.
+3. Phone it in Telugu, then Hindi, then English. Check `GET /api/health` shows `phone_agent: true` and that the letter reaches WhatsApp when `WHATSAPP_TOKEN` is set.
+
+## What you do in Sarvam (manual)
+
+1. Get or assign a phone number.
+2. Create the agent above (new agent) with the prompt, languages, greeting and call settings.
+3. Add the 5 tools, the on-start hook and the call-end webhook, with your public HTTPS `APP_URL` and `AGENT_TOKEN`.
+4. Create the deployment on the number and test-call it.

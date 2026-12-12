@@ -32,6 +32,8 @@ _SCHEMA = [
     "request_type TEXT, office TEXT, submission_key TEXT, note TEXT, status TEXT NOT NULL, created {real} NOT NULL, "
     "updated {real} NOT NULL, handled {real}, by_email TEXT)",
     "CREATE INDEX IF NOT EXISTS desk_tokens_day ON desk_tokens (day)",
+    # Inbound phone calls: no transcript, no number; id is a hash of the agent's call id.
+    "CREATE TABLE IF NOT EXISTS phone_calls (id TEXT PRIMARY KEY, at {real} NOT NULL, lang TEXT, duration INTEGER, outcome TEXT, request_type TEXT, submitted INTEGER)",
     "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
 ]
@@ -335,6 +337,23 @@ def kb_chunks(source: str) -> list[str]:
 def kb_delete(source: str) -> None:
     if PG:
         _run("DELETE FROM doc_chunks WHERE source=?", (source,))
+
+
+# ---- phone calls -----------------------------------------------------------
+
+def save_call(cid: str, lang: str | None = None, duration: int | None = None, outcome: str | None = None,
+              request_type: str | None = None, submitted: bool | None = None) -> None:
+    """Create or update a call row; None keeps what is stored, and a 'handoff' outcome sticks."""
+    _run("INSERT INTO phone_calls (id, at, lang, duration, outcome, request_type, submitted) VALUES (?,?,?,?,?,?,?) "
+         "ON CONFLICT (id) DO UPDATE SET lang=COALESCE(excluded.lang, phone_calls.lang), duration=COALESCE(excluded.duration, phone_calls.duration), "
+         "outcome=CASE WHEN phone_calls.outcome='handoff' THEN 'handoff' ELSE COALESCE(excluded.outcome, phone_calls.outcome) END, "
+         "request_type=COALESCE(excluded.request_type, phone_calls.request_type), submitted=COALESCE(excluded.submitted, phone_calls.submitted)",
+         (cid, time.time(), lang, duration, outcome, request_type, None if submitted is None else int(submitted)))
+
+
+def get_call(cid: str) -> dict | None:
+    rows = _run("SELECT id, at, lang, duration, outcome, request_type, submitted FROM phone_calls WHERE id=?", (cid,), fetch=True)
+    return dict(zip(("id", "at", "lang", "duration", "outcome", "request_type", "submitted"), rows[0])) if rows else None
 
 
 # ---- settings and AI usage ----------------------------------------------
