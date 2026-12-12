@@ -425,11 +425,15 @@ def _after_confirm(s: TurnState) -> dict:
             if it == "no":
                 return _ask_which(c)
             return _not_heard(c)
-        # REVIEW asks "anything to change?": no / fine = done, bare yes = wants a change
+        # REVIEW asks "anything to change?": no / fine = done, bare yes = wants a change.
+        # Anything else the citizen says is FEEDBACK about the letter — never "didn't hear":
+        # route it to the change flow so the extractor can work with it.
         if it == "no" or (it == "yes" and d.get("fine")):
             c.step, c.fails = "DONE", 0
             return _ask()
         if it == "yes":
+            return _ask_which(c)
+        if len(text.split()) >= 2:  # real feedback, not a stray sound: treat as a change request
             return _ask_which(c)
         return _not_heard(c)
 

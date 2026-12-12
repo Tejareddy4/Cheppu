@@ -26,6 +26,7 @@ const EN_GUIDE = {
   choose: 'Choose your language',
   start: 'I will help you explain your problem and prepare a letter.',
   connecting: 'Connecting the voice… one moment',
+  drafting: 'I am writing your letter now — one moment…',
   idle: 'Ready to listen', listening: 'Listening now', thinking: 'One moment',
   speaking: 'Speaking to you', paused: 'Paused', continue: 'Tap to continue',
   tap: 'Tap to speak', stop: 'Tap when finished', skip: 'Tap to skip',
@@ -34,7 +35,7 @@ const EN_GUIDE = {
 };
 export const GUIDE = {
   'en-IN': EN_GUIDE,
-  'te-IN': { ...EN_GUIDE, choose: 'మీ భాషను ఎంచుకోండి', start: 'మీ సమస్య చెప్పండి. మీ కోసం లేఖ తయారు చేస్తాను.', connecting: 'వాయిస్ కనెక్ట్ అవుతోంది… ఒక్క క్షణం', idle: 'వినడానికి సిద్ధంగా ఉన్నాను', listening: 'వింటున్నాను', thinking: 'ఒక్క క్షణం', speaking: 'మీతో మాట్లాడుతున్నాను', paused: 'ఆపివేయబడింది', continue: 'కొనసాగించడానికి నొక్కండి', tap: 'మాట్లాడటానికి నొక్కండి', stop: 'చెప్పాక నొక్కండి', skip: 'దాటవేయడానికి నొక్కండి', type: 'టైప్ చేసి చెప్పండి', placeholder: 'మీ సమాధానం ఇక్కడ రాయండి', send: 'పంపండి', micError: 'మైక్రోఫోన్ అందుబాటులో లేదు. కింద టైప్ చేసి చెప్పండి.' },
+  'te-IN': { ...EN_GUIDE, choose: 'మీ భాషను ఎంచుకోండి', start: 'మీ సమస్య చెప్పండి. మీ కోసం లేఖ తయారు చేస్తాను.', connecting: 'వాయిస్ కనెక్ట్ అవుతోంది… ఒక్క క్షణం', drafting: 'మీ లేఖ రాస్తున్నాను — ఒక్క క్షణం…', idle: 'వినడానికి సిద్ధంగా ఉన్నాను', listening: 'వింటున్నాను', thinking: 'ఒక్క క్షణం', speaking: 'మీతో మాట్లాడుతున్నాను', paused: 'ఆపివేయబడింది', continue: 'కొనసాగించడానికి నొక్కండి', tap: 'మాట్లాడటానికి నొక్కండి', stop: 'చెప్పాక నొక్కండి', skip: 'దాటవేయడానికి నొక్కండి', type: 'టైప్ చేసి చెప్పండి', placeholder: 'మీ సమాధానం ఇక్కడ రాయండి', send: 'పంపండి', micError: 'మైక్రోఫోన్ అందుబాటులో లేదు. కింద టైప్ చేసి చెప్పండి.' },
   'hi-IN': { ...EN_GUIDE, choose: 'अपनी भाषा चुनें', start: 'अपनी समस्या बताइए। मैं आपका पत्र तैयार करूँगा।', idle: 'सुनने के लिए तैयार हूँ', listening: 'सुन रहा हूँ', thinking: 'एक क्षण', speaking: 'आपसे बात कर रहा हूँ', paused: 'रुका हुआ है', continue: 'आगे बढ़ने के लिए दबाएँ', tap: 'बोलने के लिए दबाएँ', stop: 'बोलने के बाद दबाएँ', skip: 'आगे बढ़ने के लिए दबाएँ', type: 'जवाब लिखें', placeholder: 'अपना जवाब यहाँ लिखें', send: 'जवाब भेजें', micError: 'माइक्रोफ़ोन उपलब्ध नहीं है। नीचे जवाब लिखें।' },
   'ta-IN': { ...EN_GUIDE, idle: 'கேட்கத் தயார்', listening: 'கேட்கிறேன்', thinking: 'ஒரு நிமிடம்', speaking: 'உங்களிடம் பேசுகிறேன்', paused: 'நிறுத்தப்பட்டுள்ளது', continue: 'தொடரத் தட்டுங்கள்', tap: 'பேசத் தட்டுங்கள்', stop: 'பேசி முடித்ததும் தட்டுங்கள்', skip: 'தவிர்க்கத் தட்டுங்கள்', type: 'பதிலை எழுதுங்கள்', placeholder: 'உங்கள் பதிலை இங்கே எழுதுங்கள்', send: 'பதிலை அனுப்பு', micError: 'மைக் கிடைக்கவில்லை. கீழே பதிலை எழுதுங்கள்.' },
   'kn-IN': { ...EN_GUIDE, idle: 'ಕೇಳಲು ಸಿದ್ಧ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ', thinking: 'ಒಂದು ಕ್ಷಣ', speaking: 'ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ', paused: 'ನಿಲ್ಲಿಸಲಾಗಿದೆ', continue: 'ಮುಂದುವರಿಸಲು ಒತ್ತಿ', tap: 'ಮಾತನಾಡಲು ಒತ್ತಿ', stop: 'ಮಾತು ಮುಗಿದ ಮೇಲೆ ಒತ್ತಿ', skip: 'ಬಿಟ್ಟು ಮುಂದುವರಿಯಲು ಒತ್ತಿ', type: 'ಉತ್ತರ ಬರೆಯಿರಿ', placeholder: 'ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಇಲ್ಲಿ ಬರೆಯಿರಿ', send: 'ಉತ್ತರ ಕಳುಹಿಸಿ', micError: 'ಮೈಕ್ರೊಫೋನ್ ಲಭ್ಯವಿಲ್ಲ. ಕೆಳಗೆ ಉತ್ತರ ಬರೆಯಿರಿ.' },

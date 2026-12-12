@@ -11,8 +11,8 @@ from app.services import http
 
 log = logging.getLogger("cheppu.tts")
 URL = "https://api.sarvam.ai/text-to-speech"
-SARVAM_PACE = {"senior": 0.8, "young": 1.05}  # default 0.95
-GEMINI_STYLE = {"senior": "Say slowly and clearly, pausing after each sentence: ", "young": "Say at a natural, slightly brisk pace: "}
+SARVAM_PACE = {"senior": 0.95, "young": 0.95}  # the default 0.95 that was working; never switched by age
+GEMINI_STYLE = {"senior": "Say warmly and clearly: ", "young": "Say warmly and clearly: "}
 _MAX = 1500  # Sarvam allows 2500 chars; keep chunks short for latency
 _PAR_MAX = 220  # with TTS_PARALLEL: sentence groups this long are spoken side by side
 _PAR_CHUNKS = 3  # at most this many calls at once per reply (free-tier rate limits)
