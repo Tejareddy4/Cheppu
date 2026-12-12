@@ -211,6 +211,15 @@ def _plain(x: str) -> str:  # the sample-data tag is said once at the end, not a
 
 
 def _t_documents_required(a: dict, lang: str) -> dict:
+    """The agent may ask for documents before anything else, so a reported danger is said here too, ahead of the checklist."""
+    r = _documents_required(a, lang)
+    if safety.danger(" ".join(str(a.get(k) or "") for k in ("service", "request_type", "question", "text"))):
+        r = {**r, "speech": f"{safety.line(lang)} {r['speech']}".strip(),
+             "state_note": "Say the safety line first, calmly, and never tell them it is safe. Then: " + r["state_note"]}
+    return r
+
+
+def _documents_required(a: dict, lang: str) -> dict:
     text = " ".join(str(a.get(k) or "") for k in ("service", "request_type", "question", "text"))
     key = next((k for k in (a.get("service"), a.get("request_type")) if k in config.REQUEST_TYPES), None)
     key = key or next(iter(classify_rules(text).types), None)

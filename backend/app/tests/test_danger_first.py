@@ -42,3 +42,22 @@ def test_danger_request_is_opened_urgent():
     cases.open_case(key, "water_or_streetlight_complaint", {"description": "Live wire on road"}, "phone", urgent=True)
     assert store.get_submission(key)["priority"] == "urgent"
     assert store.events(key)[-1]["detail"].get("danger") is True
+
+
+def test_phone_documents_answer_says_112_first(client):
+    r = client.post("/api/agent/tools/documents_required", json={"question": "A live wire fell on the road, which documents do I need?", "lang": "en-IN"},
+                    headers=H).json()
+    assert r["speech"].startswith(safety.line("en-IN")) and "safety line first" in r["state_note"]
+    r = client.post("/api/agent/tools/documents_required", json={"service": "pension_new", "lang": "en-IN"}, headers=H).json()
+    assert "112" not in r["speech"]
+
+
+def test_danger_survives_a_no_to_the_guessed_request(client):
+    from app.api.session import load_conv
+
+    sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
+    r = client.post(f"/api/session/{sid}/text", json={"text": "A live wire fell from the streetlight pole near the school", "speak": False}).json()
+    assert r["step"] == "CONFIRM_TYPE", r
+    client.post(f"/api/session/{sid}/text", json={"text": "no", "speak": False})
+    c = load_conv(sid)
+    assert c.step == "DESCRIBE" and c.extras.get("danger") == "1"

@@ -344,7 +344,8 @@ def _after_confirm(s: TurnState) -> dict:
             return _ask()
         if it == "no":
             c.fails += 1
-            c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, {}, [], "DESCRIBE"
+            keep = {k: v for k, v in c.extras.items() if k == "danger"}  # a reported danger stays urgent whatever the request turns out to be
+            c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, keep, [], "DESCRIBE"
             return _ask([i18n.ui(c.lang, "ok")])
         if len([t for t in _SPLIT.split(text) if t]) > 3:  # user re-described the problem
             c.request_type, c.candidates, c.extras, c.step = None, {}, {}, "DESCRIBE"
