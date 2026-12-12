@@ -123,6 +123,7 @@ AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
 # Identity verification gate between the confirmed summary and the letter (see services/verify.py).
 # Tests turn it off except in test_verify.py; production keeps it on.
 VERIFY_DOCS = os.getenv("VERIFY_DOCS", "true").strip().lower() in ("1", "true", "yes")
+PHONE_TOOL_TIMEOUT = float(os.getenv("PHONE_TOOL_TIMEOUT", "8"))  # seconds a phone tool may take before the agent gets a fallback line
 # Outbound call campaigns (Sarvam Instant Outbound API). Any empty = campaigns can be built but no call is placed.
 SARVAM_AGENT_API_KEY = os.getenv("SARVAM_AGENT_API_KEY", "")  # workspace key for the agents API (not the speech key above)
 SARVAM_ORG_ID = os.getenv("SARVAM_ORG_ID", "")
