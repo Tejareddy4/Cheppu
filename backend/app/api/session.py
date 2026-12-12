@@ -1,4 +1,7 @@
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -19,12 +22,13 @@ class TextIn(BaseModel):
     text: str = ""
     event: str = "text"  # "text" | "silence" | "lang"
     lang: str | None = None  # with event "lang": switch the conversation language
-    speak: bool = True  # false for Gemini Live turns: Live speaks, so skip server TTS
+    speak: bool | Literal["later"] = True  # false: Live speaks. "later": reply now, audio from GET /speech
     age_band: str | None = None  # Live's guess from the voice: young | adult | senior
 
 
 class SessionIn(BaseModel):
     lang: str = i18n.DEFAULT
+    speak: bool | Literal["later"] = True
 
 
 def load_conv(sid: str) -> Conv:
@@ -53,15 +57,25 @@ def pace(c: Conv) -> str:
     return PACE.get(c.age_band or "adult", PACE["adult"])
 
 
-def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool = True, action: str | None = None) -> dict:
+# Voice made in the background while the reply text is already on screen. ponytail: per process; one container.
+_voice_pool = ThreadPoolExecutor(max_workers=8)
+_voice: dict = {}  # session id -> Future of base64 WAV (or None: the browser speaks)
+
+
+def _speak_later(c: Conv, reply: str) -> None:
+    _voice.pop(c.id, None)
+    if len(_voice) > 500:
+        _voice.pop(next(iter(_voice)))
+    _voice[c.id] = _voice_pool.submit(tts.speak, reply, c.lang, c.age_band)
+
+
+def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool | str = True, action: str | None = None) -> dict:
     rt = i18n.rtype(c.lang, c.request_type) if c.request_type else None
     done = c.step == "DONE" and c.letter is not None and not deleted
     finish = None
     if done:
         # The Chromium PDF render takes seconds; run it beside TTS instead of before it, and wait for both,
         # so letter_url is ready when the reply arrives.
-        from concurrent.futures import ThreadPoolExecutor
-
         def _finish():
             from app.services import pdf
 
@@ -71,8 +85,11 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         pool = ThreadPoolExecutor(max_workers=1)
         finish = pool.submit(_finish)
         pool.shutdown(wait=False)
+    later = speak == "later" and not deleted and config.speech_available() and bool(reply.strip())
+    if later:
+        _speak_later(c, reply)
     try:
-        audio = tts.speak(reply, c.lang, c.age_band) if speak else None
+        audio = tts.speak(reply, c.lang, c.age_band) if speak is True else None
     finally:
         if finish is not None:
             finish.result()  # same errors as before: a failed render still fails the request
@@ -84,6 +101,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "transcript": transcript,
         "audio": audio,
         "audio_mime": "audio/wav" if audio else None,
+        "audio_pending": later,
         "progress": _progress(c),
         "fields": [
             {"key": f["key"], "label_te": i18n.field(c.lang, c.request_type, f["key"])["label"], "label": i18n.field(c.lang, c.request_type, f["key"])["label"], "label_en": f["label_en"], "value": c.fields.get(f["key"]) or c.candidates.get(f["key"]), "confirmed": f["key"] in c.fields}
@@ -108,7 +126,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
     }
 
 
-def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool = True, age_band: str | None = None) -> dict:
+def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool | str = True, age_band: str | None = None) -> dict:
     if age_band in AGE_BANDS:
         c.age_band = age_band
     out = run_turn(c, redact(text, keep_mobile=c.current_field == "mobile"), event, lang if lang in i18n.LANGS else None)
@@ -124,7 +142,7 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
 def create_session(body: SessionIn | None = None):
     lang = body.lang if body and body.lang in i18n.LANGS else i18n.DEFAULT
     c = Conv(id=uuid.uuid4().hex, lang=lang)
-    return turn(c, "", "start")
+    return turn(c, "", "start", speak=body.speak if body else True)
 
 
 @router.get("/{sid}")
@@ -167,7 +185,21 @@ def get_transcript(sid: str):
     return {"session_id": c.id, "lang": c.lang, "request_type": c.request_type, "fields": c.fields, "turns": c.transcript}
 
 
+@router.get("/{sid}/speech")
+def get_speech(sid: str):
+    """The voice for the last reply sent with speak="later". Waits until it is made; audio null means the browser speaks."""
+    job = _voice.get(sid)
+    if job is None:
+        raise HTTPException(404, "no speech pending")
+    try:
+        audio = job.result(timeout=45)
+    except FutureTimeout:
+        audio = None
+    return {"audio": audio, "audio_mime": "audio/wav" if audio else None}
+
+
 @router.delete("/{sid}")
 def delete_session(sid: str):
+    _voice.pop(sid, None)
     store.delete(sid)
     return {"deleted": True}

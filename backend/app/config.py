@@ -97,6 +97,11 @@ if SUPER_ADMIN_EMAIL:
     ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
+# LiveKit Cloud project (wss://<project>.livekit.cloud) for the desk's talking avatar. Empty = avatar off.
+LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
+DESK_AGENT_NAME = "cheppu-desk"
 
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
 PDF_DIR = Path(os.getenv("PDF_DIR", str(APP_DIR.parent / "letters")))

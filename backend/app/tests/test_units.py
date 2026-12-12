@@ -39,3 +39,20 @@ def test_pdf_renders_only_when_the_letter_changes(monkeypatch):
     assert pdf.ensure_pdf("cache-test", letter) and not pdf.ensure_pdf("cache-test", letter)
     assert pdf.ensure_pdf("cache-test", letter.model_copy(update={"body": "y"}))
     assert calls == ["cache-test", "cache-test"]
+
+
+def test_reply_comes_first_and_voice_follows(client, monkeypatch):
+    import threading
+
+    from app import config
+    from app.services import tts
+
+    gate = threading.Event()
+    monkeypatch.setattr(config, "speech_available", lambda: True)
+    monkeypatch.setattr(tts, "speak", lambda text, lang, age=None: gate.wait(5) and "QUJD")
+    r = client.post("/api/session", json={"lang": "en-IN", "speak": "later"}).json()
+    assert r["audio"] is None and r["audio_pending"] and r["reply"]  # text did not wait for the voice
+    gate.set()
+    assert client.get(f"/api/session/{r['session_id']}/speech").json() == {"audio": "QUJD", "audio_mime": "audio/wav"}
+    assert client.get("/api/session/nope/speech").status_code == 404
+    client.delete(f"/api/session/{r['session_id']}")

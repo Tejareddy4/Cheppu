@@ -167,15 +167,18 @@ export function useVoiceSession() {
         guard = setTimeout(finish, 60000);
       };
 
-      if (resp.audio) {
-        audio = new Audio(`data:${resp.audio_mime || 'audio/wav'};base64,${resp.audio}`);
+      const voice = (v) => {
+        if (done) return; // skipped or interrupted while the voice was being made
+        if (!v.audio) return synth();
+        audio = new Audio(`data:${v.audio_mime || 'audio/wav'};base64,${v.audio}`);
         audio.onended = finish;
         audio.onerror = () => { audio = null; synth(); };
         speech.current = { audio, synth: false, boundaryAt: 0 };
         audio.play().catch(() => { audio = null; synth(); });
-      } else {
-        synth();
-      }
+      };
+      // The text is already on screen; its voice is still being made on the server.
+      if (resp.audio_pending && !resp.audio) api.getSpeech(resp.session_id).then(voice, () => voice({}));
+      else voice(resp);
     });
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, json, openPdf, useTask, Status } from './Admin.jsx';
+import Avatar from './components/Avatar.jsx';
 
 // Front desk: today's token queue, citizen lookup, alerts, and spoken commands (resolve -> read back -> yes).
 const D = '/api/desk';
@@ -90,6 +91,62 @@ function VoiceBar({ selected, onNavigate, onChanged }) {
           {res.suggestions.map((s) => <button key={s} onClick={() => { setText(s); resolve(s); }}>{s}</button>)}
         </div>
       )}
+    </div>
+  );
+}
+
+// Live talking assistant (LiveKit + Simli face). The agent runs the same resolve -> confirm commands and
+// tells this page over the "desk" data topic when to switch screens or reload the queue.
+// No Simli keys: no video arrives, and the free drawn Avatar lip-syncs to the agent's voice instead.
+function AvatarCall({ onNavigate, onChanged }) {
+  const [room, setRoom] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [face, setFace] = useState(false); // true once Simli's video arrives
+  const [talking, setTalking] = useState(false);
+  const video = useRef(null);
+  const sound = useRef(null);
+  const speech = useRef({ boundaryAt: 0, level: 0 });
+  const task = useTask();
+  useEffect(() => () => { room?.disconnect(); speech.current.ctx?.close(); }, [room]);
+  const start = () => task.run('Connecting…', async () => {
+    const [{ url, token }, { Room, RoomEvent, Track }] = await Promise.all([
+      api(`${D}/avatar/token`, json('POST', {})), import('livekit-client')]); // SDK loads only when a call starts
+    const r = new Room();
+    r.on(RoomEvent.TrackSubscribed, (t) => {
+      if (t.kind === Track.Kind.Video) { t.attach(video.current); setFace(true); }
+      else {
+        sound.current.appendChild(t.attach());
+        const ctx = (speech.current.ctx ||= new AudioContext()); // analyser only reads the voice; the <audio> plays it
+        const an = ctx.createAnalyser(); an.fftSize = 512;
+        ctx.createMediaStreamSource(new MediaStream([t.mediaStreamTrack])).connect(an);
+        speech.current.analyser = an;
+      }
+    });
+    r.on(RoomEvent.ActiveSpeakersChanged, (who) => setTalking(who.some((p) => p !== r.localParticipant)));
+    r.on(RoomEvent.TrackUnsubscribed, (t) => t.detach().forEach((el) => el !== video.current && el.remove()));
+    r.on(RoomEvent.DataReceived, (data, _p, _k, topic) => {
+      if (topic !== 'desk') return;
+      const m = JSON.parse(new TextDecoder().decode(data));
+      if (m.type === 'navigate') onNavigate(m.target); else { setMsg(m.message); onChanged(); }
+    });
+    r.on(RoomEvent.Disconnected, () => { setRoom(null); setFace(false); });
+    await r.connect(url, token);
+    await r.startAudio();
+    await r.localParticipant.setMicrophoneEnabled(true);
+    setRoom(r); setMsg('');
+  });
+  return (
+    <div className="adm-card">
+      <div className="adm-row">
+        <h3>Talk to Cheppu</h3>
+        {room ? <button onClick={() => room.disconnect()}>End call</button>
+          : <button className="adm-primary" onClick={start} disabled={!!task.busy}>🎥 Start</button>}
+        <Status {...task} />
+      </div>
+      <video ref={video} autoPlay playsInline muted hidden={!face} style={{ width: '100%', maxWidth: 360, borderRadius: 12, background: '#000' }} />
+      {room && !face && <div style={{ height: 220 }}><Avatar status={talking ? 'speaking' : 'listening'} speech={speech.current} /></div>}
+      <div ref={sound} hidden />
+      {room && <p className="adm-msg">{msg || 'Say "call next", "A-7 served" or "send A-7 to Tahsildar". Say yes to confirm.'}</p>}
     </div>
   );
 }
@@ -232,6 +289,7 @@ export default function Desk() {
       <div className="adm-tiles">
         {tiles.map(([k, l]) => <div key={k} className="adm-tile"><span>{l}</span><b>{q.counts[k] ?? 0}</b></div>)}
       </div>
+      <AvatarCall onNavigate={navigate} onChanged={reload} />
       <VoiceBar selected={selected} onNavigate={navigate} onChanged={reload} />
       <div className="adm-row" role="tablist">
         {[['queue', 'Queue'], ['citizen', 'Citizen'], ['alerts', 'Alerts']].map(([id, l]) => (

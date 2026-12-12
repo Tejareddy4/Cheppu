@@ -61,3 +61,18 @@ def test_voice_confirm_once_and_disambiguate(staff):
 
     assert staff.post("/api/desk/voice/resolve", json={"transcript": "show alerts"}).json()["target"] == {"screen": "alerts"}
     assert staff.post("/api/desk/voice/resolve", json={"transcript": "A 1 no show"}).json()["nextAction"] == "reject"
+
+
+def test_avatar_token(staff, monkeypatch):
+    import jwt
+
+    from app import config
+    monkeypatch.setattr(config, "LIVEKIT_URL", "")
+    assert staff.post("/api/desk/avatar/token").status_code == 503
+    monkeypatch.setattr(config, "LIVEKIT_URL", "wss://x.livekit.cloud")
+    monkeypatch.setattr(config, "LIVEKIT_API_KEY", "APIkey")
+    monkeypatch.setattr(config, "LIVEKIT_API_SECRET", "s" * 32)
+    r = staff.post("/api/desk/avatar/token").json()
+    c = jwt.decode(r["token"], "s" * 32, algorithms=["HS256"])
+    assert (c["iss"], c["sub"], c["video"]["room"]) == ("APIkey", "desk@example.com", r["room"])
+    assert c["roomConfig"]["agents"][0] == {"agentName": "cheppu-desk", "metadata": "desk@example.com"}

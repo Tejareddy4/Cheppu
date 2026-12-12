@@ -2,11 +2,14 @@
 
 Every route needs a signed-in admin. ponytail: desk staff are admins; add a desk role when the two must differ.
 """
+import uuid
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import config
 from app.services import auth, desk, desk_voice
 from app.services.desk import DeskError
 
@@ -105,6 +108,22 @@ def voice_commands(_: dict = Depends(auth.require_admin)):
 def voice_resolve(body: ResolveIn, user: dict = Depends(auth.require_admin)):
     ctx = body.context.model_dump(exclude_none=True) if body.context else None
     return _do(desk_voice.resolve, body.transcript, _who(user), ctx)
+
+
+@router.post("/avatar/token")
+def avatar_token(user: dict = Depends(auth.require_admin)):
+    """A LiveKit join token for a fresh room; joining dispatches the desk agent, which acts as this staff member."""
+    if not (config.LIVEKIT_URL and config.LIVEKIT_API_KEY and config.LIVEKIT_API_SECRET):
+        raise HTTPException(503, "Avatar is not configured: set LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET")
+    from livekit import api as lk  # only needed when the avatar is on
+
+    room = f"desk-{uuid.uuid4().hex[:12]}"
+    token = (lk.AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET)
+             .with_identity(_who(user)).with_ttl(timedelta(minutes=30))
+             .with_grants(lk.VideoGrants(room_join=True, room=room))
+             .with_room_config(lk.RoomConfiguration(agents=[lk.RoomAgentDispatch(agent_name=config.DESK_AGENT_NAME, metadata=_who(user))]))
+             .to_jwt())
+    return {"url": config.LIVEKIT_URL, "token": token, "room": room}
 
 
 @router.post("/voice/{rid}/confirm")
