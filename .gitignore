@@ -7,3 +7,4 @@ letters
 .env
 .pytest_cache
 /docs/
+.neon
