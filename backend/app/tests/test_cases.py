@@ -78,6 +78,19 @@ def test_route_by_words():
     assert cases.route("pension_new", {})["key"] == "welfare"
 
 
+def test_water_on_the_road_goes_to_the_right_department():
+    """Drain, sewage and a drinking-water pipe all sound like "water on the road"; each has its own owner."""
+    for text, want in (("Sewage water is overflowing from the manhole near the school", "panchayat"),
+                       ("Drain is blocked and rain water is flooding our street", "panchayat"),
+                       ("The drinking water pipe is leaking on the road", "water"),
+                       ("Big pothole on the main road", "panchayat"),
+                       ("People keep dumping garbage near the temple", "panchayat"),
+                       ("మ్యాన్‌హోల్ నుంచి మురుగు నీరు పొంగుతోంది", "panchayat"),
+                       ("తాగు నీటి పైప్ లీక్ అవుతోంది", "water"),
+                       ("सीवर का पानी सड़क पर बह रहा है", "panchayat")):
+        assert cases.route("grievance", {"description": text})["key"] == want, text
+
+
 def test_case_is_checked_forwarded_and_closed(admin, monkeypatch):
     sent = []
     monkeypatch.setattr(cases, "_send", lambda mobile, text: sent.append((mobile, text)))
