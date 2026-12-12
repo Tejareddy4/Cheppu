@@ -13,8 +13,8 @@ Parameters:
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
   InstanceType:
     Type: String
-    Default: t3.large
-    AllowedValues: [t3.medium, t3.large]
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large]
   AppEnvParameter:
     Type: String
     Default: /cheppu/demo/app-env
@@ -136,8 +136,6 @@ Resources:
       MetadataOptions:
         HttpTokens: required
         HttpPutResponseHopLimit: 1
-      CreditSpecification:
-        CPUCredits: standard
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
           Ebs:

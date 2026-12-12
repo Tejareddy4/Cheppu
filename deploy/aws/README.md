@@ -72,10 +72,10 @@ Update the scheduled stop time before the next session. To stop early, use
 `stop-instances` with the same arguments. Docker restarts the services on boot.
 The CloudFront URL and the instance's private IP remain stable across stop/start.
 
-As checked on 2026-12-12, a Hyderabad Linux `t3.large` costs $0.0896/hour
-($2.15/day) for compute alone. Add encrypted gp3 storage, public IPv4 while running,
-CloudFront usage, ECR storage, taxes and external provider costs. Standard CPU
-credits avoid surplus-credit charges but sustained load can throttle the server.
+As checked on 2026-12-12, a Hyderabad Linux `m7i-flex.large` costs $0.10075/hour
+($2.42/day) for compute alone and is eligible for this account's Free Plan. Add encrypted gp3 storage, public IPv4 while running,
+CloudFront usage, ECR storage, taxes and external provider costs. The flexible
+instance family suits intermittent demo traffic; sustained heavy load needs reassessment.
 Storage and image charges continue when the server stops. A budget alert is not
 a hard spending cap.
 
