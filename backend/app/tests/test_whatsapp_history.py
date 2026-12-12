@@ -15,6 +15,7 @@ from app.tests.test_whatsapp_chat import H, payload
 @pytest.fixture
 def admin(client):
     store._run("DELETE FROM whatsapp_activity")
+    store._run("DELETE FROM whatsapp_contacts")
     app.dependency_overrides[auth.require_admin] = lambda: {"email": "admin@example.com"}
     yield client
     app.dependency_overrides.pop(auth.require_admin, None)
