@@ -10,7 +10,7 @@ from app import config
 from app.graph.planner import advance, run_turn
 from app.graph.question import display_prompt
 from app.graph.state import Conv
-from app.services import conversations, i18n, intents, store, submit, tts, verify
+from app.services import conversations, i18n, intents, safety, store, submit, tts, verify
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
@@ -143,8 +143,13 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
     if out.get("deleted"):  # "delete my data" said aloud: the submissions go too
         store.delete(c.id, submissions=True)
         return respond(c, out["reply"], [], transcript, deleted=True)
+    reply = out["reply"]
+    if event == "text" and not c.extras.get("danger") and safety.danger(text):
+        # Danger is said first, once per conversation; the form goes on after it and the request is filed as urgent.
+        c.extras["danger"] = "1"
+        reply = f"{safety.line(c.lang)}\n\n{reply}" if reply else safety.line(c.lang)
     _save(c)
-    return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak, action=out.get("action"))
+    return respond(c, reply, out.get("choices", []), transcript, speak=speak, action=out.get("action"))
 
 
 @router.post("")

@@ -22,7 +22,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import ai, conversations, eligibility, i18n, meetings, phone_lookup, rag, store
+from app.services import ai, conversations, eligibility, i18n, meetings, phone_lookup, rag, safety, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -211,6 +211,15 @@ def _plain(x: str) -> str:  # the sample-data tag is said once at the end, not a
 
 
 def _t_documents_required(a: dict, lang: str) -> dict:
+    """The agent may ask for documents before anything else, so a reported danger is said here too, ahead of the checklist."""
+    r = _documents_required(a, lang)
+    if safety.danger(" ".join(str(a.get(k) or "") for k in ("service", "request_type", "question", "text"))):
+        r = {**r, "speech": f"{safety.line(lang)} {r['speech']}".strip(),
+             "state_note": "Say the safety line first, calmly, and never tell them it is safe. Then: " + r["state_note"]}
+    return r
+
+
+def _documents_required(a: dict, lang: str) -> dict:
     text = " ".join(str(a.get(k) or "") for k in ("service", "request_type", "question", "text"))
     key = next((k for k in (a.get("service"), a.get("request_type")) if k in config.REQUEST_TYPES), None)
     key = key or next(iter(classify_rules(text).types), None)
@@ -272,6 +281,9 @@ def _t_lookup(a: dict, lang: str) -> dict:
     question = " ".join(str(a.get(k) or "") for k in ("question", "text", "topic")).strip()
     if not question:
         return _out(phone_lookup.say("none", lang), "NOT_FOUND", "Ask the caller what they want to know, then call lookup again.")
+    if safety.danger(question):
+        return _out(safety.line(lang), "DANGER", "Say this first, calmly. Then ask if they also want to file a complaint about it (start_request) "
+                    "or speak to a person (handoff). Never tell them it is safe.")
     r = phone_lookup.search(redact(question), lang)
     if r["state"] == "NEED_STATUS":  # lookup is public, a caller's status is not
         return _t_status(a, lang) if a.get("_authed") else _fallback("application_status", lang, "no_access")
