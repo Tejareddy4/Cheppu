@@ -16,6 +16,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   const [err, setErr] = useState('');
   const [camera, setCamera] = useState(false);                  // live camera mode
   const [shot, setShot] = useState(null);                       // captured blob preview
+  const [streamTick, setStreamTick] = useState(0);              // bumps when a stream lands (first open was blank)
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileRef = useRef(null);
@@ -38,12 +39,22 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: 1280 }, audio: false });
       streamRef.current = stream;
       setCamera(true);
-      requestAnimationFrame(() => { if (videoRef.current) videoRef.current.srcObject = stream; });
+      setStreamTick((t) => t + 1); // the effect below attaches the stream once the <video> is mounted
     } catch {
       setErr('Camera unavailable. Use "Upload from device" instead.');
       fileRef.current?.click();
     }
   };
+
+  // The first open was blank: the stream used to be attached in a rAF that ran BEFORE React
+  // mounted the <video>. Attach here instead — this effect runs after the video is in the DOM,
+  // and again whenever a new stream lands.
+  useEffect(() => {
+    if (camera && streamRef.current && videoRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [camera, streamTick]);
 
   // Live capture: freeze the preview into a canvas, then a JPEG blob. Manual: the citizen
   // places the ID and presses Capture, then confirms with "Verify this photo".

@@ -386,7 +386,30 @@ export function useVoiceSession() {
   // ask the pending question again (the village, or whatever was next when the gate fired).
   function askPending() {
     if (!sidRef.current) return;
+    if (liveModeRef.current) { // Live stays connected: it speaks the question again directly
+      const run = ++runRef.current;
+      setStatus('thinking'); setBanner(false);
+      api.getSession(sidRef.current).then(async (resp) => {
+        if (run !== runRef.current) return;
+        await apply(resp, run, false); // update the screen only; Live carries the voice
+        live.resume();
+        live.say(resp.reply || '');
+      }).catch(() => { if (run === runRef.current) { setBanner(true); setStatus('idle'); } });
+      return;
+    }
     send(() => api.getSession(sidRef.current));
+  }
+
+  // The verification sheet is open: stop HEARING (recorder, browser recognition, Live's mic)
+  // but never cut the current speech and never tear Gemini Live down — the spoken ask
+  // finishes, then silence until the sheet closes; resume is instant, no reconnect delay.
+  // The run bump makes any turn that is still finishing skip its listen() restart.
+  function hold() {
+    runRef.current++;
+    srRef.current?.abort();
+    rec.cancel();
+    live.hold();
+    setStatus('idle');
   }
 
   function switchLang(l) {
@@ -423,6 +446,7 @@ export function useVoiceSession() {
     pauseForTyping,
     choose: (value) => sendText(value, 'text'),
     askPending,
+    hold,
     sendText,
     silence: () => sendText('', 'silence'),
     retry: () => redoRef.current?.(),
