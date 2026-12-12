@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { skipVerification, verifyDocument } from '../api';
+import { probeDocument, skipVerification, verifyDocument } from '../api';
 import Icon from './Icon';
 
 /* The identity verification sheet: eligibility result, a photo of the required ID document
@@ -65,16 +65,29 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
 
   // Auto-detect: the camera watches for a card — bright enough, detailed enough (printed text
   // and borders make the gradients), and not moving much (hand tremor is allowed; big motion
-  // like moving the card in is not). 4 good frames out of ~6 (about a second of holding it)
-  // take the photo AND verify it automatically; the button stays as the manual fallback.
+  // like moving the card in is not). 4 good frames out of ~6 ask the AI one cheap question —
+  // "is this a document, not a human face?" — and only a confirmed document is captured and
+  // verified automatically. The button stays as the manual fallback.
   useEffect(() => {
     if (!camera) return undefined;
     const W = 128, H = 96;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    let prev = null, timer = null, done = false;
+    let prev = null, timer = null, done = false, probing = false;
     const hist = [];
+    const probeFrame = () => { // a small frame straight from the live video
+      const v = videoRef.current;
+      if (!v || !v.videoWidth) return Promise.resolve(true);
+      const pc = document.createElement('canvas');
+      pc.width = 320; pc.height = Math.round(320 * (v.videoHeight / v.videoWidth));
+      pc.getContext('2d').drawImage(v, 0, 0, pc.width, pc.height);
+      return new Promise((resolve) => pc.toBlob(async (blob) => {
+        if (!blob) return resolve(true);
+        try { resolve((await probeDocument(sessionId, blob)).is_document); }
+        catch { resolve(true); /* the probe must never block a capture */ }
+      }, 'image/jpeg', 0.6));
+    };
     const tick = () => {
       if (!camera || done) return;
       const v = videoRef.current;
@@ -97,15 +110,26 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         hist.push(good);
         if (hist.length > 6) hist.shift();
         const goods = hist.filter(Boolean).length;
-        if (goods >= 4) { // held well for about a second: snap it
-          done = true;
-          setAutoMsg(te ? 'పట్టుకున్నాను… ఫోటో తీస్తున్నాను' : 'Got it… taking the photo');
-          takePhoto(true);
-          return;
+        if (goods >= 4 && !probing) { // held well for about a second: is it a document?
+          probing = true;
+          setAutoMsg(te ? 'పత్రం అని ధృవీకరిస్తున్నాను…' : 'Checking it is a document…');
+          probeFrame().then((isDoc) => {
+            probing = false;
+            if (done || !camera) return;
+            if (isDoc) {
+              done = true;
+              setAutoMsg(te ? 'పట్టుకున్నాను… ఫోటో తీస్తున్నాను' : 'Got it… taking the photo');
+              takePhoto(true);
+            } else {
+              hist.length = 0; // a face/person is not a document: keep watching
+              setAutoMsg(te ? 'ఇది పత్రం కాదు — మీ ID కార్డును చూపించండి' : 'Not a document — show your ID card');
+            }
+          });
+        } else if (!probing) {
+          if (goods >= 2) setAutoMsg(te ? 'కార్డు పట్టుబడింది, పట్టుకుని ఉండండి…' : 'Card detected — hold still…');
+          else if (bright <= 40) setAutoMsg(te ? 'వెలుతురు లేదు — కార్డును వెలుగులో పెట్టండి' : 'Too dark — move into the light');
+          else setAutoMsg(te ? 'మీ ID కార్డును కెమెరా దగ్గరగా పట్టుకోండి' : 'Hold your ID card close to the camera');
         }
-        if (goods >= 2) setAutoMsg(te ? 'కార్డు పట్టుబడింది, పట్టుకుని ఉండండి…' : 'Card detected — hold still…');
-        else if (bright <= 40) setAutoMsg(te ? 'వెలుతురు లేదు — కార్డును వెలుగులో పెట్టండి' : 'Too dark — move into the light');
-        else setAutoMsg(te ? 'మీ ID కార్డును కెమెరా దగ్గరగా పట్టుకోండి' : 'Hold your ID card close to the camera');
       }
       timer = setTimeout(tick, 250);
     };

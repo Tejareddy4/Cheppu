@@ -88,6 +88,17 @@ def test_document_photo_check_and_continue(client):
     assert out["verification"]["doc"]["verdict"] == v1["doc"]["verdict"]
 
 
+def test_probe_endpoint_and_mock_behaviour(client):
+    """The auto-capture probe: a document passes, and it never blocks when the model is off."""
+    sid, _ = _problem(client)
+    fill_to_summary(client, sid)
+    r = client.post(f"/api/session/{sid}/verify/probe", files={"file": ("frame.jpg", _png(), "image/jpeg")})
+    assert r.status_code == 200, r.text
+    # mock mode: the probe cannot call the model, so it lets the capture through
+    assert r.json()["is_document"] is True
+    assert client.post("/api/session/{sid}/verify/probe", files={"file": ("f.jpg", _png(), "image/jpeg")}).status_code == 404
+
+
 def test_skip_endpoint_and_status(client):
     sid, _ = _problem(client)
     fill_to_summary(client, sid)

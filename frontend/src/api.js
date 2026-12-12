@@ -55,6 +55,12 @@ export const letterDownloadUrl = (id) => `${letterUrl(id)}?download=1`;
 // ---- identity verification: eligibility + photo of the ID (camera or upload) ----
 export const getVerification = (id) => req(`/session/${id}/verify`);
 export const skipVerification = (id) => req(`/session/${id}/verify/skip`, { method: 'POST' });
+// Auto-capture gate: "is this a document, not a face?" before snapping the photo.
+export async function probeDocument(id, file) {
+  const fd = new FormData();
+  fd.append('file', file, 'probe.jpg');
+  return req(`/session/${id}/verify/probe`, { method: 'POST', body: fd });
+}
 export async function verifyDocument(id, file) {
   const fd = new FormData();
   fd.append('file', file, 'id-photo.jpg');

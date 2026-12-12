@@ -100,6 +100,30 @@ class DocCheck(BaseModel):
     reason_local: str = ""
 
 
+class Probe(BaseModel):
+    """One cheap question for the auto-capture: is the camera looking at a document?"""
+    is_document: bool
+    what: str = ""  # card | document | face | person | other
+
+
+def probe_document(image: bytes) -> dict:
+    """Auto-capture gate: only a card or paper triggers the shot — a human face must not.
+    When the probe cannot run (mock mode, model failure), it never blocks the capture."""
+    try:
+        small = _shrink(image)
+    except Exception:
+        return {"is_document": True}
+    x = _json_call([{"text": (
+        "Is this camera frame showing an identity document or official paper/card held up "
+        "(Aadhaar, voter ID, PAN card, driving licence, ration card, certificate — printed card or paper, "
+        "or a phone/screen displaying one)? A HUMAN FACE or PERSON by itself is NOT a document. "
+        "is_document: true only for a document/card. what: one word: card, document, face, person, other."
+    )}, {"inlineData": {"mimeType": "image/jpeg", "data": _b64(small)}}], Probe, timeout=10)
+    if x is None:  # probe unavailable: never block the flow
+        return {"is_document": True, "what": "unknown"}
+    return {"is_document": bool(x.is_document), "what": x.what}
+
+
 def _json_call(parts: list[dict], schema: type[BaseModel], timeout: float) -> BaseModel | None:
     """One structured Gemini call; None when the model is unavailable or the answer is unusable."""
     if not config.USE_LLM:
