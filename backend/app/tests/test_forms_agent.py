@@ -152,3 +152,25 @@ def test_api_forms_match_prepare(client, monkeypatch):
     assert r.status_code == 422  # too short
     r = client.post("/api/forms/fill", json={"form_id": "fmt_missing", "values": {}})
     assert r.status_code == 404
+
+def test_layout_fills_bordered_cells_and_ticks_the_matching_option():
+    """Multi-box rows: one character per bordered cell; a printed option gets a tick in its own blank."""
+    from app.services import templates
+
+    cells = [[100, 100 + 20 * i, 18, 18] for i in range(10)]
+    data = {"fields": [
+        {"key": "mobile", "kind": "phone", "label_en": "", "question_en": "", "page": 0, "boxes": cells, "options": []},
+        {"key": "gender", "kind": "free", "label_en": "", "question_en": "", "page": 0,
+         "boxes": [[200, 100, 18, 18], [200, 200, 18, 18], [200, 300, 18, 18]],
+         "options": ["Male", "Female", "Transgender"]},
+        {"key": "occupation", "kind": "free", "label_en": "", "question_en": "", "page": 0,
+         "boxes": [[300, 100, 20, 200]], "options": []},
+    ]}
+    pages = templates.layout(data, {"mobile": "98765 43210", "gender": "Female", "occupation": "Agricultural Labourer"}, 1)
+    digits = [p for p in pages[0] if p["text"].isdigit()]
+    assert "".join(p["text"] for p in digits) == "9876543210"  # separators stripped, one digit per bordered cell
+    assert all(p["center"] for p in digits)
+    ticks = [p for p in pages[0] if p["text"] == "\u2713"]
+    assert len(ticks) == 1 and ticks[0]["center"] and 200 < ticks[0]["x"] < 221  # in the blank after "Female"
+    words = [p for p in pages[0] if p["text"] == "Agricultural Labourer"]
+    assert len(words) == 1 and not words[0]["center"]  # long text fills its single blank as before

@@ -158,7 +158,8 @@ def test_uploaded_template_runs_as_voice_form(client):
 
 def test_layout_places_values_in_their_boxes():
     pages = templates.layout(_template_data(), {"applicant_name": "Ramu", "mobile": "9000000001"}, 1)
-    assert pages == [[{"x": 101, "y": 100, "w": 200, "h": 20, "size": 11.0, "text": "Ramu"}]]  # mobile has no box on this form
+    # mobile has no box on this form; the name fills its single blank (center=False: left-aligned like handwriting)
+    assert pages == [[{"x": 101, "y": 100, "w": 200, "h": 20, "size": 11.0, "text": "Ramu", "center": False}]]
 
 
 def test_admin_needs_a_verified_allowlisted_neon_auth_user(client, monkeypatch):

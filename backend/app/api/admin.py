@@ -67,6 +67,8 @@ class FieldIn(BaseModel):
     personal: bool = False
     page: int = 0
     box: list[float] | None = None
+    boxes: list[list[float]] | None = None  # bordered cells: one per digit/option blank (see templates.layout)
+    options: list[str] = []                 # printed option words, same order as boxes
 
 
 class TemplateIn(BaseModel):
@@ -88,7 +90,7 @@ def update_template(tid: str, body: TemplateIn, _: dict = Depends(auth.require_a
             "fields": [f.model_dump() for f in body.fields]}
     templates.normalize(data)
     changed = [(f["key"], f["label_en"], f["question_en"]) for f in data["fields"]] != [(f["key"], f["label_en"], f["question_en"]) for f in old["fields"]]
-    if changed or body.title != old["title"]:
+    if changed or body.title != t["title"]:  # the title lives in its own column, not always inside data
         try:
             data["i18n"] = templates.translate(data)
         except Exception as e:

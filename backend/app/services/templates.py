@@ -12,7 +12,7 @@ import re
 from datetime import date
 
 from jinja2 import Template
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 from app import config
 from app.graph.state import Letter
@@ -75,7 +75,11 @@ class _Field(BaseModel):
     example: str = ""
     personal: bool = False
     page: int = 0
-    box_2d: list[float] | None = None  # [ymin, xmin, ymax, xmax], 0-1000, where the VALUE is written
+    # One box [ymin, xmin, ymax, xmax] on a 0-1000 scale, or a LIST of boxes when the form has several
+    # bordered cells for this field (10 boxes for a mobile number, 8 for a DD/MM/YYYY date, one empty
+    # box after each printed option). Lists of boxes come with `options`, in the same order.
+    box_2d: list[float] | list[list[float]] | None = None
+    options: list[str] = []
     acro_name: str | None = None
     label: str = ""  # ponytail: some models answer label/question instead of the _en names
     question: str = ""
@@ -85,6 +89,14 @@ class _Field(BaseModel):
         self.label_en = self.label_en or self.label or self.question_en or self.question or self.key
         self.question_en = self.question_en or self.question or self.label_en
         return self
+
+    @field_validator("box_2d", mode="before")
+    @classmethod
+    def _one_box_becomes_a_list(cls, v):
+        """Accept [ymin, xmin, ymax, xmax] or [[...], [...]]; the rest of the code only handles lists."""
+        if v is None or (v and isinstance(v[0], (int, float))):
+            return None if v is None else [v]
+        return v
 
 
 class _Analysis(BaseModel):
@@ -128,8 +140,14 @@ def analyze(pdf: bytes, title_hint: str = "") -> dict:
         "question_en: one short, polite spoken question that a person with little schooling understands.\n"
         "personal: true for details about the person that stay the same across forms (name, father/husband name, date of birth, "
         "gender, address, village, caste, occupation); false for details about this one request.\n"
-        "page: 0-based page index. box_2d: [ymin, xmin, ymax, xmax] on a 0-1000 scale of that page, covering the empty space "
-        "where the answer is written (not the printed label).\n"
+        "page: 0-based page index. Identify the exact place where the answer is written, box by box:\n"
+        "- box_2d is a LIST of boxes, each [ymin, xmin, ymax, xmax] on a 0-1000 scale of that page.\n"
+        "- One empty blank: a list with ONE box. A row of bordered cells (a 10-box mobile number, a DD/MM/YYYY date\n"
+        "  made of 8 boxes, bank account cells): a box PER CELL, left to right — count them and give every one.\n"
+        "- A row of printed options each followed by an empty box or blank (e.g. Male ☐ Female ☐ Transgender ☐,\n"
+        "  SC ☐ ST ☐ BC ☐): one box PER OPTION BLANK, in the same left-to-right order, and set options to the printed\n"
+        "  option words in that same order (e.g. options: [\"Male\", \"Female\", \"Transgender\"]).\n"
+        "- Boxes must cover ONLY the empty white space where writing goes — never printed words, labels or lines.\n"
         "Also give: title (short form name), office (who receives it), documents (attachments the form asks for), "
         "form_lang (en-IN, or the Indian language code the form is printed in)."
     )
@@ -153,15 +171,22 @@ def analyze(pdf: bytes, title_hint: str = "") -> dict:
             kind = "free"
         if key == "mobile":
             kind = "phone"
-        box, page = None, f.page
+        box, boxes, page = None, [], f.page
         if f.acro_name in by_name:
             box, page = by_name[f.acro_name]["box"], by_name[f.acro_name]["page"]
-        elif f.box_2d and len(f.box_2d) == 4 and 0 <= f.page < len(pages):
+            boxes = [box]
+        elif f.box_2d and 0 <= f.page < len(pages):
             w, h = pages[f.page][:2]
-            y0, x0, y1, x1 = f.box_2d
-            box = [x0 / 1000 * w, y0 / 1000 * h, (x1 - x0) / 1000 * w, (y1 - y0) / 1000 * h]
+            page = f.page
+            for b in f.box_2d:
+                if len(b) != 4:
+                    continue
+                y0, x0, y1, x1 = b
+                boxes.append([x0 / 1000 * w, y0 / 1000 * h, (x1 - x0) / 1000 * w, (y1 - y0) / 1000 * h])
+            box = boxes[0] if boxes else None
         fields.append({"key": key, "kind": kind, "label_en": f.label_en, "question_en": f.question_en, "example": f.example,
-                       "personal": f.personal or key in ("applicant_name", "village", "mandal", "district"), "page": page, "box": box})
+                       "personal": f.personal or key in ("applicant_name", "village", "mandal", "district"), "page": page,
+                       "box": box, "boxes": boxes, "options": f.options[:len(boxes)]})
     data = {"title": a.title or title_hint or "Form", "office": a.office, "documents": a.documents,
             "form_lang": a.form_lang if a.form_lang in i18n.LANGS else "en-IN", "fields": fields}
     normalize(data)
@@ -283,8 +308,9 @@ html, body { margin: 0; padding: 0; }
 .page { position: relative; width: {{ w }}pt; height: {{ h }}pt; overflow: hidden; page-break-after: always; }
 .v { position: absolute; display: flex; align-items: center; white-space: nowrap; overflow: hidden; color: #0a2a8a;
      font-family: {% for f in fonts %}"Noto {{ loop.index }}", {% endfor %}"Noto Sans", Arial, sans-serif; }
+.v.c { justify-content: center; }
 </style></head><body>
-{% for page in pages %}<div class="page">{% for v in page %}<div class="v" style="left:{{ v.x }}pt;top:{{ v.y }}pt;width:{{ v.w }}pt;height:{{ v.h }}pt;font-size:{{ v.size }}pt">{{ v.text }}</div>{% endfor %}</div>
+{% for page in pages %}<div class="page">{% for v in page %}<div class="v{% if v.center %} c{% endif %}" style="left:{{ v.x }}pt;top:{{ v.y }}pt;width:{{ v.w }}pt;height:{{ v.h }}pt;font-size:{{ v.size }}pt">{{ v.text }}</div>{% endfor %}</div>
 {% endfor %}</body></html>""", autoescape=True)
 
 
@@ -307,16 +333,47 @@ def _transliterate(values: dict, form_lang: str) -> dict:
         return values
 
 
+def _put(page: list[dict], box: list[float], text: str, center: bool = False) -> None:
+    """One value in one blank, font shrunk so it fits the blank's width."""
+    x, y, bw, bh = box
+    size = max(6.0, min(11.0, bh * 0.7, bw / max(1, len(text)) * 1.9))
+    page.append({"x": round(x + 1, 1), "y": round(y, 1), "w": round(bw, 1), "h": round(bh, 1),
+                 "size": round(size, 1), "text": text, "center": center})
+
+
+def _union(boxes: list[list[float]]) -> list[float]:
+    """One box covering all the cells of a row, for values that cannot be split per cell."""
+    return [min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[0] + b[2] for b in boxes) - min(b[0] for b in boxes),
+            max(b[1] + b[3] for b in boxes) - min(b[1] for b in boxes)]
+
+
 def layout(data: dict, values: dict, n_pages: int) -> list[list[dict]]:
-    """Text boxes per page: each value in its field's blank, shrunk to fit."""
+    """Text boxes per page: each value written where the form expects it.
+    Several bordered cells -> one character each (mobile 98765 43210 -> 10 boxes).
+    Printed options with a blank each -> a tick in the blank of the matching option.
+    Anything else -> the whole value across the field's blank, shrunk to fit."""
     pages: list[list[dict]] = [[] for _ in range(n_pages)]
     for f in data["fields"]:
-        v, box = values.get(f["key"]), f.get("box")
-        if not v or not box or f.get("page", 0) >= n_pages:
+        v = values.get(f["key"])
+        boxes = f.get("boxes") or ([f["box"]] if f.get("box") else [])
+        if not v or not boxes or f.get("page", 0) >= n_pages:
             continue
-        x, y, bw, bh = box
-        size = max(6.0, min(11.0, bh * 0.7, bw / max(1, len(v)) * 1.9))
-        pages[f.get("page", 0)].append({"x": round(x + 1, 1), "y": round(y, 1), "w": round(bw, 1), "h": round(bh, 1), "size": round(size, 1), "text": v})
+        page = pages[f.get("page", 0)]
+        if len(boxes) == 1:
+            _put(page, boxes[0], str(v))
+            continue
+        low = str(v).strip().casefold()
+        opts = [o.strip().casefold() for o in (f.get("options") or [])]
+        hit = next((i for i, o in enumerate(opts) if o and (o in low or low in o)), None)
+        clean = re.sub(r"[^0-9a-z]", "", low)
+        if hit is not None and hit < len(boxes):  # a printed option matches: tick its empty box
+            _put(page, boxes[hit], "✓", center=True)
+        elif clean and len(clean) == len(boxes):  # digit cells: one character per bordered box
+            for b, ch in zip(boxes, clean):
+                _put(page, b, ch, center=True)
+        else:  # cannot split cleanly: write the value once across the whole row
+            _put(page, _union(boxes), str(v))
     return pages
 
 
@@ -345,7 +402,21 @@ def fill(tid: str, values: dict, pdf: bytes | None = None, data: dict | None = N
             page = browser.new_page()
             page.set_content(html, wait_until="load")
             page.evaluate("document.fonts.ready")
-            overlay = page.pdf(width=f"{w / 72}in", height=f"{h / 72}in", print_background=True)  # Playwright has no "pt" unit
+            # Shrink any value that is wider than its box, so answers never spill over the printed form.
+            # (Nothing is ever cut off: the scale is measured from the real rendered width.)
+            page.evaluate("""() => {
+              for (const el of document.querySelectorAll('.v')) {
+                if (el.scrollWidth > el.clientWidth) {
+                  const s = Math.min(1, el.clientWidth / el.scrollWidth);
+                  el.style.transformOrigin = el.classList.contains('c') ? 'center center' : 'left center';
+                  el.style.transform = `scale(${s})`;
+                }
+              }
+            }""")
+            # margin 0 is essential: Playwright's default print margins (~0.4in) shift and squeeze the
+            # whole overlay, so every value lands offset from its blank.
+            overlay = page.pdf(width=f"{w / 72}in", height=f"{h / 72}in", print_background=True,
+                               margin={"top": "0", "bottom": "0", "left": "0", "right": "0"})  # Playwright has no "pt" unit
         finally:
             browser.close()
     over = PdfReader(io.BytesIO(overlay))

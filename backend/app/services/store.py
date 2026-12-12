@@ -219,16 +219,21 @@ def set_submission_result(key: str, letter: dict, pdf: bytes | None = None) -> N
 # ---- templates ----------------------------------------------------------
 
 def save_template(tid: str | None, title: str, data: dict, pdf: bytes | None = None, active: bool = True, by: str | None = None) -> str:
+    data_json = json.dumps(data, ensure_ascii=False)
     if tid is None:
         tid = uuid.uuid4().hex[:10]
         _run("INSERT INTO templates (id, title, data, pdf, active, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
-             (tid, title, json.dumps(data, ensure_ascii=False), pdf, int(active), by, time.time()))
+             (tid, title, data_json, pdf, int(active), by, time.time()))
+    elif pdf is None:
+        # Edit without new bytes: keep the stored PDF. (The upsert below cannot run with a NULL pdf —
+        # Postgres checks NOT NULL before ON CONFLICT could pick the old value.)
+        _run("UPDATE templates SET title=?, data=?, active=? WHERE id=?", (title, data_json, int(active), tid))
     else:
         # Upsert, so the form agent can store rows under their file-hash id; admin updates keep the stored PDF.
         _run("INSERT INTO templates (id, title, data, pdf, active, created_by, created_at) VALUES (?,?,?,?,?,?,?) "
              "ON CONFLICT(id) DO UPDATE SET title=excluded.title, data=excluded.data, active=excluded.active, "
              "pdf=COALESCE(excluded.pdf, templates.pdf)",
-             (tid, title, json.dumps(data, ensure_ascii=False), pdf, int(active), by, time.time()))
+             (tid, title, data_json, pdf, int(active), by, time.time()))
     return tid
 
 
