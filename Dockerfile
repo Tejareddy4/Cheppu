@@ -1,10 +1,10 @@
 # Build from the project root so the frontend and backend are both available.
 
 # Stage 1: build the frontend
-FROM node:20-slim AS frontend
+FROM node:22-slim AS frontend
 WORKDIR /src
 COPY frontend/ ./
-RUN npm ci || npm install
+RUN npm ci
 RUN npm run build
 
 # Stage 2: backend runtime (Python + Chromium for PDF rendering)
@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && pip install --no-cache-dir playwright==1.55.0
 
 COPY backend/ /app/
+COPY deploy/aws/ /opt/cheppu-deploy/
 COPY --from=frontend /src/dist /frontend-dist
 
 ENV FRONTEND_DIST=/frontend-dist \
