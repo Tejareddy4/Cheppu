@@ -171,7 +171,8 @@ export function Services() {
   const list = useServices();
   return (
     <>
-      <PageHead title={t('Services', 'సేవలు')} lede={t('Choose a service to see who can apply, which papers to carry and which office to visit.', 'ఎవరు అర్హులు, ఏ పత్రాలు కావాలి, ఏ కార్యాలయానికి వెళ్లాలి అని చూడటానికి సేవను ఎంచుకోండి.')} />
+      <PageHead title={t('Services', 'సేవలు')} lede={t('Choose a service to see who can apply, which papers to carry and which office to visit.', 'ఎవరు అర్హులు, ఏ పత్రాలు కావాలి, ఏ కార్యాలయానికి వెళ్లాలి అని చూడటానికి సేవను ఎంచుకోండి.')}
+        image={{ src: '/images/citizens/office-help.webp', width: 1536, height: 1024, alt: t('Illustration of residents reviewing papers with a village-office worker', 'గ్రామ కార్యాలయ ఉద్యోగితో పత్రాలు చూస్తున్న పౌరుల చిత్రణ') }} />
       <div className="wrap section">
         <ol className="index">
           {list?.map((s, i) => (

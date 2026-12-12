@@ -33,7 +33,7 @@ const Brand = () => (
 );
 
 /** The title block of every inner page: where you are, what this is, and a button that reads it aloud. */
-export function PageHead({ title, lede, crumbs = [], children }) {
+export function PageHead({ title, lede, crumbs = [], children, image }) {
   const { lang, t } = useSite();
   useEffect(() => { document.title = `${title} · Cheppu`; }, [title]);
   return (
@@ -46,9 +46,14 @@ export function PageHead({ title, lede, crumbs = [], children }) {
             <li aria-current="page">{title}</li>
           </ol>
         </nav>
-        <h1>{title}</h1>
-        {lede && <p className="lede">{lede}</p>}
-        <div className="row">{lede && <SpeakButton text={`${title}. ${lede}`} lang={lang} label={t('Hear this', 'వినండి')} />}{children}</div>
+        <div className={image ? 'pagehead-illustrated' : undefined}>
+          <div>
+            <h1>{title}</h1>
+            {lede && <p className="lede">{lede}</p>}
+            <div className="row">{lede && <SpeakButton text={`${title}. ${lede}`} lang={lang} label={t('Hear this', 'వినండి')} />}{children}</div>
+          </div>
+          {image && <img src={image.src} alt={image.alt} width={image.width} height={image.height} decoding="async" />}
+        </div>
       </div>
       <div className="band" aria-hidden="true" />
     </div>

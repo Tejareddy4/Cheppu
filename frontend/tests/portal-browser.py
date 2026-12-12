@@ -23,7 +23,11 @@ with sync_playwright() as p:
     page.evaluate("document.fonts.ready")
     expect(page.get_by_role("heading", name="A helping hand for your office work.")).to_be_visible()
     expect(page.locator(".bill li").first).to_be_visible()
-    assert page.evaluate("[...document.images].every(i => i.complete && i.naturalWidth > 0)")
+    for image in page.locator("main img").all():
+        image.scroll_into_view_if_needed()
+        expect(image).to_be_visible()
+        page.wait_for_function("[...document.querySelectorAll('main img')].filter(i => i.loading !== 'lazy' || i.getBoundingClientRect().top < innerHeight).every(i => i.complete && i.naturalWidth > 0)")
+    page.evaluate("window.scrollTo(0, 0)")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=str(OUT / "home-desktop.png"), full_page=True)
 

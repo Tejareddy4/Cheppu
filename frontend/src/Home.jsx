@@ -59,6 +59,16 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="wrap guide-prepare citizen-help">
+        <img src="/images/citizens/office-help.webp" width="1536" height="1024" loading="lazy" decoding="async" alt={t('Illustration of an older resident getting help with her papers at a village office', 'గ్రామ కార్యాలయంలో పత్రాల విషయంలో సహాయం పొందుతున్న వృద్ధురాలి చిత్రణ')} />
+        <div>
+          <span className="eyebrow">{t('A LITTLE GUIDANCE GOES A LONG WAY', 'కొంచెం మార్గదర్శనం, ఎంతో సహాయం')}</span>
+          <h2>{t('Not sure where to begin?', 'ఎక్కడ ప్రారంభించాలో తెలియడం లేదా?')}</h2>
+          <p>{t('You do not need to know the name of a form. Tell Cheppu what you need, in your own words. We will take it one question at a time.', 'మీకు ఫారం పేరు తెలియనవసరం లేదు. మీ అవసరం మీ మాటల్లో చెప్పుకు చెప్పండి. ఒక్కో ప్రశ్నతో ముందుకు వెళ్దాం.')}</p>
+          <div className="row"><a className="btn" href="/kiosk">{t('Talk to Cheppu', 'చెప్పుతో మాట్లాడండి')}</a><a className="more" href="/guide">{t('See how it works', 'ఎలా ఉపయోగించాలో చూడండి')}</a></div>
+        </div>
+      </section>
+
       <section className="section">
         <div className="wrap two">
           <div>

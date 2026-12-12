@@ -29,7 +29,8 @@ function Find() {
   };
   return (
     <>
-      <PageHead title={t('Official forms', 'ప్రభుత్వ ఫారాలు')} lede={t('Say what you need and Cheppu opens the right form. Speak the answers, then download the filled form.', 'మీకు ఏం కావాలో చెప్పండి, చెప్పు సరైన ఫారం తెరుస్తుంది. సమాధానాలు మాట్లాడండి, నింపిన ఫారం డౌన్‌లోడ్ చేసుకోండి.')} />
+      <PageHead title={t('Official forms', 'ప్రభుత్వ ఫారాలు')} lede={t('Say what you need and Cheppu opens the right form. Speak the answers, then download the filled form.', 'మీకు ఏం కావాలో చెప్పండి, చెప్పు సరైన ఫారం తెరుస్తుంది. సమాధానాలు మాట్లాడండి, నింపిన ఫారం డౌన్‌లోడ్ చేసుకోండి.')}
+        image={{ src: '/images/meetings/prepare.webp', width: 1672, height: 941, alt: t('Illustration of two residents preparing their documents together', 'కలిసి పత్రాలు సిద్ధం చేసుకుంటున్న ఇద్దరు పౌరుల చిత్రణ') }} />
       <div className="wrap section narrow">
         {!!forms?.length && (
           <form className="panel" onSubmit={find}>

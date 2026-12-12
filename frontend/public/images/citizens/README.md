@@ -1,0 +1,9 @@
+# Citizen service illustration
+
+`office-help.webp` was generated using the built-in image-generation tool on 13 December 2026, matching the existing homepage community illustration. It is an imagined scene, not a photograph or an official endorsement. Used in the homepage assistance section and Services page header.
+
+The original PNG is retained in the generator output directory. This 1536 × 1024 WebP copy uses quality 82, with no compositional changes. The Forms page reuses `../meetings/prepare.webp`; the existing homepage banner remains in place.
+
+## Generation prompt
+
+Use case: illustration-story. Asset type: landscape editorial website illustration for Cheppu, a rural Telangana citizen-services portal. Create a NEW companion illustration in the warm hand-painted gouache style of the village community illustration visible in the conversation. An older Indian woman in a simple ochre cotton sari and an adult man in a pale cotton shirt are seated at the same level as a welcoming female village-office worker, checking a few blank papers together at a wooden desk in an open, shaded village office veranda. They have dignified, calm expressions; help is collaborative and unhurried. A terracotta tiled roof, cream lime-washed walls, leafy green courtyard, small stack of papers and pen. Keep three people large and clearly readable in a balanced wide composition, all faces and hands comfortably inside the central area for responsive crops. Warm terracotta, cream, muted paddy green and ochre; visible brushwork, soft sunlight, tactile paper texture, natural anatomy. An imagined illustration, not a photograph or an actual office endorsement. No text, letters, numbers, logos, government emblems, flags, watermark or UI. Wide landscape composition, approximately 3:2. Generate this companion asset only; do not change the original image.
