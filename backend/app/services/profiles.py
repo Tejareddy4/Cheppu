@@ -142,7 +142,7 @@ def citizen(cid: str) -> dict | None:
     keys = {s["id"] for s in me["subs"]}
     history = [s for s in store.list_submissions(mobile or None, limit=1000) if s["id"] in keys]
     return {"id": me["id"], "mobile": me["mobile"], "name": me["name"], "saved": me["saved"], "details": me["details"], "history": history,
-            "eligibility": eligibility(history), "others": [{"id": p["id"], "name": p["name"]} for p in household if p["id"] != cid]}
+            "eligibility": eligibility(history), "others": [{"id": p["id"], "name": p["name"]} for p in household if mobile and p["id"] != cid]}
 
 
 def last_rejection(member_id: str, rtype: str) -> dict | None:

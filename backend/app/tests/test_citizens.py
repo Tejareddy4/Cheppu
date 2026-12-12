@@ -126,3 +126,14 @@ def test_staff_can_correct_a_saved_person(admin):
 def test_citizens_need_an_admin(client):
     assert client.get("/api/admin/citizens").status_code in (401, 403, 503)  # 503: sign-in not configured
     assert client.put("/api/admin/citizens/x", json={"name": "X"}).status_code in (401, 403, 503)
+
+
+def test_missing_mobile_does_not_link_unrelated_citizens(admin):
+    m = new_mobile()
+    store.save_member(m, None, "Zzunrelated Citizen", {})
+    apply(None, f"cit-{m}:missing-mobile", "Zzno Mobile")
+    apply(None, f"cit-{m}:other-missing-mobile", "Zzanother No Mobile")
+    cid = find(admin, q="Zzno Mobile")["items"][0]["id"]
+    person = admin.get(f"/api/admin/citizens/{cid}").json()
+    assert len(person["history"]) == 1
+    assert person["others"] == []
