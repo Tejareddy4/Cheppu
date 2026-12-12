@@ -17,6 +17,7 @@ const PATHS = {
   pencil: <><path d="M15.5 4.5l4 4L9 19l-5 1 1-5z" /><path d="M13.5 6.5l4 4" /></>,
   bag: <><rect x="3.5" y="7.5" width="17" height="12" rx="2.5" /><path d="M9 7.5V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17" /></>,
   chevron: <path d="M9 5.5 15.5 12 9 18.5" />,
+  chat: <><path d="M4 5.5A2 2 0 0 1 6 3.5h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4.5 3.5v-3.5H6a2 2 0 0 1-2-2z" /><path d="M8 8.5h8M8 11.5h5" /></>,
 };
 
 export default function Icon({ name, size = 24, weight = 2, className = '' }) {

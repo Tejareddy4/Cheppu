@@ -658,7 +658,8 @@ def kb_sources() -> list[dict]:
     if not PG:
         return []
     rows = _run("SELECT c.source, count(*), coalesce(max(length(t.content)), sum(length(c.content))), max(t.updated) "
-                "FROM doc_chunks c LEFT JOIN doc_texts t ON t.source=c.source GROUP BY c.source ORDER BY c.source", fetch=True)
+                "FROM doc_chunks c LEFT JOIN doc_texts t ON t.source=c.source "
+                "WHERE c.source NOT LIKE ? GROUP BY c.source ORDER BY c.source", ("admin:%",), fetch=True)
     return [{"source": r[0], "chunks": r[1], "chars": int(r[2] or 0), "updated": r[3]} for r in rows]
 
 
@@ -677,6 +678,11 @@ def kb_delete(source: str) -> None:
         with _db() as c, c.transaction():
             c.execute(_q("DELETE FROM doc_chunks WHERE source=?"), (source,))
             c.execute(_q("DELETE FROM doc_texts WHERE source=?"), (source,))
+
+
+def sources_like(prefix: str) -> list[str]:
+    """Distinct sources starting with the prefix — the admin chat's record documents ("admin:")."""
+    return [r[0] for r in _run("SELECT DISTINCT source FROM doc_chunks WHERE source LIKE ?", (prefix + "%",), fetch=True)] if PG else []
 
 
 # ---- phone calls -----------------------------------------------------------
