@@ -44,6 +44,9 @@ class Conv(BaseModel):
     members: list[dict] = Field(default_factory=list)  # people saved on this mobile number: [{"id", "name", "details"}]
     member_id: str | None = None  # the saved person this form is for; None = a new person
     age_band: str | None = None  # "young" | "adult" | "senior", guessed from the voice; sets speaking pace
+    # Identity verification gate (see services/verify.py): {"stage": "asked"|"done"|"skipped",
+    # "eligible": bool, "reason", "required_doc", "doc": {verdict, doc_type, name, dob, age, id_last4, ...}}
+    verification: dict = Field(default_factory=dict)
     history: list[dict] = Field(default_factory=list)
     # Saved conversation: [{"role": "user"|"cheppu", "text", "step", "lang", "at"}]
     transcript: list[dict] = Field(default_factory=list)

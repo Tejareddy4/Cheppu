@@ -51,6 +51,15 @@ export const deleteSession = (id) => req(`/session/${id}`, { method: 'DELETE' })
 export const letterUrl = (id) => `${BASE}/session/${id}/letter.pdf`;
 export const letterDownloadUrl = (id) => `${letterUrl(id)}?download=1`;
 
+// ---- identity verification: eligibility + photo of the ID (camera or upload) ----
+export const getVerification = (id) => req(`/session/${id}/verify`);
+export const skipVerification = (id) => req(`/session/${id}/verify/skip`, { method: 'POST' });
+export async function verifyDocument(id, file) {
+  const fd = new FormData();
+  fd.append('file', file, 'id-photo.jpg');
+  return req(`/session/${id}/verify/document`, { method: 'POST', body: fd });
+}
+
 export function sendAudio(id, blob) {
   const fd = new FormData();
   fd.append('file', blob, 'speech.wav');

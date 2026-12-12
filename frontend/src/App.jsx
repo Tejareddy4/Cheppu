@@ -8,6 +8,7 @@ import { ensureOfficer } from './avatar/liveOfficer';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
 import Icon from './components/Icon';
+import VerifySheet from './components/VerifySheet';
 
 const debug = new URLSearchParams(window.location.search).get('debug') === '1';
 const FIELD_ICONS = { applicant_name: '👤', beneficiary_name: '👵', village: '🏘️', mandal: '📍', district: '📍', since_when: '📅', survey_number: '🔢', description: '💬', location_detail: '🛣️' };
@@ -37,6 +38,7 @@ export default function App() {
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState('');
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const levelRef = useRef(0);
   const languageTriggerRef = useRef(null);
   const languagePickerRef = useRef(null);
@@ -56,6 +58,12 @@ export default function App() {
   }, [status, s.level]);
 
   useEffect(() => { warm(); }, []);
+
+  // The backend asks for identity verification (action "verify") right after the summary is
+  // confirmed; the sheet also reopens after a page reload while the ask is still pending.
+  useEffect(() => {
+    if (data?.action === 'verify' || (data?.step === 'SUMMARY' && data?.verification?.stage === 'asked')) setVerifyOpen(true);
+  }, [data?.action, data?.step, data?.verification?.stage]);
 
   useEffect(() => {
     const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
@@ -154,6 +162,15 @@ export default function App() {
         </>}
       </>}
     </section>
+    {verifyOpen && step === 'SUMMARY' && (
+      <VerifySheet
+        verification={data?.verification}
+        sessionId={sessionId}
+        lang={s.lang}
+        onProceed={() => { setVerifyOpen(false); choose('yes'); }}
+        onClose={() => setVerifyOpen(false)}
+      />
+    )}
     {debug && <DebugPanel data={data} sessionId={sessionId} onSend={(t) => s.sendText(t, 'text')} onSilence={s.silence} onNew={newConversation} />}
   </main>;
 }

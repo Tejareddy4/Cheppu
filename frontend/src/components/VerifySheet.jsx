@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react';
+import { skipVerification, verifyDocument } from '../api';
+import Icon from './Icon';
+
+/* The identity verification sheet: eligibility result, a photo of the required ID document
+   (live camera or a file from the device), the verification verdict, and "I'll do it later".
+   It opens from the conversation (action "verify") right after the summary is confirmed;
+   completing it (or skipping) lets the letter be drafted as before. */
+
+const DOC_NAMES = { aadhaar: 'Aadhaar card', voter: 'voter ID card', pan: 'PAN card', any: 'photo ID' };
+const VERDICT = { pass: { cls: 'ok', label: 'Verified' }, concern: { cls: 'warn', label: 'Needs a look' }, fail: { cls: 'bad', label: 'Not verified' } };
+
+export default function VerifySheet({ verification, sessionId, lang, onProceed, onClose }) {
+  const [doc, setDoc] = useState(verification?.doc || null);   // last verification result
+  const [busy, setBusy] = useState('');                         // '', 'checking', 'sending'
+  const [err, setErr] = useState('');
+  const [camera, setCamera] = useState(false);                  // live camera mode
+  const [shot, setShot] = useState(null);                       // captured blob preview
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const fileRef = useRef(null);
+  const stage = verification?.stage;
+  const eligible = verification?.eligible;
+  const required = DOC_NAMES[verification?.required_doc] || DOC_NAMES.any;
+
+  useEffect(() => () => stopCamera(), []);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks?.().forEach((t) => t.stop());
+    streamRef.current = null;
+  };
+
+  const startCamera = async () => {
+    setErr('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: 1280 }, audio: false });
+      streamRef.current = stream;
+      setCamera(true);
+      requestAnimationFrame(() => { if (videoRef.current) videoRef.current.srcObject = stream; });
+    } catch {
+      setErr('Camera unavailable. Use "Upload from device" instead.');
+      fileRef.current?.click();
+    }
+  };
+
+  // Live capture: freeze the preview into a canvas, then a JPEG blob.
+  const takePhoto = () => {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = v.videoWidth;
+    canvas.height = v.videoHeight;
+    canvas.getContext('2d').drawImage(v, 0, 0);
+    stopCamera();
+    setCamera(false);
+    canvas.toBlob((blob) => setShot(blob), 'image/jpeg', 0.9);
+  };
+
+  const picked = (e) => {
+    const f = e.target.files?.[0];
+    if (f) setShot(f);
+    e.target.value = '';
+  };
+
+  const send = async () => {
+    if (!shot) return;
+    setBusy('sending');
+    setErr('');
+    try {
+      const out = await verifyDocument(sessionId, shot);
+      setDoc(out.doc);
+      setShot(null);
+    } catch (e) {
+      setErr(e.message || 'Verification failed. Try again or continue.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const doLater = async () => {
+    setBusy('checking');
+    try { await skipVerification(sessionId); } catch { /* the gate still passes without it */ }
+    setBusy('');
+    onProceed();
+  };
+
+  const verdict = doc ? VERDICT[doc.verdict] || VERDICT.concern : null;
+  const te = lang === 'te-IN';
+  const T = (en, teTxt) => (te ? teTxt : en);
+
+  return (
+    <div className="verify-backdrop" onClick={onClose}>
+      <div className="verify-sheet" role="dialog" aria-modal="true" aria-label={T('Verify your identity', 'గుర్తింపు ధృవీకరణ')} onClick={(e) => e.stopPropagation()}>
+        <span className="grabber" aria-hidden="true" />
+        <button className="sheet-close" onClick={onClose} aria-label={T('Close', 'మూసివేయి')}><Icon name="xmark" size={16} weight={2.8} /></button>
+        <h2>{T('Verify your identity', 'మీ గుర్తింపు ధృవీకరించండి')}</h2>
+
+        {/* 1. eligibility */}
+        {stage === 'asked' && !doc && (
+          <div className={`verify-elig ${eligible === false ? 'bad' : 'ok'}`}>
+            <b>{eligible === false ? T('Not eligible', 'అర్హత లేదు') : eligible === true ? T('Eligible to apply', 'దరఖాస్తుకు అర్హులు') : T('Eligibility unknown', 'అర్హత తెలియదు')}</b>
+            {verification?.reason && <p>{verification.reason}</p>}
+            <small>{eligible === false
+              ? T('You may still continue — the office will confirm.', 'మీరు కొనసాగవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.')
+              : T(`Required proof: ${required}`, `అవసరమైన రుజువు: ${required}`)}</small>
+          </div>
+        )}
+
+        {/* 2. photo: live camera, or a file from the device */}
+        {!doc && !shot && !camera && (
+          <div className="verify-actions">
+            <button type="button" className="verify-btn" onClick={startCamera}><span aria-hidden="true">📷</span>{T('Take a photo now', 'ఇప్పుడే ఫోటో తీయండి')}</button>
+            <button type="button" className="verify-btn" onClick={() => fileRef.current?.click()}><span aria-hidden="true">📁</span>{T('Upload from device', 'ఫోన్ నుంచి అప్‌లోడ్')}</button>
+            <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={picked} aria-label={T('ID photo file', 'గుర్తింపు ఫోటో ఫైల్')} />
+          </div>
+        )}
+        {camera && (
+          <div className="verify-camera">
+            <video ref={videoRef} autoPlay playsInline muted aria-label={T('Camera preview', 'కెమెరా')} />
+            <div className="verify-row">
+              <button type="button" className="verify-btn" onClick={takePhoto} autoFocus>{T('📷 Capture', '📷 ఫోటో తీయండి')}</button>
+              <button type="button" className="verify-btn ghost" onClick={() => { stopCamera(); setCamera(false); }}>{T('Cancel', 'రద్దు')}</button>
+            </div>
+          </div>
+        )}
+        {shot && !doc && (
+          <div className="verify-shot">
+            <img src={URL.createObjectURL(shot)} alt={T('Photo to verify', 'ధృవీకరించే ఫోటో')} />
+            <div className="verify-row">
+              <button type="button" className="verify-btn" onClick={send} disabled={busy === 'sending'}>{busy === 'sending' ? T('Checking…', 'తనిఖీ అవుతోంది…') : T('Verify this photo', 'ఈ ఫోటో ధృవీకరించు')}</button>
+              <button type="button" className="verify-btn ghost" onClick={() => setShot(null)}>{T('Retake', 'మళ్ళీ తీయండి')}</button>
+            </div>
+          </div>
+        )}
+
+        {/* 3. verdict */}
+        {doc && (
+          <div className={`verify-result ${verdict.cls}`}>
+            <b>{verdict.label}</b>
+            {doc.doc_type && doc.doc_type !== 'unknown' && <small>{T('Document: ', 'పత్రం: ') + (DOC_NAMES[doc.doc_type] || doc.doc_type)}</small>}
+            {doc.name && <small>{T('Name on card: ', 'కార్డు మీద పేరు: ') + doc.name}{doc.name_match === true ? ' ✓' : doc.name_match === false ? ' ✗' : ''}</small>}
+            {doc.age != null && <small>{T('Age: ', 'వయస్సు: ') + doc.age}{doc.age_match === true ? ' ✓' : doc.age_match === false ? ' ✗' : ''}</small>}
+            {doc.reason && <p>{doc.reason}</p>}
+            <div className="verify-row">
+              <button type="button" className="verify-btn" onClick={onProceed} autoFocus>{T('Continue to my letter', 'నా లేఖకు కొనసాగండి')}</button>
+              <button type="button" className="verify-btn ghost" onClick={() => setDoc(null)}>{T('Try another photo', 'మరో ఫోటో')}</button>
+            </div>
+          </div>
+        )}
+
+        {err && <p className="verify-err" role="alert">{err}</p>}
+        {busy !== 'sending' && !doc && (
+          <button type="button" className="verify-later" onClick={doLater} disabled={busy === 'checking'}>
+            {te ? 'తర్వాత చేస్తా — ఇప్పుడు లేఖ కావాలి' : "I'll do it later — continue now"}
+          </button>
+        )}
+        <small className="verify-note">{T('The photo is checked and deleted. Only the result is saved.', 'ఫోటో తనిఖీ చేసి తొలగించబడుతుంది. ఫలితం మాత్రమే పొందబడుతుంది.')}</small>
+      </div>
+    </div>
+  );
+}

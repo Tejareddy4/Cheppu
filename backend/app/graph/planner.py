@@ -3,6 +3,7 @@ import re
 
 from langgraph.graph import END, START, StateGraph
 
+from app import config
 from app.config import REQUEST_TYPES, field_def
 from app.graph.classifier import classifier_node
 from app.graph.confirmer import confirmer_node, no_words, yes_words
@@ -347,6 +348,23 @@ def _after_confirm(s: TurnState) -> dict:
         if it == "change":
             return _start_edit(c, d["field"]) if d.get("field") else _ask_which(c)
         if step == "SUMMARY":
+            # Identity verification gate (VERIFY_DOCS, default on): runs once between the confirmed
+            # summary and the letter. The later-words check runs first — a tapped "__later__"
+            # button arrives as plain text too.
+            from app.services import verify
+
+            v = c.verification
+            if config.VERIFY_DOCS and v.get("stage") == "asked" and verify.is_later(s.get("text", "")):
+                verify.later(c)  # "I'll do it later": pass the check and write the letter as before
+                c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+                return {"next": "drafter"}
+            if config.VERIFY_DOCS and it == "yes" and v.get("stage") not in ("done", "skipped"):
+                choices = [{"label": i18n.ui(c.lang, "yes"), "value": i18n.ui(c.lang, "yes")},
+                           {"label": verify.later_label(c), "value": "__later__"}]
+                if v.get("stage") == "asked":  # yes at the verify prompt: the photo happens on the screen
+                    return _ask([verify._p(c, "use_screen", doc=verify._doc_display(v.get("required_doc", "any")))],
+                                say_only=True, no_history=True, choices=choices, action="verify")
+                return _ask([verify.gate(c)], say_only=True, choices=choices, action="verify")  # eligibility + the ask
             if it == "yes":
                 c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
                 return {"next": "drafter"}
