@@ -22,8 +22,11 @@ export function MeetingCard({ m, past }) {
   const { lang, t } = useSite();
   const when = `${day(m.date, lang)}, ${clock(m.time, lang)}`;
   const aloud = [m.name, when, m.description, ...(m.agenda || []).map((a) => [a.name, a.description].filter(Boolean).join(': '))].filter(Boolean).join('. ');
+  const share = [`*Cheppu · ${t(past ? 'Meeting details' : 'Meeting invitation', past ? 'సమావేశ వివరాలు' : 'సమావేశ ఆహ్వానం')}*`, m.name, `${when} IST`, m.description,
+    ...(m.agenda || []).map((a) => `• ${a.name}${a.description ? `: ${a.description}` : ''}`),
+    `${location.origin}/meetings#${encodeURIComponent(m.id)}`].filter(Boolean).join('\n\n');
   return (
-    <article className={`meeting${past ? ' is-past' : ''}`}>
+    <article id={m.id} className={`meeting${past ? ' is-past' : ''}`}>
       <p className="meeting-date" aria-hidden="true"><b>{day(m.date, lang, { day: 'numeric' })}</b>{day(m.date, lang, { month: 'short' })}</p>
       <div>
         <h3>{m.name}</h3>
@@ -34,7 +37,7 @@ export function MeetingCard({ m, past }) {
             <ol>{m.agenda.map((a, i) => <li key={i}><b>{a.name}</b>{a.description && ` ${a.description}`}</li>)}</ol>
           </details>
         )}
-        <SpeakButton text={aloud} lang={lang} label={t('Hear', 'వినండి')} />
+        <div className="row"><SpeakButton text={aloud} lang={lang} label={t('Hear', 'వినండి')} /><a className="more" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">{t('Share on WhatsApp', 'WhatsAppలో పంచుకోండి')}</a></div>
       </div>
     </article>
   );
@@ -43,15 +46,32 @@ export function MeetingCard({ m, past }) {
 export function Meetings() {
   const { t } = useSite();
   const [m, setM] = useState(null);
-  useEffect(() => { listMeetings().then(setM).catch((e) => { setM({ upcoming: [], past: [] }); toast.push(e.message); }); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); setM(null); listMeetings().then(setM).catch(() => setFailed(true)); };
+  useEffect(load, []);
+  useEffect(() => { if (m && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [m]);
   return (
     <>
       <PageHead title={t('Meetings', 'సమావేశాలు')} lede={t('Gram Sabha and other meetings, with the date and what will be discussed.', 'గ్రామ సభ మరియు ఇతర సమావేశాల తేదీలు, చర్చించే విషయాలు.')} />
       <div className="wrap section">
-        {!m && <p className="empty">{t('Loading…', 'వస్తోంది…')}</p>}
-        {m && !m.upcoming.length && <p className="empty">{t('No meeting is planned now.', 'ప్రస్తుతం సమావేశాలు లేవు.')}</p>}
-        <div className="stack">{m?.upcoming.map((x) => <MeetingCard key={x.id} m={x} />)}</div>
-        {!!m?.past.length && <><h2 className="group-title">{t('Past meetings', 'జరిగిన సమావేశాలు')}</h2><div className="stack">{m.past.map((x) => <MeetingCard key={x.id} m={x} past />)}</div></>}
+        <figure className="meeting-hero">
+          <img src="/images/meetings/community.webp" width="1672" height="941" alt={t('Illustration of residents discussing village needs at a community meeting', 'గ్రామ సమావేశంలో అవసరాల గురించి చర్చిస్తున్న ప్రజల దృష్టాంతం')} fetchPriority="high" />
+          <figcaption>{t('Community meeting illustration', 'గ్రామ సమావేశం దృష్టాంతం')}</figcaption>
+        </figure>
+        <div className="meeting-layout">
+          <div>
+            <div className="sec-head"><h2>{t('Upcoming meetings', 'రాబోయే సమావేశాలు')}</h2><span className="when">{t('Times in IST', 'సమయాలు ISTలో')}</span></div>
+            {!m && !failed && <p className="empty" role="status">{t('Loading…', 'వస్తోంది…')}</p>}
+            {failed && <div className="note" role="alert"><p>{t('Meeting details could not be loaded. Please try again.', 'సమావేశ వివరాలు రాలేదు. మళ్లీ ప్రయత్నించండి.')}</p><button type="button" className="btn ghost" onClick={load}>{t('Try again', 'మళ్లీ ప్రయత్నించండి')}</button></div>}
+            {m && !m.upcoming.length && <div className="note"><h3>{t('No upcoming meeting is listed', 'రాబోయే సమావేశం నమోదు కాలేదు')}</h3><p>{t('Check back for the next announcement. You can still view notices or prepare your request.', 'తదుపరి ప్రకటన కోసం మళ్లీ చూడండి. ప్రకటనలు చూడవచ్చు లేదా మీ అర్జీ సిద్ధం చేసుకోవచ్చు.')}</p><a className="more" href="/notices">{t('View notices', 'ప్రకటనలు చూడండి')}</a></div>}
+            <div className="stack">{m?.upcoming.map((x) => <MeetingCard key={x.id} m={x} />)}</div>
+            {!!m?.past.length && <><h2 className="group-title">{t('Past meetings', 'జరిగిన సమావేశాలు')}</h2><div className="stack">{m.past.map((x) => <MeetingCard key={x.id} m={x} past />)}</div></>}
+          </div>
+          <aside className="meeting-prepare">
+            <img src="/images/meetings/prepare.webp" width="1672" height="941" alt="" loading="lazy" decoding="async" />
+            <div><h2>{t('Before you attend', 'హాజరయ్యే ముందు')}</h2><p>{t('Read the agenda, note your questions, and check the latest notice for the venue and any papers to bring.', 'అజెండా చదవండి, మీ ప్రశ్నలు రాసుకోండి. వేదిక, తీసుకురావాల్సిన పత్రాల కోసం తాజా ప్రకటన చూడండి.')}</p><a className="btn ghost" href="/notices">{t('Read the notice board', 'ప్రకటనల బోర్డు చూడండి')}</a><a className="more" href="/services/grievance">{t('Prepare a grievance', 'అర్జీ సిద్ధం చేయండి')}</a></div>
+          </aside>
+        </div>
       </div>
     </>
   );
@@ -76,13 +96,17 @@ export function Notices() {
   const { lang, t } = useSite();
   const [list, setList] = useState(null);
   const [kind, setKind] = useState('');
-  useEffect(() => { listNotices().then((r) => setList(r.notices)).catch((e) => { setList([]); toast.push(e.message); }); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); setList(null); listNotices().then((r) => setList(r.notices)).catch(() => setFailed(true)); };
+  useEffect(load, []);
   useEffect(() => { if (list && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [list]);
   const kinds = Object.keys(KINDS).filter((k) => list?.some((n) => n.kind === k));
   return (
     <>
       <PageHead title={t('Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు')} lede={t('Government notifications, orders, who can apply, and where to take a grievance.', 'ప్రభుత్వ ప్రకటనలు, ఉత్తర్వులు, ఎవరు అర్హులు, ఫిర్యాదు ఎక్కడ ఇవ్వాలి.')} />
       <div className="wrap section narrow">
+        {!list && !failed && <p className="empty" role="status">{t('Loading…', 'వస్తోంది…')}</p>}
+        {failed && <div className="note" role="alert"><p>{t('Notices could not be loaded. Please try again.', 'ప్రకటనలు రాలేదు. మళ్లీ ప్రయత్నించండి.')}</p><button type="button" className="btn ghost" onClick={load}>{t('Try again', 'మళ్లీ ప్రయత్నించండి')}</button></div>}
         {kinds.length > 1 && (
           <div className="chips" role="group" aria-label={t('Show', 'చూపించు')}>
             {['', ...kinds].map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{k ? t(...KINDS[k]) : t('All', 'అన్నీ')}</button>)}

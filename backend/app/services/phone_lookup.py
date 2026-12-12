@@ -2,7 +2,7 @@
 and a caller's own application or grievance status. Everything here is plain Python over the store, so it answers without
 any AI model; only the last step (knowledge base) may call one, and the caller of this module puts a time limit on it."""
 import re
-import time
+from datetime import datetime, timedelta, timezone
 
 from app import config
 from app.graph.classifier import classify_rules
@@ -29,6 +29,9 @@ _SAY = {
                 "en-IN": "Next meeting: {name}, on {date} at {time}."},
     "forms": {"te-IN": "ఈ ఫారాలు అందుబాటులో ఉన్నాయి: {names}.", "hi-IN": "ये फॉर्म उपलब्ध हैं: {names}।",
               "en-IN": "These forms are available: {names}."},
+    "sample": {"te-IN": "ఇవి నమూనా వివరాలు. వెళ్లే ముందు కార్యాలయంలో నిర్ధారించుకోండి.",
+               "hi-IN": "ये नमूना विवरण हैं। जाने से पहले कार्यालय से पुष्टि करें।",
+               "en-IN": "These are sample details. Confirm with the office before visiting."},
     "status": {"te-IN": "మీ దరఖాస్తు {title}, నంబరు {ref}. ప్రస్తుత స్థితి: {status}.{note}",
                "hi-IN": "आपका आवेदन {title}, नंबर {ref}. अभी की स्थिति: {status}.{note}",
                "en-IN": "Your request {title}, reference {ref}. Current status: {status}.{note}"},
@@ -77,7 +80,7 @@ def _first(text: str, n: int = 2) -> str:
 
 
 def meetings(lang: str) -> str:
-    now = time.strftime("%Y-%m-%d %H:%M")
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
     up = sorted((m for m in store.list_meetings() if f"{m['date']} {m['time']}" >= now), key=lambda m: f"{m['date']} {m['time']}")
     if not up:
         return say("no_meeting", lang)
@@ -95,26 +98,35 @@ def search(question: str, lang: str) -> dict:
     q, ks = _words(question), kinds(question)
     if "status" in ks:
         return {"state": "NEED_STATUS", "source": "status", "speech": ""}
-    if "meeting" in ks:
+    low = question.lower()
+    # Specific questions need the actual record, not a generic checklist or the next meeting's date.
+    detail = bool(re.search(r"\b(?:fees?|cost|deadline|eligible|eligibility|agenda|venue|yesterday|last|previous|why|cancel\w*|reschedul\w*)\b", low)) or any(word in low for word in (
+        "రుసుము", "ఖర్చు", "గడువు", "అర్హ", "వయసు", "ఆదాయం", "అజెండా", "నిన్న", "గత ", "రద్దు",
+        "शुल्क", "लागत", "अंतिम तिथि", "पात्र", "उम्र", "आय ", "एजेंडा", "पिछली", "रद्द",
+    ))
+    documents = any(word in low for word in ("document", "paper", "checklist", "పత్ర", "కాగిత", "दस्तावेज", "कागज"))
+    schedule = any(word in low for word in ("when", "next", "upcoming", "time", "ఎప్పుడు", "సమయం", "తదుపరి", "कब", "अगली", "समय"))
+    if "meeting" in ks and schedule and not detail and not any(word in low for word in ("where", "who", "ఎక్కడ", "ఎవరు", "कहाँ", "कौन")):
         return {"state": "ANSWERED", "source": "meetings", "speech": meetings(lang)}
     service = next(iter(classify_rules(question).types), None)
-    if service and service in config.REQUEST_TYPES and not ks & {"order", "notice"}:
+    if service and service in config.REQUEST_TYPES and documents and not detail and not ks & {"order", "notice"}:
         t = i18n.rtype(lang, service)
         docs = [_plain(d) for d in t["documents"]][:4]
+        warning = " " + say("sample", lang) if any("SAMPLE" in x for x in [t["office"], *t["documents"]]) else ""
         return {"state": "ANSWERED", "source": "services", "service": service,
-                "speech": ". ".join([t["title"], _plain(t["office"]), *docs]) + "."}
+                "speech": ". ".join([t["title"], _plain(t["office"]), *docs]) + "." + warning}
     notices = store.list_notices()
     if "order" in ks:
         notices = [n for n in notices if n.get("kind") == "order"] or notices
     best = max(notices, key=lambda n: _score(q, n["title"], n.get("title_te", ""), n["body"], n.get("body_te", "")), default=None)
-    if best and (_score(q, best["title"], best.get("title_te", ""), best["body"], best.get("body_te", "")) >= 2 or (ks & {"order", "notice"} and notices)):
+    if best and not detail and _score(q, best["title"], best.get("title_te", ""), best["body"], best.get("body_te", "")) >= 2:
         return {"state": "ANSWERED", "source": "notices", "speech": _notice_text(best, lang)}
     forms = form_agent.list_forms()
     hit = max(forms, key=lambda f: _score(q, f["title"], f["office"], " ".join(f["keywords"])), default=None)
-    if hit and _score(q, hit["title"], hit["office"], " ".join(hit["keywords"])) >= 2:
+    if hit and documents and not detail and _score(q, hit["title"], hit["office"], " ".join(hit["keywords"])) >= 2:
         docs = [_plain(d) for d in hit["documents"]][:3]
         return {"state": "ANSWERED", "source": "forms", "speech": ". ".join([hit["title"], hit["office"], *docs]) + "."}
-    if "form" in ks and forms:
+    if "form" in ks and forms and not detail and not (q - {"form", "forms", "available", "list"}):
         return {"state": "ANSWERED", "source": "forms", "speech": say("forms", lang, names=", ".join(f["title"] for f in forms[:5]))}
     ans = rag.answer(question, lang, "phone")  # may call an AI model: the tool dispatcher limits the time
     if ans and ans != i18n.ui(lang, "rag_unknown"):

@@ -30,6 +30,7 @@ jobs:
           docker run -d --name cheppu-smoke -p 127.0.0.1:8741:8741 -e MOCK_MODE=true -e FORMS_AUTOSCAN=false cheppu:test
           python3 deploy/aws/smoke.py http://127.0.0.1:8741
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_ui.py http://127.0.0.1:8741
+          docker exec cheppu-smoke python /opt/cheppu-deploy/test_portal.py http://127.0.0.1:8741
       - name: Save tested image
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: docker save cheppu:test | gzip > /tmp/cheppu-image.tar.gz

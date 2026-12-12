@@ -2,6 +2,11 @@
   "te-IN": {
     "name": "తెలుగు", "name_en": "Telugu",
     "ui": {
+    "wa_choices": "ఎంపిక నంబర్ లేదా దాని మాటలతో సమాధానం ఇవ్వండి.",
+    "wa_help": "మీ ప్రశ్నను టైప్ చేయండి లేదా వాయిస్ సందేశం పంపండి. ఎంపికలు కనిపిస్తే నంబర్ పంపండి. ప్రస్తుత దశ కోసం *help*, కొత్త అభ్యర్థన కోసం *restart* అని పంపండి.",
+    "wa_recover": "ఆ సమాధానాన్ని పూర్తి చేయలేకపోయాను. ప్రస్తుత దశ కోసం *help* అని పంపండి లేదా కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
+    "wa_attachment": "ఇక్కడ టైప్ చేసిన సందేశాలు, వాయిస్ సందేశాలు స్వీకరిస్తాను. మీ ప్రశ్న చెప్పండి. పత్రం అప్‌లోడ్ లేదా ధృవీకరణ కోసం చెప్పు కియోస్క్ వాడండి.",
+    "wa_document": "ఈ PDF పరిశీలించి ఒక కాపీ ఉంచుకోండి. కార్యాలయం మీ పత్రాలను పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.",
       "greeting": "నమస్కారం. మీ సమస్య ఏంటో చెప్పండి.",
       "ask_problem": "మీ సమస్య ఏంటో చెప్పండి.",
       "example_problem": "ఉదాహరణకు: 'మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు'.",
@@ -127,6 +132,11 @@
   "en-IN": {
     "name": "English", "name_en": "English",
     "ui": {
+    "wa_choices": "Reply with the option number or its words.",
+    "wa_help": "Send your question as text or a voice note. Reply with an option number when shown. Type *help* to see your current step, or *restart* to start a new request.",
+    "wa_recover": "I could not complete that reply. Type *help* to see your current step, or try again shortly.",
+    "wa_attachment": "I can read text and hear voice notes here. Please describe your question. To upload or verify a document, use the Cheppu kiosk.",
+    "wa_document": "Review this PDF and keep a copy. The office checks your documents and makes the final decision.",
       "greeting": "Hello. Tell me what your problem is.",
       "ask_problem": "Tell me what your problem is.",
       "example_problem": "For example: 'My mother has not got her pension for two months'.",

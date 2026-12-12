@@ -1,0 +1,31 @@
+/* Services (master and detail) and Forms (table and drawer). Loaded by AdminInfo.jsx and AdminForms.jsx; uses admin.css variables. */
+.svc{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px;align-items:start}
+.svc-list{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;background:var(--surface);border:1px solid var(--line);position:sticky;top:12px;max-height:calc(100dvh - 24px)}
+.svc-items{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.adm .svc-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:9px 10px;text-align:left;white-space:normal;background:none;border-left:4px solid transparent}
+.adm .svc-item[aria-current=true]{background:var(--brand-soft);border-left-color:#8f2d1b;font-weight:600}
+.svc-item small{color:var(--ink-2);font-weight:400}
+.svc-detail{gap:14px}.svc-detail h3{font-size:22px}
+.svc-save{padding-top:4px}
+.svc-dirty{color:#8f2d1b;font-weight:600}
+.svc-note{padding:10px 12px}
+.svc-sec{display:flex;flex-direction:column;gap:8px}.svc-sec h4{margin:0;font-size:15px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.svc-state{display:flex;gap:12px;align-items:start;padding:10px 12px;border-left:4px solid var(--neutral);background:var(--bg)}.svc-state.live{border-left-color:var(--good);background:#e2f3e8}
+.svc-state p{margin:0}
+.adm .svc-name{padding:0;font-weight:600;text-align:left;white-space:normal}
+.svc-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.adm .svc-end{margin-left:auto}
+.svc-questions{display:grid;gap:12px}
+.svc-question{display:grid;gap:12px;padding:14px;border:1px solid var(--line);background:var(--bg)}
+.svc-question-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.svc-question-head .adm-order{margin-left:auto}
+.svc-question-head code{overflow-wrap:anywhere}
+.svc-question-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.svc-check{display:flex;align-items:center;gap:8px}
+.adm .svc-check input{width:auto}
+@media(max-width:760px){
+  .svc{grid-template-columns:minmax(0,1fr)}
+  .svc-list{position:static;max-height:50dvh}
+  .adm .svc-end{margin-left:0}
+}
+@media(max-width:520px){.svc-question-fields{grid-template-columns:minmax(0,1fr)}}

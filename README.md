@@ -73,6 +73,10 @@ cd backend
 python -m pytest -q
 ```
 
+The pgvector storage checks also run when `TEST_RAG_DATABASE_URL` points to a disposable Postgres database with pgvector installed. They use a temporary schema and verify replacement, retrieval, deletion, and rollback after a failed document write. Without that variable, those two checks are skipped. The normal suite uses temporary SQLite data.
+
+From `frontend/`, run `npm test` and `npm run build` to check unsaved-navigation handling and the bundle. The Docker build runs both, including in GitHub CI.
+
 With Docker running and `GEMINI_API_KEY` configured, run the live voice end-to-end script (replace the example utterances with the lines you want to try):
 
 ```bash
@@ -109,7 +113,17 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 - **RAG.** Put official checklists and circulars as `.md`/`.txt` files in `backend/app/data/policies/`, then run `python scripts/ingest_docs.py` from `backend/`. It embeds them with Gemini (`gemini-embedding-001`, 768 dimensions) into Neon pgvector, along with each request type's office and document checklist. In Gemini Live, a question such as "which documents do I need?" calls the `cheppu_ask` tool. Cheppu answers only from those documents, then repeats the pending question.
 - **Phone line (Sarvam).** Full setup (agent prompt, tools, webhooks): [backend/phone-agent.md](backend/phone-agent.md). Short version: set `AGENT_TOKEN`, deploy the backend on HTTPS, and give the Sarvam voice agent two tools. `cheppu_turn` POSTs `{call_id, text, lang, caller}` to `/api/agent/turn`. `cheppu_ask` POSTs `{question, lang}` to `/api/agent/ask`. Both send header `X-Agent-Token`. The agent speaks each returned `say` text word for word, using the returned `pace`. The caller's number is offered as the WhatsApp number and confirmed by voice.
 
+### Grievance office
+
+Every request becomes a case in `/admin/submissions`: a department (picked from the words of the problem, forwarded by an officer when wrong), an officer, a priority, a due date, checks (valid mobile, every question answered, problem described, eligibility, no duplicate) and a history. Rejecting needs a reason; closing needs a note of what was done. Departments, their officers, days to solve and words are edited in `/admin/settings`. The default of 21 days is the CPGRAMS limit.
+
+The questions, office and documents of a service are edited in `/admin/services`; the originals stay in `backend/app/data/services/<key>`. New wording is translated into all 11 languages, which needs a Gemini key.
+
+Mobile numbers are stored as 10 digits however they are typed or spoken. `/track` with mobile and reference shows the progress; with the mobile alone, only dates and statuses.
+
 ### WhatsApp (Evolution API)
+
+The server address, key and instance can be set in `/admin/settings`, which also shows the QR code to link a phone; saved values override `.env`.
 
 Citizens can also chat with Cheppu on WhatsApp (text or voice notes) through a self-hosted [Evolution API](https://github.com/EvolutionAPI/evolution-api): a linked WhatsApp Web session, no Meta templates. It is unofficial, so use it for pilots; the number can be banned for bulk messaging.
 
@@ -149,14 +163,16 @@ Open `http://localhost:8741/admin`. Sign-in uses Neon Auth: set `NEON_AUTH_URL` 
 3. **Preview filled** shows the PDF filled with each field's example. This lets you check where values land.
 4. **Save and go live.** The questions are translated into all 11 languages. Citizens can then ask for the form by voice. At the end, the printed or WhatsApp PDF is the uploaded form, filled in.
 
-The admin has eight pages:
+The admin pages include:
 
-- **Overview:** forms submitted, households, live forms, knowledge-base size, AI calls and AI cost for the last 7, 30 or 90 days. Charts show forms per day, AI calls per day, and breakdowns by form, language, channel, WhatsApp delivery and household size. A table shows usage per AI model: calls, failures, average time, tokens and cost.
+- **Overview:** requests past their due date, unassigned requests, people waiting at the counter, and unanswered questions, followed by submission and AI-usage charts.
+- **Front desk:** now serving, searchable queue, walk-in tokens, office handoffs, voice commands and alerts.
+- **Services:** choose a built-in service, then edit eligibility limits, questions, or office and document details. Unsaved edits warn before sidebar navigation.
 - **Meetings:** add a meeting (name, description, date, time) with numbered agenda rows, and view or remove it. Each meeting is also indexed into the knowledge base as a notice, so citizens can ask about it by voice; removing it removes the document.
-- **Forms:** upload and edit PDF form templates (above).
-- **Submissions:** every completed form with its PDF, filterable by mobile number.
-- **Households:** the up to 4 people saved on a mobile number, with their details and their forms.
-- **Knowledge base:** add documents (PDF with a text layer, `.md`, `.txt`, or pasted text), view or remove them, and re-index the built-in office checklists. Test a question to see the matching passages, their scores and the spoken answer. Cheppu answers citizens' questions only from these documents.
+- **Forms:** search live and draft PDF templates, edit questions in a side panel, preview, publish or take a form offline.
+- **Grievances:** completed requests with checks, routing, assignments, decisions, history and PDFs.
+- **Citizens:** saved people and unsaved applicants, with search, status filters and pagination. Open a profile to see applications and correct saved details; changing the name also corrects the next form's prefilled name.
+- **Knowledge base:** add documents (PDF with a text layer, `.md`, `.txt`, or pasted text), search, inspect or remove them. Retrieval combines keyword and vector search; the question tester shows which passages were used. Document replacement saves the searchable pieces and original text in one transaction. **Re-index all** also restores removed built-in documents; it reports any documents that could not be indexed.
 - **AI models:**
   - Choose the model for each job (answers, letters and form reading, speech to text, text to speech, live voice, embeddings, Claude). A comma-separated list is a fallback chain.
   - Replace API keys (Gemini, Claude, Sarvam; OpenAI is stored for later).
@@ -225,6 +241,8 @@ curl localhost:8741/api/forms/records/frm_…/pdf -H "Authorization: Bearer <adm
 Only a hash of the key is stored. `X-Agent-Token: AGENT_TOKEN` also works. Every Gemini and Claude call is logged in `ai_calls` for the usage analytics; each Gemini Live session counts as one call.
 
 ## Conversation
+
+See [successful journeys and recovery paths](docs/experience-improvements.md) for the current retrieval, continuous voice, meeting and WhatsApp experience, including [message template examples](backend/whatsapp-templates.md).
 
 The planner guides the user through: **DESCRIBE → CONFIRM_TYPE → COLLECT → CONFIRM_VALUE → SUMMARY → DRAFT → REVIEW → DONE**. It asks for missing details, confirms names and places, then reads back the draft for review.
 
