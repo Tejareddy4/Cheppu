@@ -4,9 +4,13 @@ Configure the agent with tools that POST here with header X-Agent-Token: AGENT_T
 /turn and /ask are the plain endpoints; /start, /tools/{tool} and /call-end follow Sarvam's tool-webhook contract.
 """
 import hashlib
+import logging
 import re
 import secrets
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as ToolTimeout
 
 from fastapi import APIRouter, Body, Header, HTTPException
 from fastapi.responses import JSONResponse
@@ -18,16 +22,22 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import eligibility, ai, i18n, rag, store
+from app.services import eligibility, ai, i18n, phone_lookup, rag, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
+log = logging.getLogger("cheppu.agent")
+_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="agent-tool")
+
+
+def _authed(token: str | None) -> bool:
+    return bool(config.AGENT_TOKEN and token and secrets.compare_digest(token, config.AGENT_TOKEN))
 
 
 def _auth(token: str | None) -> None:
     if not config.AGENT_TOKEN:
         raise HTTPException(503, "AGENT_TOKEN is not configured")
-    if not token or not secrets.compare_digest(token, config.AGENT_TOKEN):
+    if not _authed(token):
         raise HTTPException(401, "bad agent token")
 
 
@@ -99,6 +109,13 @@ _SAY = {  # ponytail: te/hi/en only; other languages get English and the agent t
                  "en-IN": "Okay, someone from the office will call you back."},
     "helpline": {"te-IN": "మీరు కార్యాలయానికి ఈ నంబరుకు ఫోన్ చేయవచ్చు: {h}", "hi-IN": "आप कार्यालय को इस नंबर पर फ़ोन कर सकते हैं: {h}",
                  "en-IN": "You can call the office on: {h}"},
+    # Said when a lookup fails, is too slow, or the database is down: the caller always hears something useful.
+    "fallback": {"te-IN": "ఒక్క క్షణం, ఆ వివరం ఇప్పుడు అందడం లేదు. నాకు తెలిసింది చెప్తాను, పూర్తి వివరాలు కార్యాలయం వారు నిర్ధారిస్తారు.",
+                 "hi-IN": "माफ़ कीजिए, यह जानकारी अभी नहीं मिल रही। जो मुझे पता है वह बताती हूँ, पूरी जानकारी कार्यालय पुष्टि करेगा।",
+                 "en-IN": "Sorry, I cannot reach that detail right now. I will tell you what I know, and the office will confirm the rest."},
+    "no_access": {"te-IN": "మీ దరఖాస్తు స్థితి ఇప్పుడు చూడలేకపోతున్నాను. కార్యాలయం నుంచి మీకు తిరిగి ఫోన్ చేస్తారు.",
+                  "hi-IN": "अभी आपके आवेदन की स्थिति नहीं देख पा रही। कार्यालय से आपको वापस फ़ोन आएगा।",
+                  "en-IN": "I cannot check your request status right now. Someone from the office will call you back."},
 }
 
 
@@ -159,9 +176,15 @@ def _greet_note(w: dict) -> str:
 @router.post("/start")
 def call_start(body: dict = Body(default_factory=dict), x_agent_token: str | None = Header(default=None),
                authorization: str | None = Header(default=None), key: str | None = None):
-    """On-start hook: gives the agent a call_id to send with every tool call, and what we know about the caller."""
-    _auth(_token(x_agent_token, authorization, key))
-    w = _who(_mobile(body))
+    """On-start hook: gives the agent a call_id to send with every tool call, and what we know about the caller.
+    Never fails: a wrong token or a database error still returns a call_id, just without what we know about the caller,
+    because an error here would leave the caller listening to silence."""
+    w = {"known": "no", "members": [], "last_request": "", "last_status": "", "language": ""}
+    if _authed(_token(x_agent_token, authorization, key)):
+        try:
+            w = _who(_mobile(body))
+        except Exception as e:
+            log.warning("agent start lookup failed: %s", e)
     return _out("", "OPEN", _greet_note(w), call_id=uuid.uuid4().hex, language=w["language"], known=w["known"],
                 caller_name=w["members"][0] if len(w["members"]) == 1 else "")
 
@@ -201,8 +224,17 @@ def _t_documents_required(a: dict, lang: str) -> dict:
                 services=services)
 
 
+def _call_id(a: dict) -> str:
+    """The on-start hook's call_id; without it (hook off, slow or failed) one per caller number per day, so filing still works."""
+    if a.get("call_id"):
+        return str(a["call_id"])
+    m = _mobile(a)
+    return f"num:{m}:{time.strftime('%Y-%m-%d')}" if m else ""
+
+
 def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_request: the same form engine as /turn
-    if not a.get("call_id"):
+    a = {**a, "call_id": _call_id(a)}
+    if not a["call_id"]:
         return _fail("missing_call_id")
     sid = _sid(str(a["call_id"]))
     r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, a.get("caller_number") or a.get("caller"), a.get("age_band"))
@@ -220,17 +252,70 @@ def _t_handoff(a: dict, lang: str) -> dict:
     return _out(_say("helpline", lang, h=h) if h else _say("callback", lang), "HANDOFF", "Say this, ask if anything else is needed, then end the call.", helpline=bool(h))
 
 
+def _t_lookup(a: dict, lang: str) -> dict:
+    """Anything the agent does not know: services, forms, notices and orders, meetings, then the knowledge base."""
+    question = " ".join(str(a.get(k) or "") for k in ("question", "text", "topic")).strip()
+    if not question:
+        return _out(phone_lookup.say("none", lang), "NOT_FOUND", "Ask the caller what they want to know, then call lookup again.")
+    r = phone_lookup.search(redact(question), lang)
+    if r["state"] == "NEED_STATUS":
+        return _t_status(a, lang)
+    store.log_question("phone", lang, redact(question), r["state"] == "ANSWERED")
+    if r["state"] == "ANSWERED":
+        return _out(r["speech"], "ANSWERED", "Say this faithfully in the caller's language. Never add documents, offices, dates or rules it did not say.",
+                    source=r["source"], **({"request_type": r["service"]} if r.get("service") else {}))
+    return _out(r["speech"], "NOT_FOUND", "Say this, then answer from your built-in facts if they cover it, and offer an office callback (handoff).")
+
+
+def _t_status(a: dict, lang: str) -> dict:
+    """The caller's application or grievance status, by caller number and/or the CH- reference they say."""
+    r = phone_lookup.status(_mobile(a), str(a.get("ref") or a.get("reference") or ""), lang)
+    if r["found"]:
+        return _out(r["speech"], "ANSWERED", "Say this. Read the reference one character at a time. Never read the phone number.",
+                    **{k: r[k] for k in ("ref", "status", "title", "office")})
+    return _out(r["speech"], "NEED_REF", "Ask for the CH reference from their SMS or WhatsApp, then call application_status again with ref. "
+                "If they do not have it, offer an office callback (handoff).")
+
+
 _TOOLS = {"identify_caller": _t_identify_caller, "documents_required": _t_documents_required,
-          "start_request": _t_request, "continue_request": _t_request, "handoff": _t_handoff}
+          "start_request": _t_request, "continue_request": _t_request, "handoff": _t_handoff,
+          "lookup": _t_lookup, "application_status": _t_status, "grievance_status": _t_status}
+# Read-only answers that the public website shows to anyone anyway: they work even when the token is missing or wrong,
+# so a mis-set token never silences the help line. Tools that read or write a caller's own data still need the token.
+_PUBLIC = {"documents_required", "lookup", "handoff"}
+
+
+def _fallback(tool: str, lang: str, why: str) -> dict:
+    if tool == "identify_caller":  # nothing to say: carry on as with an unknown caller
+        return _out("", "OPEN", "Greet the caller and ask which service they need.", known="no", members=[], last_request="",
+                    last_status="", language="")
+    if tool in ("application_status", "grievance_status") and why == "no_access":
+        return _out(_say("no_access", lang), "NO_ACCESS", "Say this, then offer an office callback (handoff). Never say why.")
+    return _out(_say("fallback", lang), "FALLBACK",
+                "The lookup failed or was slow. Say this, then answer from your built-in facts, say the office will confirm, "
+                "and offer an office callback (handoff). Never go silent and never say tool or system names.")
 
 
 @router.post("/tools/{tool}")
 def agent_tool(tool: str, body: dict = Body(default_factory=dict), x_agent_token: str | None = Header(default=None),
-               authorization: str | None = Header(default=None)):
-    _auth(_token(x_agent_token, authorization))
+               authorization: str | None = Header(default=None), key: str | None = None):
+    """Every known tool answers 200 with speech, within PHONE_TOOL_TIMEOUT seconds: on a slow model, a database error or
+    a missing token the agent gets a fallback line to say, never an error status that leaves the caller in silence."""
     if tool not in _TOOLS:
         return _fail("unknown_tool", 404)
-    return _TOOLS[tool](body, _lang(body))
+    lang = _lang(body)
+    if tool not in _PUBLIC and not _authed(_token(x_agent_token, authorization, key)):
+        log.warning("agent tool %s refused: missing or wrong agent token", tool)
+        return _fallback(tool, lang, "no_access")
+    job = _pool.submit(_TOOLS[tool], body, lang)
+    try:
+        return job.result(timeout=config.PHONE_TOOL_TIMEOUT)
+    except ToolTimeout:
+        log.warning("agent tool %s took longer than %ss", tool, config.PHONE_TOOL_TIMEOUT)
+        return _fallback(tool, lang, "slow")
+    except Exception as e:
+        log.exception("agent tool %s failed: %s", tool, e)
+        return _fallback(tool, lang, "error")
 
 
 @router.post("/call-end")
