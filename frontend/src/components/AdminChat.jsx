@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, json } from '../Admin.jsx';
 import { LANGS } from '../languages.js';
-import { MicButton, hush, speak } from '../voice.jsx';
+import { MicButton, hush, primeAudio, speak } from '../voice.jsx';
 import Icon from './Icon.jsx';
 
 /* The office assistant: a round button on every admin page that opens a small chat window.
@@ -100,6 +100,7 @@ export default function AdminChat() {
   const send = async (q) => {
     const question = (q ?? text).trim();
     if (!question || busy) return;
+    primeAudio(); // unlock the audio inside this tap, so the answer's voice is never blocked
     setText('');
     setMsgs((m) => [...m, { role: 'me', text: question }]);
     setBusy(true);
@@ -157,6 +158,7 @@ export default function AdminChat() {
 
   const onClick = () => {
     if (suppress.current) { suppress.current = false; return; }
+    primeAudio(); // the tap that opens the chat also opens the audio for the first answer
     setOpen(!open);
   };
 
@@ -208,7 +210,7 @@ export default function AdminChat() {
               <select value={lang} aria-label="Speaking language" onChange={(e) => pickLang(e.target.value)}>
                 {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
               </select>
-              <span className="adm-chat-ask">
+              <span className="adm-chat-ask" onPointerDown={primeAudio}>
                 <MicButton lang={lang} question="A question to the office assistant about submissions, WhatsApp chats or calls"
                   label="Ask by voice" onText={(heard) => (busy || !heard.trim() ? setText(heard) : send(heard))} />
                 <button type="submit" disabled={busy || !text.trim()}><Icon name="share" size={18} />Send</button>
