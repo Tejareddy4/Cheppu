@@ -56,8 +56,10 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
 _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
-                ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}")]
+                ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
+                ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
+REASONS = ("missing_documents", "not_eligible", "wrong_details", "duplicate", "other")  # why a request was rejected
 
 
 def _types(sql: str) -> str:
@@ -177,7 +179,7 @@ def set_whatsapp(sid: str, status: str, error: str | None = None) -> None:
 
 
 _SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
-             "status", "status_note", "status_at", "fields")
+             "status", "status_note", "status_at", "reason", "missing_docs", "fields")
 
 
 def ref(key: str) -> str:
@@ -191,6 +193,7 @@ def _sub(r) -> dict:
     d = dict(zip(_SUB_COLS, r))
     d["created_at"] = str(d["created_at"])
     d["status"] = d["status"] or "received"
+    d["missing_docs"] = json.loads(d["missing_docs"]) if d["missing_docs"] else []
     d["ref"] = ref(d["id"])
     d["fields"] = d["fields"] if isinstance(d["fields"], dict) else json.loads(d["fields"] or "{}")
     return d
@@ -207,10 +210,19 @@ def list_submissions(mobile: str | None = None, limit: int = 200) -> list[dict]:
     return [_sub(r) for r in rows]
 
 
-def set_status(key: str, status: str, note: str | None) -> bool:
-    rows = _run("UPDATE submissions SET status=?, status_note=?, status_at=? WHERE session_id=? RETURNING session_id",
-                (status, note, time.time(), key), fetch=True)
+def set_status(key: str, status: str, note: str | None, reason: str | None = None, missing_docs: list[str] | None = None) -> bool:
+    """reason / missing_docs only mean something for 'rejected'; any other status clears them."""
+    rejected = status == "rejected"
+    rows = _run("UPDATE submissions SET status=?, status_note=?, status_at=?, reason=?, missing_docs=? WHERE session_id=? RETURNING session_id",
+                (status, note, time.time(), reason if rejected else None,
+                 json.dumps(missing_docs, ensure_ascii=False) if rejected and missing_docs else None, key), fetch=True)
     return bool(rows)
+
+
+def member_history(member_id: str) -> list[dict]:
+    """One person's applications, newest first: the profile behind eligibility and re-application advice."""
+    rows = _run(f"SELECT session_id, {', '.join(_SUB_COLS[1:])} FROM submissions WHERE member_id=? ORDER BY created_at DESC", (member_id,), fetch=True)
+    return [_sub(r) for r in rows]
 
 
 def submission_pdf(key: str) -> bytes | None:

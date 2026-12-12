@@ -128,10 +128,13 @@ def preview(tid: str, _: dict = Depends(auth.require_admin)):
 
 @router.get("/submissions")
 def submissions(mobile: str | None = None, _: dict = Depends(auth.require_admin)):
+    from app.services.profiles import documents
+
     rows = store.list_submissions(mobile.strip() if mobile else None)
     titles = {k: v.get("title_en", k) for k, v in config.REQUEST_TYPES.items()}
     for r in rows:
         r["title"] = titles.get(r["request_type"], r["request_type"])
+        r["documents"] = documents("en-IN", r["request_type"])  # the checklist to tick missing documents from
     return rows
 
 
@@ -146,15 +149,20 @@ def submission_pdf(key: str, _: dict = Depends(auth.require_admin)):
 class StatusIn(BaseModel):
     status: str
     note: str = ""
+    reason: str | None = None  # for "rejected": one of store.REASONS
+    missing_docs: list[str] = []  # for "rejected": checklist lines the citizen did not have
 
 
 @router.put("/submissions/{key}/status")
 def submission_status(key: str, body: StatusIn, _: dict = Depends(auth.require_admin)):
     if body.status not in store.STATUSES:
         raise HTTPException(400, f"status must be one of {', '.join(store.STATUSES)}")
-    if not store.set_status(key, body.status, body.note.strip()[:300] or None):
+    if body.reason and body.reason not in store.REASONS:
+        raise HTTPException(400, f"reason must be one of {', '.join(store.REASONS)}")
+    docs = [d.strip()[:200] for d in body.missing_docs if d.strip()][:20]
+    if not store.set_status(key, body.status, body.note.strip()[:300] or None, body.reason, docs):
         raise HTTPException(404, "submission not found")
-    return {"status": body.status, "note": body.note.strip()[:300]}
+    return {"status": body.status, "note": body.note.strip()[:300], "reason": body.reason if body.status == "rejected" else None}
 
 
 @public.get("/track")
@@ -174,7 +182,10 @@ def track(mobile: str, ref: str):
 
 @router.get("/households/{mobile}")
 def household(mobile: str, _: dict = Depends(auth.require_admin)):
-    return {"mobile": mobile, "max_members": store.MAX_MEMBERS, "members": store.members(mobile)}
+    """The household with each person's profile: saved details (autofill), applications, and per-service eligibility."""
+    from app.services.profiles import profile
+
+    return {"mobile": mobile, "max_members": store.MAX_MEMBERS, "members": [profile(m) for m in store.members(mobile)]}
 
 
 # ---- knowledge base -------------------------------------------------------
