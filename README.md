@@ -200,3 +200,23 @@ Office and document values are SAMPLE data. Verify them before real use.
 ## Built with
 
 Claude Code (multi-agent), Codex CLI, and dictated with Wispr Flow.
+
+## Live video officer (optional)
+
+Cheppu can show a live, photo-real officer instead of the SVG avatar: her lips, eyes, head and hands move with every reply, in any language Cheppu speaks. Cheppu still does all the listening, thinking and speaking; [LemonSlice](https://lemonslice.com) only renders her from Cheppu's reply audio, and LiveKit carries her video to the browser.
+
+```mermaid
+flowchart LR
+  R[Reply audio: Gemini Live PCM or Sarvam/Gemini TTS] --> O[avatar/liveOfficer.js]
+  O -->|PCM16 24 kHz over WebSocket| L[LemonSlice]
+  L -->|video + in-sync voice| K[LiveKit room]
+  K --> V[LiveOfficer.jsx]
+  X[No keys or any failure] -.-> S[SVG avatar]
+```
+
+Setup:
+1. LemonSlice: create an avatar from a front-facing officer photo framed head to waist with hands visible (Starter plan or above). Copy its id and an API key.
+2. LiveKit Cloud (free plan): copy the project URL, API key and secret.
+3. Set `LEMONSLICE_API_KEY`, `LEMONSLICE_AGENT_ID` (or `LEMONSLICE_IMAGE_URL`), `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env` and on the host, then restart.
+
+She connects on the first tap, and after 90 s of silence she disconnects to save minutes (idle time is billed); the next tap brings her back. With any key missing, or if a session fails, the SVG avatar is used. Add `?avatar=svg` to the URL to force the SVG avatar.

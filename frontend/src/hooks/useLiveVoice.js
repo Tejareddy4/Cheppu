@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import * as officer from '../avatar/liveOfficer';
 
 const SAY = 'Say exactly this text to the user, in the same language, with no additions, and do not call any tool: ';
 
@@ -15,7 +16,7 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
     const s = state.current; s.active = false; clearTimeout(s.setupTimer); clearTimeout(s.toolTimer);
     try { s.ws?.close(); } catch {} try { s.node?.disconnect(); s.source?.disconnect(); s.gain?.disconnect(); } catch {}
     s.stream?.getTracks().forEach((t) => t.stop()); s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear();
-    s.input?.close().catch(() => {}); s.output?.close().catch(() => {}); s.ws = s.node = s.source = s.stream = null;
+    s.input?.close().catch(() => {}); s.output?.close().catch(() => {}); s.ws = s.node = s.source = s.stream = s.mute = null;
   }, []);
   const start = useCallback(async (live, reply, sid) => {
     const s = state.current; close();
@@ -41,18 +42,22 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
           s.userText += content.inputTranscription.text;
           if (s.sawVoice) s.awaitingTool = true;
         }
-        if (content?.interrupted) { s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); s.nextAt = s.output.currentTime; s.paused = false; onStatus('listening'); }
+        if (content?.interrupted) { officer.interrupt(); s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); s.nextAt = s.output.currentTime; s.paused = false; onStatus('listening'); }
         for (const part of content?.modelTurn?.parts || []) if (part.inlineData?.data) {
           if (s.awaitingTool) { s.drift = true; continue; }
           const bytes = Uint8Array.from(atob(part.inlineData.data), (c) => c.charCodeAt(0));
           const pcm = new Int16Array(bytes.buffer); const audio = s.output.createBuffer(1, pcm.length, 24000); const ch = audio.getChannelData(0);
           for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-          const src = s.output.createBufferSource(); src.buffer = audio; const analyser = s.output.createAnalyser(); analyser.fftSize = 512; src.connect(analyser); analyser.connect(s.output.destination);
+          // With the video officer live, her room audio is the voice; Cheppu's copy keeps the timing but is silent.
+          const viaOfficer = officer.sendPcm(pcm);
+          if (viaOfficer && !s.mute) { s.mute = s.output.createGain(); s.mute.gain.value = 0; s.mute.connect(s.output.destination); }
+          const src = s.output.createBufferSource(); src.buffer = audio; const analyser = s.output.createAnalyser(); analyser.fftSize = 512; src.connect(analyser); analyser.connect(viaOfficer ? s.mute : s.output.destination);
           speech.current = { audio: null, synth: false, boundaryAt: performance.now(), analyser, level: 0 };
           const buf = new Float32Array(analyser.fftSize); const poll = () => { if (!s.sources.has(src)) return; analyser.getFloatTimeDomainData(buf); s.level = speech.current.level = Math.sqrt(buf.reduce((n, v) => n + v * v, 0) / buf.length) * 7; onLevel(s.level); requestAnimationFrame(poll); }; requestAnimationFrame(poll);
           src.onended = () => { s.sources.delete(src); finishAudio(); }; src.start(Math.max(s.output.currentTime, s.nextAt)); s.nextAt = Math.max(s.output.currentTime, s.nextAt) + audio.duration; s.sources.add(src); s.paused = true; s.sawVoice = false; clearTimeout(s.toolTimer); s.toolTimer = null; onStatus('speaking');
         }
         if (content?.turnComplete) {
+          officer.endTurn();
           if (s.drift) {
             s.drift = false; s.awaitingTool = false;
             const text = s.userText.trim(); s.userText = '';
@@ -100,5 +105,5 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
     s.ws.send(JSON.stringify({ realtimeInput: { text: sayText(text) } }));
     return true;
   }, []);
-  return { start, close, say, active: () => state.current.active, pause: () => { const s = state.current; s.paused = true; onStatus('idle'); }, interrupt: () => { const s = state.current; s.paused = false; s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); } };
+  return { start, close, say, active: () => state.current.active, pause: () => { const s = state.current; s.paused = true; onStatus('idle'); }, interrupt: () => { officer.interrupt(); const s = state.current; s.paused = false; s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); } };
 }

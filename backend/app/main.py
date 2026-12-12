@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import admin, agent, desk, letter, live, session, voice
+from app.api import admin, agent, avatar, desk, letter, live, session, voice
 from app.services import ai, auth, templates
 
 logging.basicConfig(level=logging.INFO)
@@ -25,6 +25,7 @@ app.include_router(desk.router)
 ai.load()  # admin model/key overrides from the DB
 templates.load_all()  # admin-uploaded forms become voice request types
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()
+app.include_router(avatar.router)
 
 
 @app.get("/api/health")

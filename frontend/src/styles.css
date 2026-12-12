@@ -361,3 +361,5 @@ button:not(:disabled):active, .done-action:active, .letter-preview:active { tran
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .orb { box-shadow: 0 0 0 10px color-mix(in srgb, var(--phase) 18%, transparent), 0 10px 28px color-mix(in srgb, var(--phase) 35%, transparent); }
 }
+.officer-video { aspect-ratio: 2 / 3; background: #cfe5e0; }
+.officer-video video { display: block; width: 100%; height: 100%; object-fit: cover; }

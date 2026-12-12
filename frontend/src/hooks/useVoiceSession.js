@@ -4,6 +4,7 @@ import { useRecorder, playEarcon } from './useRecorder';
 import { DEFAULT_LANG, bcp, iso2, STATUS } from '../languages';
 import { useLiveVoice } from './useLiveVoice';
 import { printPdf } from '../components/DoneActions';
+import * as officer from '../avatar/liveOfficer';
 
 const KEY = 'cheppu_session_id';
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -144,6 +145,7 @@ export function useVoiceSession() {
         resolve();
       };
       stopPlayRef.current = () => {
+        officer.interrupt();
         audio?.pause();
         window.speechSynthesis?.cancel();
         finish();
@@ -171,7 +173,10 @@ export function useVoiceSession() {
         if (done) return; // skipped or interrupted while the voice was being made
         if (!v.audio) return synth();
         audio = new Audio(`data:${v.audio_mime || 'audio/wav'};base64,${v.audio}`);
-        audio.onended = finish;
+        // With the video officer live, she speaks the reply; Cheppu's copy plays muted to keep the turn timing,
+        // and the mic waits until she has finished.
+        if (officer.isLive()) { audio.muted = true; officer.sendEncoded(v.audio); }
+        audio.onended = () => { officer.waitDone().then(finish); };
         audio.onerror = () => { audio = null; synth(); };
         speech.current = { audio, synth: false, boundaryAt: 0 };
         audio.play().catch(() => { audio = null; synth(); });

@@ -40,6 +40,11 @@ SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")  # stored for a future OpenAI adapter; nothing calls OpenAI yet
+# Live video officer (LemonSlice renders her, LiveKit carries the video). Any empty = keep the SVG avatar.
+LEMONSLICE_API_KEY = os.getenv("LEMONSLICE_API_KEY", "")
+LEMONSLICE_AGENT_ID = os.getenv("LEMONSLICE_AGENT_ID", "")
+LEMONSLICE_IMAGE_URL = os.getenv("LEMONSLICE_IMAGE_URL", "")
+LEMONSLICE_MODEL = os.getenv("LEMONSLICE_MODEL", "")
 _mock = os.getenv("MOCK_MODE", "").strip().lower()
 
 

@@ -3,6 +3,8 @@ import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl, warm } from './api';
 import { LANGS, STATUS, NEW_LABEL, guideFor } from './languages';
 import Avatar from './components/Avatar';
+import LiveOfficer from './components/LiveOfficer';
+import { ensureOfficer } from './avatar/liveOfficer';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
 import Icon from './components/Icon';
@@ -79,7 +81,8 @@ export default function App() {
     if (Ctx) { try { const context = new Ctx(); context.resume?.().catch(() => {}); } catch {} }
     navigator.wakeLock?.request?.('screen').catch(() => {});
   }
-  const action = () => { onFirstPointer(); s.onMic(); };
+  const officerTap = () => { ensureOfficer(); };
+  const action = () => { onFirstPointer(); officerTap(); s.onMic(); };
   const choose = (value) => { onFirstPointer(); s.choose(value); };
   const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
   let typeIcon = '📄';
@@ -114,11 +117,11 @@ export default function App() {
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
         <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
         <div className="lang-grid" role="group" aria-label="Choose language">
-          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
+          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); officerTap(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
         </div>
       </> : <>
         {done ? <>
-          <Avatar status={status} gesture={s.gesture} speech={s.speech} happy />
+          <LiveOfficer status={status} gesture={s.gesture} speech={s.speech} happy />
           <p className="caption" aria-live="polite" lang={s.lang}>{labels.letterReady}</p>
           {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open letter PDF"><span className="doc-tile" aria-hidden="true"><Icon name="doc" size={30} weight={1.8} /></span><span className="letter-meta"><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></span><Icon name="chevron" size={20} className="chev" /></a> : <div className="document-icon" aria-hidden="true"><Icon name="doc" size={56} weight={1.5} /></div>}
           <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
@@ -129,7 +132,7 @@ export default function App() {
           </div>
           {(data?.checklist?.length || data?.office) ? <details className="take"><summary><Icon name="bag" size={20} /><span>{labels.whatToTake}</span><Icon name="chevron" size={16} className="chev" /></summary>{data.office && <p>{data.office}</p>}{data.checklist?.map((item, i) => <p key={i}>{item.replace(/\(SAMPLE\s*-\s*verify before use\)/gi, '')}</p>)}</details> : null}
         </> : <>
-          <Avatar status={status} gesture={s.gesture} speech={s.speech} />
+          <LiveOfficer status={status} gesture={s.gesture} speech={s.speech} />
           <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p>
           {s.micError && <div className="mic-error" role="alert">{guide.micError}</div>}
           {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
