@@ -2,6 +2,7 @@
 import json
 import sys
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -30,6 +31,12 @@ with sync_playwright() as playwright:
 
     def fulfill(route, body, status=200):
         route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
+
+    def wait_for_held(key):
+        deadline = time.monotonic() + 5
+        while state[key] is None and time.monotonic() < deadline:
+            page.wait_for_timeout(10)
+        assert state[key], f'Expected intercepted request: {key}'
 
     def api(route):
         url = urlparse(route.request.url)
@@ -142,7 +149,7 @@ with sync_playwright() as playwright:
     page.locator('.wa-contact').filter(has_text='Lakshmi').click()
     page.locator('.wa-contact').filter(has_text='Ravi').click()
     expect(page.get_by_role('log')).to_contain_text('Ravi asks about the village meeting.')
-    assert state['held']
+    wait_for_held('held')
     fulfill(*state['held'])
     expect(page.get_by_role('heading', name='Ravi', exact=True)).to_be_visible()
     expect(page.get_by_role('log')).not_to_contain_text('Lakshmi history')
@@ -227,7 +234,7 @@ with sync_playwright() as playwright:
     state['hold_older'] = True
     page.get_by_role('button', name='Load earlier messages').click()
     expect(page.get_by_role('button', name='Loading earlier…')).to_be_visible()
-    assert state['held_older']
+    wait_for_held('held_older')
     state['deleted'] = True
     page.get_by_role('button', name='Refresh conversation').click()
     expect(page.get_by_role('heading', name='Conversation unavailable')).to_be_visible()
@@ -239,6 +246,10 @@ with sync_playwright() as playwright:
     expect(reply).to_have_value('')
     expect(reply).to_be_disabled()
     expect(page.get_by_role('button', name='Resume assistant')).to_be_disabled()
+    page.set_viewport_size({'width': 1280, 'height': 900})
+    page.get_by_role('button', name='← Citizens', exact=True).click()
+    expect(page.get_by_label('Find a citizen')).to_be_visible()
+    expect(page.get_by_role('heading', name='Conversation unavailable')).to_have_count(0)
     assert not errors, errors
     browser.close()
 print('WhatsApp connection, citizen inbox, recipient isolation, safe retries, templates, history, modes and mobile checks passed.')

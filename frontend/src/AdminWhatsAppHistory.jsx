@@ -127,7 +127,7 @@ function Thread({ selected, draft, updateDraft, onBack, onChanged }) {
   const checking = draft.attempt?.text === draft.text.trim() && draft.attempt?.confirmation !== 'missing';
   return <section className="wa-thread" aria-label={`Conversation with ${nameOf(conversation)}`}>
     <header className="wa-thread-head">
-      <button className="wa-back" type="button" onClick={onBack}>← Citizens</button>
+      <button className={`wa-back ${!conversation.can_reply ? 'wa-read-only-back' : ''}`} type="button" onClick={onBack}>← Citizens</button>
       <span className="wa-avatar" aria-hidden="true">{nameOf(conversation).slice(0, 1)}</span>
       <div className="wa-person"><h3>{nameOf(conversation)}</h3><span>{conversation.phone} · {conversation.mode === 'team' ? 'Team is replying' : 'Assistant is replying'}</span></div>
       <button type="button" disabled={changingMode || sending || !conversation.can_reply} onClick={changeMode}>{changingMode ? 'Updating…' : conversation.mode === 'team' ? 'Resume assistant' : 'Take over'}</button>
