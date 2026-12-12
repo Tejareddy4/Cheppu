@@ -174,3 +174,26 @@ def test_layout_fills_bordered_cells_and_ticks_the_matching_option():
     assert len(ticks) == 1 and ticks[0]["center"] and 200 < ticks[0]["x"] < 221  # in the blank after "Female"
     words = [p for p in pages[0] if p["text"] == "Agricultural Labourer"]
     assert len(words) == 1 and not words[0]["center"]  # long text fills its single blank as before
+
+
+def test_layout_ticks_the_longest_matching_option_not_a_substring():
+    """'Female' contains 'male': the tick must land on Female (exact/longest match wins over Male)."""
+    from app.services import templates
+
+    data = {"fields": [{"key": "gender", "kind": "free", "label_en": "", "question_en": "", "page": 0,
+                        "boxes": [[100, 100, 20, 20], [200, 100, 20, 20], [300, 100, 20, 20]],
+                        "options": ["Male", "Female", "Transgender"]}]}
+    pages = templates.layout(data, {"gender": "Female"}, 1)
+    ticks = [p for p in pages[0] if p["text"] == "\u2713"]
+    assert len(ticks) == 1 and ticks[0]["x"] == 201  # box 2 (x=200), not Male's box (x=100)
+
+
+def test_layout_leaves_option_rows_alone_when_the_answer_matches_nothing():
+    """An answer that is none of the printed choices must not be written across the printed row."""
+    from app.services import templates
+
+    data = {"fields": [{"key": "caste", "kind": "free", "label_en": "", "question_en": "", "page": 0,
+                        "boxes": [[100, 100, 20, 20], [100, 200, 20, 20], [100, 300, 20, 20]],
+                        "options": ["SC", "ST", "BC"]}]}
+    pages = templates.layout(data, {"caste": "Kuruma"}, 1)  # "Kuruma" is not a printed choice
+    assert pages == [[]]  # the printed row stays untouched

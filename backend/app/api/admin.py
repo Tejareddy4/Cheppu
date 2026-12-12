@@ -123,7 +123,14 @@ def preview(tid: str, _: dict = Depends(auth.require_admin)):
     t = store.get_template(tid)
     if not t:
         raise HTTPException(404, "template not found")
-    values = {f["key"]: f.get("example") or f["label_en"] for f in t["data"]["fields"]}
+
+    def _preview_value(f: dict) -> str:
+        opts = [o for o in (f.get("options") or []) if o]
+        if opts:  # option fields preview as a tick in a middle blank (what a real answer draws)
+            return opts[len(opts) // 2]
+        return f.get("example") or f["label_en"]
+
+    values = {f["key"]: _preview_value(f) for f in t["data"]["fields"]}
     # form_lang "te-IN" here only skips transliteration: examples are shown as written.
     return Response(templates.fill(tid, values, pdf=t["pdf"], data={**t["data"], "form_lang": "te-IN"}), media_type="application/pdf")
 

@@ -149,7 +149,9 @@ def analyze(pdf: bytes, title_hint: str = "") -> dict:
         "  option words in that same order (e.g. options: [\"Male\", \"Female\", \"Transgender\"]).\n"
         "- Boxes must cover ONLY the empty white space where writing goes — never printed words, labels or lines.\n"
         "Also give: title (short form name), office (who receives it), documents (attachments the form asks for), "
-        "form_lang (en-IN, or the Indian language code the form is printed in)."
+        "form_lang (the Indian language the form is PRINTED in — judge by the script of the printed labels, not by any "
+        "English you can read: Telugu script = te-IN, Hindi = hi-IN, Tamil = ta-IN, Kannada = kn-IN, Malayalam = ml-IN, "
+        "Marathi = mr-IN, Gujarati = gu-IN, Bengali = bn-IN, Odia = od-IN, Punjabi = pa-IN; plain English form = en-IN)."
     )
     if title_hint:
         prompt += f"\nThe admin calls this form: {title_hint}"
@@ -348,10 +350,21 @@ def _union(boxes: list[list[float]]) -> list[float]:
             max(b[1] + b[3] for b in boxes) - min(b[1] for b in boxes)]
 
 
+def _option_hit(options: list[str], low: str) -> int | None:
+    """Index of the printed option the value picks: exact match first, then the LONGEST partial
+    match ("female" must tick Female, not Male — 'male' is a substring of 'female')."""
+    for i, o in enumerate(options):
+        if o and o == low:
+            return i
+    partial = [(i, o) for i, o in enumerate(options) if o and (o in low or low in o)]
+    return max(partial, key=lambda t: len(t[1]))[0] if partial else None
+
+
 def layout(data: dict, values: dict, n_pages: int) -> list[list[dict]]:
     """Text boxes per page: each value written where the form expects it.
     Several bordered cells -> one character each (mobile 98765 43210 -> 10 boxes).
-    Printed options with a blank each -> a tick in the blank of the matching option.
+    Printed options with a blank each -> a tick in the blank of the matching option; when the
+    answer is none of the printed choices, nothing is written (the printed row is left alone).
     Anything else -> the whole value across the field's blank, shrunk to fit."""
     pages: list[list[dict]] = [[] for _ in range(n_pages)]
     for f in data["fields"]:
@@ -365,11 +378,13 @@ def layout(data: dict, values: dict, n_pages: int) -> list[list[dict]]:
             continue
         low = str(v).strip().casefold()
         opts = [o.strip().casefold() for o in (f.get("options") or [])]
-        hit = next((i for i, o in enumerate(opts) if o and (o in low or low in o)), None)
-        clean = re.sub(r"[^0-9a-z]", "", low)
+        hit = _option_hit(opts, low) if opts else None
         if hit is not None and hit < len(boxes):  # a printed option matches: tick its empty box
             _put(page, boxes[hit], "✓", center=True)
-        elif clean and len(clean) == len(boxes):  # digit cells: one character per bordered box
+        elif opts:
+            continue  # an option row whose answer matches no printed choice: leave the row printed as is
+        clean = re.sub(r"[^0-9a-z]", "", low)
+        if clean and len(clean) == len(boxes):  # digit cells: one character per bordered box
             for b, ch in zip(boxes, clean):
                 _put(page, b, ch, center=True)
         else:  # cannot split cleanly: write the value once across the whole row
