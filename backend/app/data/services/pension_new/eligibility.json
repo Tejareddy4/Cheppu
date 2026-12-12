@@ -1,0 +1,325 @@
+{
+ "verified_on": "2026-12-12",
+ "sources": [
+  {
+   "title": "G.O. Ms. No. 17 (05-11-2014) and G.O. Ms. No. 23 (25-11-2014), Panchayat Raj and Rural Development, Telangana",
+   "url": "https://www.cheyutha.telangana.gov.in/SSPTG/userinterface/portal/loginpage.aspx"
+  },
+  {
+   "title": "Cheyutha categories and ages, Telangana State Legal Services Authority",
+   "url": "https://tslsa.telangana.gov.in/pdf/poverty-alleviation-govt-schemes.pdf"
+  }
+ ],
+ "limits": {
+  "age_old_age": 57,
+  "age_widow": 18,
+  "age_single_woman": 18,
+  "age_weaver": 50,
+  "age_toddy_tapper": 50,
+  "disability": 40,
+  "income": 150000,
+  "land_wet": 3,
+  "land_dry": 7.5
+ },
+ "questions": [
+  {
+   "key": "pension_type",
+   "kind": "choice",
+   "label": {
+    "te-IN": "పెన్షన్ రకం",
+    "hi-IN": "पेंशन का प्रकार",
+    "en-IN": "Pension type"
+   },
+   "question": {
+    "te-IN": "ఏ రకం పెన్షన్ కోసం దరఖాస్తు చేస్తున్నారు?",
+    "hi-IN": "किस तरह की पेंशन के लिए आवेदन कर रहे हैं?",
+    "en-IN": "Which type of pension are you applying for?"
+   },
+   "options": [
+    {
+     "value": "old_age",
+     "label": {
+      "te-IN": "వృద్ధాప్య",
+      "hi-IN": "वृद्धावस्था",
+      "en-IN": "Old age"
+     },
+     "words": [
+      "వృద్ధ",
+      "ముసలి",
+      "वृद्ध",
+      "बूढ़",
+      "old",
+      "aged"
+     ]
+    },
+    {
+     "value": "widow",
+     "label": {
+      "te-IN": "వితంతు",
+      "hi-IN": "विधवा",
+      "en-IN": "Widow"
+     },
+     "words": [
+      "వితంతు",
+      "విధవ",
+      "భర్త చనిపో",
+      "विधवा",
+      "पति की मौत",
+      "पति गुज़र",
+      "widow",
+      "husband died"
+     ]
+    },
+    {
+     "value": "disabled",
+     "label": {
+      "te-IN": "దివ్యాంగ",
+      "hi-IN": "दिव्यांग",
+      "en-IN": "Disabled"
+     },
+     "words": [
+      "దివ్యాంగ",
+      "వికలాంగ",
+      "దివ్యాంగు",
+      "दिव्यांग",
+      "विकलांग",
+      "disab",
+      "handicap"
+     ]
+    },
+    {
+     "value": "single_woman",
+     "label": {
+      "te-IN": "ఒంటరి మహిళ",
+      "hi-IN": "अकेली महिला",
+      "en-IN": "Single woman"
+     },
+     "words": [
+      "ఒంటరి",
+      "अकेली",
+      "तलाक",
+      "single",
+      "divorc",
+      "separated"
+     ]
+    },
+    {
+     "value": "weaver",
+     "label": {
+      "te-IN": "నేత కార్మికులు",
+      "hi-IN": "बुनकर",
+      "en-IN": "Weaver"
+     },
+     "words": [
+      "నేత",
+      "बुनकर",
+      "weav"
+     ]
+    },
+    {
+     "value": "toddy_tapper",
+     "label": {
+      "te-IN": "గీత కార్మికులు",
+      "hi-IN": "ताड़ी निकालने वाले",
+      "en-IN": "Toddy tapper"
+     },
+     "words": [
+      "గీత",
+      "కల్లు",
+      "ताड़ी",
+      "toddy"
+     ]
+    },
+    {
+     "value": "medical",
+     "label": {
+      "te-IN": "డయాలసిస్, ఫైలేరియా, HIV",
+      "hi-IN": "डायलिसिस, फाइलेरिया, HIV",
+      "en-IN": "Dialysis, filaria or HIV"
+     },
+     "words": [
+      "డయాలసిస్",
+      "ఫైలేరియా",
+      "బోద",
+      "డయాలిసిస్",
+      "डायलिसिस",
+      "फाइलेरिया",
+      "dialysis",
+      "filaria",
+      "hiv"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "age",
+   "kind": "number",
+   "min": "age_{pension_type}",
+   "label": {
+    "te-IN": "వయసు",
+    "hi-IN": "उम्र",
+    "en-IN": "Age"
+   },
+   "question": {
+    "te-IN": "పెన్షన్ కావాల్సిన వారి వయసు ఎంత?",
+    "hi-IN": "जिनको पेंशन चाहिए उनकी उम्र कितनी है?",
+    "en-IN": "How old is the person who needs the pension?"
+   },
+   "fail": {
+    "te-IN": "ఈ రకం పెన్షన్‌కు కనీసం {min} ఏళ్లు నిండాలి.",
+    "hi-IN": "इस पेंशन के लिए उम्र कम से कम {min} साल होनी चाहिए।",
+    "en-IN": "This pension needs an age of at least {min} years."
+   }
+  },
+  {
+   "key": "disability",
+   "kind": "number",
+   "min": "disability",
+   "only_if": {
+    "pension_type": [
+     "disabled"
+    ]
+   },
+   "label": {
+    "te-IN": "వైకల్యం శాతం",
+    "hi-IN": "विकलांगता प्रतिशत",
+    "en-IN": "Disability percent"
+   },
+   "question": {
+    "te-IN": "సదరం లేదా UDID సర్టిఫికెట్‌లో వైకల్యం ఎంత శాతం ఉంది?",
+    "hi-IN": "SADAREM या UDID प्रमाण पत्र में विकलांगता कितने प्रतिशत है?",
+    "en-IN": "What percent of disability does the SADAREM or UDID certificate show?"
+   },
+   "fail": {
+    "te-IN": "కనీసం {min} శాతం వైకల్యం ఉండాలి. వినికిడి లోపానికి 51 శాతం అవసరం.",
+    "hi-IN": "विकलांगता कम से कम {min} प्रतिशत होनी चाहिए। सुनने की कमी में 51 प्रतिशत चाहिए।",
+    "en-IN": "The disability must be at least {min} percent, and 51 percent for hearing loss."
+   }
+  },
+  {
+   "key": "income_ok",
+   "kind": "yes_no",
+   "expect": "yes",
+   "label": {
+    "te-IN": "ఆదాయం పరిమితి లోపు",
+    "hi-IN": "आय सीमा के अंदर",
+    "en-IN": "Income within the limit"
+   },
+   "question": {
+    "te-IN": "మీ కుటుంబ ఆదాయం ఏడాదికి {income} రూపాయల కంటే తక్కువ ఉందా?",
+    "hi-IN": "क्या आपके परिवार की सालाना आय {income} रुपये से कम है?",
+    "en-IN": "Is your family income less than {income} rupees a year?"
+   },
+   "fail": {
+    "te-IN": "గ్రామాల్లో కుటుంబ ఆదాయం ఏడాదికి {income} రూపాయల కంటే తక్కువ ఉండాలి.",
+    "hi-IN": "गाँव में परिवार की सालाना आय {income} रुपये से कम होनी चाहिए।",
+    "en-IN": "In a village the family income must be below {income} rupees a year."
+   },
+   "yes_words": [
+    "తక్కువ",
+    "లోపు",
+    "कम",
+    "less",
+    "below",
+    "under"
+   ],
+   "no_words": [
+    "ఎక్కువ",
+    "ज़्यादा",
+    "ज्यादा",
+    "अधिक",
+    "more",
+    "above",
+    "over"
+   ]
+  },
+  {
+   "key": "land_over",
+   "kind": "yes_no",
+   "expect": "no",
+   "label": {
+    "te-IN": "పరిమితికి మించి భూమి",
+    "hi-IN": "सीमा से ज़्यादा ज़मीन",
+    "en-IN": "Land above the limit"
+   },
+   "question": {
+    "te-IN": "మీ కుటుంబానికి {land_wet} ఎకరాల కంటే ఎక్కువ తరి భూమి లేదా {land_dry} ఎకరాల కంటే ఎక్కువ మెట్ట భూమి ఉందా?",
+    "hi-IN": "क्या आपके परिवार के पास {land_wet} एकड़ से ज़्यादा सिंचित या {land_dry} एकड़ से ज़्यादा सूखी ज़मीन है?",
+    "en-IN": "Does your family have more than {land_wet} acres of wet land or {land_dry} acres of dry land?"
+   },
+   "fail": {
+    "te-IN": "{land_wet} ఎకరాల తరి లేదా {land_dry} ఎకరాల మెట్ట భూమి కంటే ఎక్కువ ఉంటే ఈ పెన్షన్ రాదు.",
+    "hi-IN": "{land_wet} एकड़ सिंचित या {land_dry} एकड़ सूखी ज़मीन से ज़्यादा हो तो यह पेंशन नहीं मिलती।",
+    "en-IN": "Families with more than {land_wet} acres of wet or {land_dry} acres of dry land cannot get this pension."
+   },
+   "yes_words": [
+    "ఎక్కువ",
+    "ज़्यादा",
+    "ज्यादा",
+    "अधिक",
+    "more",
+    "above",
+    "over"
+   ],
+   "no_words": [
+    "తక్కువ",
+    "లోపు",
+    "कम",
+    "less",
+    "below",
+    "under"
+   ]
+  },
+  {
+   "key": "vehicle",
+   "kind": "yes_no",
+   "expect": "no",
+   "label": {
+    "te-IN": "కారు లేదా పెద్ద వాహనం",
+    "hi-IN": "कार या बड़ी गाड़ी",
+    "en-IN": "Car or large vehicle"
+   },
+   "question": {
+    "te-IN": "మీ కుటుంబానికి కారు లేదా వేరే పెద్ద వాహనం ఉందా?",
+    "hi-IN": "क्या आपके परिवार के पास कार या कोई बड़ी गाड़ी है?",
+    "en-IN": "Does your family own a car or any larger vehicle?"
+   },
+   "fail": {
+    "te-IN": "కారు లేదా పెద్ద వాహనం ఉన్న కుటుంబాలకు ఈ పెన్షన్ రాదు.",
+    "hi-IN": "कार या बड़ी गाड़ी वाले परिवार को यह पेंशन नहीं मिलती।",
+    "en-IN": "Families who own a car or larger vehicle cannot get this pension."
+   }
+  },
+  {
+   "key": "job_or_pension",
+   "kind": "yes_no",
+   "expect": "no",
+   "label": {
+    "te-IN": "ఉద్యోగం లేదా ప్రభుత్వ పెన్షన్",
+    "hi-IN": "नौकरी या सरकारी पेंशन",
+    "en-IN": "Job or government pension"
+   },
+   "question": {
+    "te-IN": "మీ కుటుంబంలో ఎవరికైనా ప్రభుత్వ లేదా ప్రైవేట్ ఉద్యోగం, లేదా ప్రభుత్వ పెన్షన్ ఉందా?",
+    "hi-IN": "क्या परिवार में किसी की सरकारी या प्राइवेट नौकरी है, या कोई सरकारी पेंशन मिलती है?",
+    "en-IN": "Does anyone in your family have a government or private job, or already get a government pension?"
+   },
+   "fail": {
+    "te-IN": "కుటుంబంలో ఉద్యోగం లేదా ప్రభుత్వ పెన్షన్ ఉంటే ఈ పెన్షన్ రాదు.",
+    "hi-IN": "परिवार में नौकरी या सरकारी पेंशन हो तो यह पेंशन नहीं मिलती।",
+    "en-IN": "Families with a salaried job or a government pension cannot get this pension."
+   }
+  }
+ ],
+ "limit_labels": {
+  "age_old_age": "Old age: minimum age",
+  "age_widow": "Widow: minimum age",
+  "age_single_woman": "Single woman: minimum age",
+  "age_weaver": "Weaver: minimum age",
+  "age_toddy_tapper": "Toddy tapper: minimum age",
+  "disability": "Disabled: minimum disability (%)",
+  "income": "Family income must be below (rupees a year)",
+  "land_wet": "Most wet land allowed (acres)",
+  "land_dry": "Most dry land allowed (acres)"
+ }
+}

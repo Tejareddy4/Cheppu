@@ -7,7 +7,7 @@ from pathlib import Path
 from app import config
 from app.config import PDF_DIR
 from app.graph.state import Conv
-from app.services import evolution, i18n, store, whatsapp
+from app.services import eligibility, evolution, i18n, store, whatsapp
 
 log = logging.getLogger("cheppu.submit")
 PERSONAL = {"applicant_name", "village", "mandal", "district"}  # built-in forms; uploaded forms mark fields "personal"
@@ -49,7 +49,7 @@ def submit(c: Conv) -> str:
     mobile = None if mobile in (None, "-") else mobile
     src = PDF_DIR / f"{c.id}.pdf"
     if not store.add_submission(key, c.lang, c.request_type, mobile, c.fields, c.letter.model_dump(), rt["office"], c.channel,
-                                member_id=c.member_id, pdf=src.read_bytes() if src.exists() else None):
+                                member_id=c.member_id, pdf=src.read_bytes() if src.exists() else None, eligibility=eligibility.record(c)):
         return "already"
     if mobile:  # first time only, so repeats and "print" never add the same person twice
         mid = _save_member(c, mobile)

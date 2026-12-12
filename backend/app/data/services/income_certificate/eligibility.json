@@ -1,0 +1,33 @@
+{
+ "verified_on": null,
+ "sources": [
+  {
+   "title": "MeeSeva, Government of Telangana",
+   "url": "https://ts.meeseva.telangana.gov.in/"
+  }
+ ],
+ "limits": {},
+ "questions": [
+  {
+   "key": "resident",
+   "kind": "yes_no",
+   "expect": "yes",
+   "label": {
+    "te-IN": "ఈ మండల నివాసి",
+    "hi-IN": "इस मंडल के निवासी",
+    "en-IN": "Lives in the mandal"
+   },
+   "question": {
+    "te-IN": "మీరు దరఖాస్తు చేసే మండలంలోనే నివసిస్తున్నారా?",
+    "hi-IN": "क्या आप उसी मंडल में रहते हैं जहाँ आवेदन कर रहे हैं?",
+    "en-IN": "Do you live in the mandal where you are applying?"
+   },
+   "fail": {
+    "te-IN": "మీరు నివసించే మండలంలోని తహసీల్దార్ కార్యాలయంలో దరఖాస్తు చేయాలి.",
+    "hi-IN": "आवेदन उसी मंडल के तहसीलदार कार्यालय में करना होता है जहाँ आप रहते हैं।",
+    "en-IN": "You must apply at the Tahsildar office of the mandal where you live."
+   }
+  }
+ ],
+ "limit_labels": {}
+}

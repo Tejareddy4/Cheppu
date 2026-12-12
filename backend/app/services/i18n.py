@@ -3,7 +3,7 @@ import json
 import re
 from functools import lru_cache
 
-from app.config import APP_DIR
+from app.config import APP_DIR, SERVICES_DIR
 
 LANGS = ["te-IN", "hi-IN", "en-IN", "ta-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN", "bn-IN", "od-IN", "pa-IN"]
 DEFAULT = "te-IN"
@@ -23,11 +23,15 @@ FONT_FILES = {
 
 @lru_cache(maxsize=1)
 def _all() -> dict:
-    """Built-in Telugu + English, overridden by the full 11-language file when present."""
+    """Built-in Telugu + English, overridden by the full 11-language file when present, plus each service's own text.json
+    (English where a service has no text in a language yet)."""
     data = json.loads((APP_DIR / "data" / "i18n_base.json").read_text(encoding="utf-8"))
     full = APP_DIR / "data" / "i18n.json"
     if full.exists():
         data.update(json.loads(full.read_text(encoding="utf-8")))
+    texts = {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in SERVICES_DIR.glob("*/text.json")}
+    for code, pk in data.items():
+        pk["types"] = {key: t.get(code) or t["en-IN"] for key, t in texts.items()}
     return data
 
 

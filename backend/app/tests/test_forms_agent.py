@@ -3,7 +3,16 @@ Runs in mock mode (conftest), so every test exercises the local fallbacks, never
 import pytest
 
 from app import config
-from app.services import form_agent, store
+from app.main import app
+from app.services import auth, form_agent, store
+
+
+@pytest.fixture(autouse=True)
+def admin():
+    """Saved answers carry names and mobiles: only admins may list them."""
+    app.dependency_overrides[auth.require_admin] = lambda: {"email": "admin@example.com"}
+    yield
+    app.dependency_overrides.pop(auth.require_admin, None)
 
 
 def seed_form(tid, title, keywords_en, fields, keywords_te=None, office="MRO office", active=True):
@@ -37,7 +46,7 @@ def test_scan_mock_reports_missing_key():
     """Without an LLM key, new PDFs are reported as failed, not silently skipped."""
     out = form_agent.scan_folder()
     assert out["indexed"] == []
-    assert out["failed"], "the real formate/ folder has PDFs; they must show up"
+    assert out["failed"], "the service folders have PDFs; they must show up"
     assert all("GEMINI_API_KEY" in f["error"] for f in out["failed"])
 
 

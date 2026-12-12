@@ -1,0 +1,168 @@
+{
+ "te-IN": {
+  "title": "కొత్త పెన్షన్ దరఖాస్తు (చేయూత)",
+  "about": "వృద్ధులు {age_old_age} ఏళ్లు, వితంతువులు మరియు ఒంటరి మహిళలు {age_widow} ఏళ్లు, గీత మరియు నేత కార్మికులు {age_weaver} ఏళ్లు నిండాలి. దివ్యాంగులకు కనీసం {disability} శాతం వైకల్యం ఉండాలి. గ్రామాల్లో కుటుంబ ఆదాయం ఏడాదికి {income} రూపాయల లోపు ఉండాలి.",
+  "keywords": [
+   "కొత్త పెన్షన్",
+   "కొత్త పింఛన్",
+   "పెన్షన్ కావాలి",
+   "పింఛన్ కావాలి",
+   "పెన్షన్ కోసం",
+   "పెన్షన్ దరఖాస్తు",
+   "పెన్షన్‌కు దరఖాస్తు",
+   "పెన్షన్ అప్లై",
+   "చేయూత"
+  ],
+  "office": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం",
+  "documents": [
+   "నింపిన చేయూత దరఖాస్తు ఫారం",
+   "ఆధార్ కార్డు కాపీ",
+   "రేషన్ కార్డు లేదా ఆదాయ ధృవీకరణ పత్రం",
+   "బ్యాంకు పాస్‌బుక్ మొదటి పేజీ",
+   "వయసు రుజువు: జనన ధృవీకరణ, స్కూల్ సర్టిఫికెట్ లేదా ఓటరు కార్డు",
+   "వితంతువులకు: భర్త మరణ ధృవీకరణ పత్రం",
+   "దివ్యాంగులకు: UDID లేదా సదరం సర్టిఫికెట్",
+   "ఒంటరి మహిళలకు: విడాకుల పత్రం లేదా తహసీల్దార్ విచారణ నివేదిక",
+   "నేత కార్మికులకు: టెక్స్‌టైల్స్ శాఖ సర్టిఫికెట్; గీత కార్మికులకు: సహకార సంఘం సభ్యత్వ రుజువు"
+  ],
+  "subject": "చేయూత పథకం కింద కొత్త పెన్షన్ మంజూరు కోసం",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. చేయూత పథకం కింద {pension_type} విభాగంలో పెన్షన్ కోసం దరఖాస్తు చేసుకుంటున్నాను.\n\nఅవసరమైన పత్రాలు జతచేశాను. కావున, నా దరఖాస్తును పరిశీలించి పెన్షన్ మంజూరు చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "మీ ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మీ మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "మీ జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "नई पेंशन का आवेदन (चेयुता)",
+  "about": "वृद्ध {age_old_age} साल, विधवा और अकेली महिला {age_widow} साल, ताड़ी निकालने वाले और बुनकर {age_weaver} साल या ज़्यादा के हों। दिव्यांग में कम से कम {disability} प्रतिशत विकलांगता हो। गाँव में परिवार की सालाना आय {income} रुपये से कम हो।",
+  "keywords": [
+   "नई पेंशन",
+   "नयी पेंशन",
+   "पेंशन चाहिए",
+   "पेंशन के लिए",
+   "पेंशन आवेदन",
+   "चेयुता"
+  ],
+  "office": "मंडल परिषद विकास अधिकारी (MPDO), मंडल परिषद कार्यालय",
+  "documents": [
+   "भरा हुआ चेयुता आवेदन फ़ॉर्म",
+   "आधार कार्ड की कॉपी",
+   "राशन कार्ड या आय प्रमाण पत्र",
+   "बैंक पासबुक का पहला पन्ना",
+   "उम्र का सबूत: जन्म प्रमाण, स्कूल प्रमाण या वोटर कार्ड",
+   "विधवा के लिए: पति का मृत्यु प्रमाण पत्र",
+   "दिव्यांग के लिए: UDID या SADAREM प्रमाण पत्र",
+   "अकेली महिला के लिए: तलाक का कागज़ या तहसीलदार की जाँच रिपोर्ट",
+   "बुनकर के लिए: टेक्सटाइल विभाग का प्रमाण पत्र; ताड़ी निकालने वालों के लिए: सहकारी समिति की सदस्यता"
+  ],
+  "subject": "चेयुता योजना में नई पेंशन मंज़ूर करने के लिए",
+  "body": "मैं {applicant_name}, गाँव {village}, मंडल {mandal}, ज़िला {district} का निवासी हूँ। मैं चेयुता योजना में {pension_type} श्रेणी की पेंशन के लिए आवेदन कर रहा/रही हूँ।\n\nज़रूरी कागज़ साथ में लगाए हैं। निवेदन है कि मेरे आवेदन की जाँच करके पेंशन मंज़ूर करने की कृपा करें।",
+  "fields": {
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "अपने गाँव का नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "अपने ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "अपने ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "New pension application (Cheyutha)",
+  "about": "Old age from {age_old_age} years, widows and single women from {age_widow}, toddy tappers and weavers from {age_weaver}. Disabled people need at least {disability} percent disability. Family income in a village must be below {income} rupees a year.",
+  "keywords": [
+   "new pension",
+   "apply for pension",
+   "apply for a pension",
+   "pension application",
+   "want pension",
+   "want a pension",
+   "need a pension",
+   "cheyutha",
+   "naya pension",
+   "kotha pension"
+  ],
+  "office": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office",
+  "documents": [
+   "Filled Cheyutha application form",
+   "Copy of Aadhaar card",
+   "Ration card or income certificate",
+   "First page of the bank passbook",
+   "Age proof: birth certificate, school certificate or voter card",
+   "For widows: husband's death certificate",
+   "For disabled people: UDID or SADAREM certificate",
+   "For single women: divorce document or Tahsildar enquiry report",
+   "For weavers: Textiles Department certificate; for toddy tappers: co-operative society membership"
+  ],
+  "subject": "Request for a new pension under the Cheyutha scheme",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. I am applying for a pension under the Cheyutha scheme in the category: {pension_type}.\n\nThe required documents are enclosed. I humbly request you to examine my application and sanction the pension.",
+  "fields": {
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of your village.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of your mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of your district.",
+    "example": "Rangareddy"
+   }
+  }
+ }
+}

@@ -1,19 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import Home from './Home.jsx';
-import './styles.css';
 
-// Each page loads on its own chunk: visitors on the homepage never download the kiosk, forms or admin code.
+// Three separate places, each on its own chunk with its own styles; router.js moves between pages inside one of them.
 const Kiosk = lazy(() => import('./App.jsx'));
-const Forms = lazy(() => import('./Forms.jsx'));
 const Admin = lazy(() => import('./Admin.jsx'));
-const Track = lazy(() => import('./Track.jsx'));
-const path = location.pathname;
+const Site = lazy(() => import('./Site.jsx'));
+const App = /^\/kiosk(\/|$)/.test(location.pathname) ? Kiosk : /^\/admin(\/|$)/.test(location.pathname) ? Admin : Site;
 
-createRoot(document.getElementById('root')).render(
-  path.startsWith('/kiosk') ? <Suspense fallback={null}><Kiosk /></Suspense>
-    : path.startsWith('/forms') ? <Suspense fallback={null}><Forms /></Suspense>
-    : path.startsWith('/admin') ? <Suspense fallback={null}><Admin /></Suspense>
-    : path.startsWith('/track') ? <Suspense fallback={null}><Track /></Suspense>
-    : <Home />,
-);
+createRoot(document.getElementById('root')).render(<Suspense fallback={null}><App /></Suspense>);

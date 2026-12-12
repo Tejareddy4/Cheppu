@@ -1,0 +1,164 @@
+{
+ "te-IN": {
+  "title": "ప్రజావాణి అర్జీ (ఇతర సమస్యలు)",
+  "about": "ఎవరైనా ఇవ్వవచ్చు. మండల, డివిజన్, జిల్లా కార్యాలయాల్లో ప్రతి సోమవారం ప్రజావాణి జరుగుతుంది.",
+  "keywords": [
+   "ప్రజావాణి",
+   "ఫిర్యాదు లేఖ",
+   "అర్జీ రాయాలి",
+   "అర్జీ రాయండి",
+   "వినతి పత్రం"
+  ],
+  "office": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం",
+  "documents": [
+   "మీ సమస్యకు సంబంధించిన పత్రాల కాపీలు (SAMPLE - verify before use)",
+   "గుర్తింపు కార్డు కాపీ (SAMPLE - verify before use)"
+  ],
+  "subject": "ప్రజావాణి అర్జీ: సమస్య పరిష్కారం కోసం",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {since_when} నాకు ఈ క్రింది సమస్య ఉంది.\n\n{description}\n\nకావున, ఈ అర్జీని ప్రజావాణిలో నమోదు చేసి, విచారించి పరిష్కరించవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "మీ ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మీ మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "మీ జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   },
+   "since_when": {
+    "label": "ఎప్పటి నుంచి",
+    "question": "ఈ సమస్య ఎప్పటి నుంచి ఉంది?",
+    "example": "మూడు నెలల నుంచి"
+   },
+   "description": {
+    "label": "సమస్య",
+    "question": "మీ సమస్య పూర్తిగా చెప్పండి. ఏం జరగాలని కోరుకుంటున్నారు?",
+    "example": "మా వీధికి రోడ్డు కావాలి"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "प्रजावाणी शिकायत (कोई और समस्या)",
+  "about": "कोई भी दे सकता है। मंडल, डिवीज़न और ज़िला कार्यालयों में हर सोमवार प्रजावाणी होती है।",
+  "keywords": [
+   "प्रजावाणी",
+   "शिकायत पत्र",
+   "अर्ज़ी लिखनी"
+  ],
+  "office": "मंडल परिषद विकास अधिकारी (MPDO), मंडल परिषद कार्यालय",
+  "documents": [
+   "आपकी समस्या से जुड़े कागज़ों की कॉपी (SAMPLE - verify before use)",
+   "पहचान पत्र की कॉपी (SAMPLE - verify before use)"
+  ],
+  "subject": "प्रजावाणी शिकायत: समस्या के हल के लिए",
+  "body": "मैं {applicant_name}, गाँव {village}, मंडल {mandal}, ज़िला {district} का निवासी हूँ। मुझे {since_when} यह समस्या है।\n\n{description}\n\nनिवेदन है कि यह शिकायत प्रजावाणी में दर्ज करके इसका हल करने की कृपा करें।",
+  "fields": {
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "अपने गाँव का नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "अपने ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "अपने ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   },
+   "since_when": {
+    "label": "कब से",
+    "question": "यह समस्या कब से है?",
+    "example": "तीन महीने से"
+   },
+   "description": {
+    "label": "समस्या",
+    "question": "अपनी पूरी समस्या बताइए। आप क्या चाहते हैं?",
+    "example": "हमारी गली में सड़क चाहिए"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "Grievance letter for Prajavani (any other problem)",
+  "about": "Anyone can give one. Prajavani is held every Monday at mandal, division and district offices.",
+  "keywords": [
+   "prajavani",
+   "grievance",
+   "complaint letter",
+   "petition"
+  ],
+  "office": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office",
+  "documents": [
+   "Copies of any papers about your problem (SAMPLE - verify before use)",
+   "Copy of an identity card (SAMPLE - verify before use)"
+  ],
+  "subject": "Prajavani grievance: request to solve a problem",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. I have had this problem {since_when}.\n\n{description}\n\nI humbly request you to register this grievance in Prajavani, enquire into it and solve it.",
+  "fields": {
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of your village.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of your mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of your district.",
+    "example": "Rangareddy"
+   },
+   "since_when": {
+    "label": "Since when",
+    "question": "Since when do you have this problem?",
+    "example": "for three months"
+   },
+   "description": {
+    "label": "The problem",
+    "question": "Tell me the whole problem. What do you want the office to do?",
+    "example": "Our street needs a road"
+   }
+  }
+ }
+}

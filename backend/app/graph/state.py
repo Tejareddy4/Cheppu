@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.config import REQUEST_TYPES
 
-STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
+STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "ELIGIBILITY", "NOT_ELIGIBLE", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
 CONFIRM_KINDS = {"name", "place", "number", "phone"}  # repeated back for yes/no; "free" fields are accepted directly
 
 
@@ -33,7 +33,8 @@ class Conv(BaseModel):
     fields: dict[str, str] = Field(default_factory=dict)  # confirmed values only
     candidates: dict[str, str] = Field(default_factory=dict)  # heard but not yet confirmed
     extras: dict[str, str] = Field(default_factory=dict)  # relation, issue_kind (water|light), original description
-    current_field: str | None = None
+    eligibility: dict = Field(default_factory=dict)  # answers given before applying, and "result": ok | override
+    current_field: str | None = None  # the field, or the eligibility question, being asked
     letter: Letter | None = None
     last_reply: str = ""
     last_choices: list[dict] = Field(default_factory=list)

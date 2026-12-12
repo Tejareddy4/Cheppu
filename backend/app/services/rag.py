@@ -1,5 +1,7 @@
 """Answer office/document/policy questions from ingested documents (Gemini embeddings + Neon pgvector)."""
+import hashlib
 import logging
+import threading
 import time
 
 from pydantic import BaseModel
@@ -87,13 +89,47 @@ def _answer(question: str, lang: str) -> str:
 
 
 def builtin_sources() -> dict[str, str]:
+    from app.services import eligibility, notices
+
     docs = {}
     for key, t in i18n.pack("en-IN")["types"].items():
         docs[f"checklist:{key}"] = (
             f"Request: {t['title']}\nWhere to submit: {t['office']}\n"
             "Documents required:\n" + "\n".join(f"- {d}" for d in t["documents"])
         )
+        if t.get("about"):
+            docs[f"checklist:{key}"] += f"\nWho can apply: {eligibility.about(key, 'en-IN')}"
+            r = eligibility.rules(key) or {}
+            docs[f"checklist:{key}"] += "".join(f"\nRule: {eligibility.rule(key, q, 'en-IN')}" for q in r.get("questions", []) if q.get("fail") and "min" not in q)
+            docs[f"checklist:{key}"] += "".join(f"\nSource: {s['title']} {s['url']}" for s in r.get("sources", []))
+    for n in store.list_notices():
+        docs[notices.source(n["id"])] = notices.doc(n)
     for p in sorted((config.APP_DIR / "data" / "policies").glob("*")):
         if p.suffix.lower() in (".md", ".txt") and p.name.lower() != "readme.md":
             docs[p.name] = p.read_text(encoding="utf-8")
     return docs
+
+
+def sync_changed() -> list[str]:
+    """Index the built-in documents that are new or changed since the last run. A document an admin removed stays removed."""
+    done = []
+    for name, text in builtin_sources().items():
+        key, digest = f"kb_hash:{name}", hashlib.sha256(text.encode()).hexdigest()[:16]
+        if store.get_setting(key) != digest:
+            ingest(name, text)
+            store.set_setting(key, digest)
+            done.append(name)
+    return done
+
+
+def sync_later() -> None:
+    if not (store.PG and config.GEMINI_API_KEY):
+        return
+
+    def go():
+        try:
+            log.info("knowledge base: %d built-in documents updated", len(sync_changed()))
+        except Exception as e:
+            log.warning("knowledge base sync stopped: %s", e)
+
+    threading.Thread(target=go, daemon=True).start()

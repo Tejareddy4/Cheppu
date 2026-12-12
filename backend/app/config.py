@@ -140,12 +140,20 @@ DESK_AGENT_NAME = "cheppu-desk"
 
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
 PDF_DIR = Path(os.getenv("PDF_DIR", str(APP_DIR.parent / "letters")))
-# Folder of government PDF forms the form agent indexes (backend/formate by default).
-FORMS_DIR = Path(os.getenv("FORMS_DIR", str(APP_DIR.parent / "formate")))
+# One folder per service: service.json (fields, office, documents), text.json (every language), eligibility.json (rules,
+# optional) and forms/*.pdf (official blank forms, indexed by the form agent).
+SERVICES_DIR = APP_DIR / "data" / "services"
+FORMS_DIR = Path(os.getenv("FORMS_DIR", "") or SERVICES_DIR)
 FORMS_AUTOSCAN = os.getenv("FORMS_AUTOSCAN", "true").strip().lower() in ("1", "true", "yes")
 
-REQUEST_TYPES: dict = json.loads((APP_DIR / "data" / "request_types.json").read_text(encoding="utf-8"))
+REQUEST_TYPES: dict = dict(sorted(((p.parent.name, json.loads(p.read_text(encoding="utf-8"))) for p in SERVICES_DIR.glob("*/service.json")),
+                                  key=lambda kv: kv[1]["order"]))
 VILLAGES: list = json.loads((APP_DIR / "data" / "villages.json").read_text(encoding="utf-8"))
+
+
+def offered() -> dict:
+    """Services a citizen picks from. An official PDF form that belongs to a service is reached through that service."""
+    return {k: v for k, v in REQUEST_TYPES.items() if not v.get("service")}
 
 
 def field_def(rtype: str, key: str) -> dict:
