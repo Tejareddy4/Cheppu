@@ -193,19 +193,22 @@ def answer(question: str, lang: str, channel: str) -> str:
     phone uses: mid-form, "where do I submit this?" would get some other service's record.)"""
     unknown = i18n.ui(lang, "rag_unknown")
     try:
-        ans = rag.answer(question, lang, channel)
+        ans = rag.answer(question, lang, channel, False)
     except Exception as e:
         log.warning("%s answer failed: %s", channel, e)
         ans = ""
-    if ans and ans != unknown:
-        return ans
-    try:
-        r = search(question, lang, kb=False)
-        if r["state"] == "ANSWERED":
-            return r["speech"]
+    if not ans or ans == unknown:
+        try:
+            r = search(question, lang, kb=False)
+            ans = r["speech"] if r["state"] == "ANSWERED" else unknown
+        except Exception as e:
+            log.warning("%s records answer failed: %s", channel, e)
+            ans = unknown
+    try:  # logged once, after the fallback: a records answer counts as answered on /admin Calls
+        store.log_question(channel, lang, question, ans != unknown)
     except Exception as e:
-        log.warning("%s records answer failed: %s", channel, e)
-    return unknown
+        log.warning("question log failed: %s", e)
+    return ans
 
 
 _kb_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="phone-kb")

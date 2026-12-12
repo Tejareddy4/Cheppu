@@ -202,13 +202,14 @@ class Answer(BaseModel):
     answer: str
 
 
-def answer(question: str, lang: str, channel: str | None = None) -> str:
+def answer(question: str, lang: str, channel: str | None = None, record: bool = True) -> str:
     """Short spoken answer in the user's language; says it does not know when the documents do not cover it.
     With a channel, the (already redacted) question and whether it was answered are logged for /admin Calls.
     When the model fails but a piece close to the question was found, the phone (whose agent translates) and English
-    users hear that piece's opening sentences instead of "I do not know"."""
+    users hear that piece's opening sentences instead of "I do not know". record=False leaves the logging to a caller that
+    tries other sources after this one, so it logs the final outcome once."""
     out = _answer(question, lang, extract=channel == "phone" or lang == "en-IN")
-    if channel:
+    if channel and record:
         try:
             store.log_question(channel, lang, question, out != i18n.ui(lang, "rag_unknown"))
         except Exception as e:
