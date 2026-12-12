@@ -107,10 +107,11 @@ def test_live_prompt_and_silence_window(monkeypatch):
         def raise_for_status(self): pass
         def json(self): return {"name": "token"}
     monkeypatch.setattr(config, "GEMINI_API_KEY", "key")
+    monkeypatch.setattr(config, "LIVE_SILENCE_MS", 1234)
     monkeypatch.setattr(live.httpx, "post", lambda *a, **k: Response())
     from app.graph.state import Conv
     monkeypatch.setattr(live, "load_conv", lambda sid: Conv(id=sid, lang="te-IN"))
     result = live.create_live("live-test")
     prompt = result["setup"]["setup"]["systemInstruction"]["parts"][0]["text"]
     assert "Use only the Telugu script" in prompt
-    assert result["setup"]["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["silenceDurationMs"] == 1200
+    assert result["setup"]["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["silenceDurationMs"] == 1234
