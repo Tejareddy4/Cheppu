@@ -154,7 +154,7 @@ Resources:
         Fn::Base64: |
           #!/bin/bash
           set -euo pipefail
-          dnf install -y docker python3 awscli2
+          dnf install -y docker python3 awscli-2
           systemctl enable --now docker amazon-ssm-agent
           install -d -m 700 /opt/cheppu
           install -d /usr/local/lib/docker/cli-plugins
