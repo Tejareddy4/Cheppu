@@ -194,10 +194,8 @@ def kb_doc(source: str, _: dict = Depends(auth.require_admin)):
     return {"source": source, "chunks": store.kb_chunks(source)}
 
 
-@router.post("/kb")
-def kb_upload(file: UploadFile | None = File(None), name: str = Form(""), text: str = Form(""), _: dict = Depends(auth.require_admin)):
-    """Add or replace a document: a .pdf / .md / .txt file, or pasted text with a name."""
-    _need_kb()
+def read_upload(file: UploadFile | None, name: str, text: str) -> tuple[str, str]:
+    """(name, text) from an uploaded .pdf / .md / .txt, or the pasted text."""
     if file is not None and file.filename:
         raw = file.file.read(MAX_PDF + 1)
         if len(raw) > MAX_PDF:
@@ -209,7 +207,14 @@ def kb_upload(file: UploadFile | None = File(None), name: str = Form(""), text: 
         else:
             text = raw.decode("utf-8", errors="replace")
         name = name.strip() or file.filename
-    name, text = name.strip(), text.strip()
+    return name.strip(), text.strip()
+
+
+@router.post("/kb")
+def kb_upload(file: UploadFile | None = File(None), name: str = Form(""), text: str = Form(""), _: dict = Depends(auth.require_admin)):
+    """Add or replace a document: a .pdf / .md / .txt file, or pasted text with a name."""
+    _need_kb()
+    name, text = read_upload(file, name, text)
     if not name or not text:
         raise HTTPException(400, "No text found. Scanned PDFs need a text layer; paste the text instead.")
     try:
@@ -346,10 +351,11 @@ def calls(days: int = 30, _: dict = Depends(auth.require_admin)):
     titles = {k: v.get("title_en", k) for k, v in config.REQUEST_TYPES.items()}
     durs = [r[2] for r in inbound if r[2]]
     groups: dict[str, dict] = {}
-    for at, channel, lang, q, ok in qs:  # newest first, so `example` is the latest wording
-        g = groups.setdefault(_norm(q), {"question": q, "count": 0, "answered": 0, "channels": set(), "last_at": at})
+    for at, channel, lang, q, ok, *_, answer in qs:  # newest first, so `question` is the latest wording
+        g = groups.setdefault(_norm(q), {"question": q, "count": 0, "answered": 0, "resolved": 0, "channels": set(), "last_at": at})
         g["count"] += 1
         g["answered"] += ok
+        g["resolved"] += 1 if answer and not ok else 0
         g["channels"].add(channel or "web")
     top = sorted(groups.values(), key=lambda g: (-g["count"], -g["last_at"]))[:25]
     for g in top:
@@ -372,5 +378,37 @@ def calls(days: int = 30, _: dict = Depends(auth.require_admin)):
         "outbound_status": count(Counter(r[1] for r in outbound)),
         "outbound_outcomes": count(Counter(r[2] for r in outbound if r[2])),
         "top_questions": top,
-        "unanswered": [{"at": at, "channel": ch or "web", "lang": lang, "question": q} for at, ch, lang, q, ok in qs if not ok][:50],
+        "unanswered": [{"at": at, "channel": ch or "web", "lang": lang, "question": q, "campaign_id": camp, "call_id": call}
+                       for at, ch, lang, q, ok, camp, call, answer in qs if not ok and not answer][:50],
     }
+
+
+class AnswerIn(BaseModel):
+    question: str
+    answer: str
+    call_back: bool = False
+
+
+@router.post("/questions/answer")
+def answer_question(body: AnswerIn, _: dict = Depends(auth.require_admin)):
+    """An admin answers a question Cheppu could not: it goes into the knowledge base (and the FAQ of any campaign it was asked in),
+    so the agents answer it from now on; with call_back, the citizens who asked on a campaign call are called again with the answer."""
+    from app.services import campaigns
+
+    q, a = body.question.strip()[:300], body.answer.strip()[:1000]
+    if not q or not a:
+        raise HTTPException(400, "question and answer are required")
+    if store.PG and config.GEMINI_API_KEY:
+        try:
+            rag.ingest(f"faq: {q[:80]}", f"Question: {q}\n\nAnswer: {a}")
+        except Exception as e:
+            raise HTTPException(502, f"Could not add it to the knowledge base: {e}") from e
+    asked = store.resolve_question(q, a)
+    called = 0
+    for camp_id in {c for c, _ in asked if c}:
+        c = campaigns.get(camp_id, calls=False)
+        if c and not any(_norm(x["q"]) == _norm(q) for x in c["faq"]):
+            campaigns.save_faq(camp_id, c["details"], [*c["faq"], {"q": q, "a": a}])
+    if body.call_back:
+        called = sum(campaigns.follow_up(call, q, a) for _, call in asked if call)
+    return {"resolved": len(asked), "called_back": called}

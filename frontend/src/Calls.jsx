@@ -1,26 +1,42 @@
 import { useEffect, useState } from 'react';
-import { api, useTask, Status, DayBars, BarList, fmt, LANG_EN } from './Admin.jsx';
+import { api, json, useTask, Status, DayBars, BarList, fmt, LANG_EN } from './Admin.jsx';
 
 // Calls dashboard: inbound phone-agent calls, outbound campaign calls, and what citizens asked (web, phone) and whether Cheppu could answer.
 const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
 const secs = (s) => (s == null ? '–' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
 
-// An answer typed here goes into the knowledge base, so the agent can answer the same question next time.
-function TeachAnswer({ question, onDone }) {
+// The answer goes into the knowledge base (and the campaign FAQ it was asked in), so every agent answers it from now on.
+// "Suggest" looks for it in the documents first; "call back" phones the citizen who asked on a campaign call.
+function TeachAnswer({ question, canCallBack, onDone }) {
   const [text, setText] = useState('');
+  const [callBack, setCallBack] = useState(canCallBack);
+  const [note, setNote] = useState('');
   const t = useTask();
+  const suggest = () => t.run('Searching documents…', async () => {
+    const r = await api('/kb/search', json('POST', { query: question, lang: 'en-IN', answer: true }));
+    const known = r.answer && !/do not (know|have)/i.test(r.answer);
+    if (known) setText(r.answer);
+    setNote(known ? `Found in: ${[...new Set(r.hits.map((h) => h.source))].slice(0, 3).join(', ')}. Check it before saving.` : 'Not found in the documents. Type the answer.');
+  });
   const save = (e) => {
     e.preventDefault();
-    const body = new FormData();
-    body.set('name', `faq: ${question.slice(0, 80)}`);
-    body.set('text', `Question: ${question}\n\nAnswer: ${text.trim()}`);
-    t.run('Adding to knowledge base…', async () => { await api('/kb', { method: 'POST', body }); onDone(); });
+    t.run('Saving…', async () => {
+      const r = await api('/questions/answer', json('POST', { question, answer: text, call_back: callBack }));
+      onDone(r);
+    });
   };
   return (
-    <form className="adm-row" onSubmit={save}>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type the correct answer" required aria-label={`Answer for: ${question}`} />
-      <button className="adm-primary" disabled={!!t.busy}>Add to knowledge base</button>
-      <Status {...t} />
+    <form className="adm-teach" onSubmit={save}>
+      <div className="adm-row">
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type the correct answer" required aria-label={`Answer for: ${question}`} />
+        <button type="button" onClick={suggest} disabled={!!t.busy}>Suggest from documents</button>
+      </div>
+      {note && <small className="adm-msg">{note}</small>}
+      <div className="adm-row">
+        {canCallBack && <label><input type="checkbox" checked={callBack} onChange={(e) => setCallBack(e.target.checked)} /> Call the citizen back with this answer</label>}
+        <button className="adm-primary" disabled={!!t.busy}>Save answer</button>
+        <Status {...t} />
+      </div>
     </form>
   );
 }
@@ -35,16 +51,44 @@ function Questions({ rows, onTaught }) {
         <tbody>
           {rows.map((q) => (
             <tr key={q.question}>
-              <td>{q.question}{open === q.question && <TeachAnswer question={q.question} onDone={() => { setOpen(null); onTaught(); }} />}</td>
+              <td>{q.question}{open === q.question && <TeachAnswer question={q.question} canCallBack={false} onDone={() => { setOpen(null); onTaught(); }} />}</td>
               <td>{fmt(q.count)}</td>
-              <td><span className={`adm-pill st-${q.answered === q.count ? 'good' : q.answered ? 'warning' : 'critical'}`}>{pct(q.answered, q.count)}</span></td>
+              <td><span className={`adm-pill st-${q.answered === q.count ? 'good' : q.answered ? 'warning' : 'critical'}`}>{pct(q.answered, q.count)}</span>{q.resolved > 0 && <small> · {q.resolved} answered later</small>}</td>
               <td>{q.channels.join(', ')}</td>
-              <td>{q.answered < q.count && <button onClick={() => setOpen(open === q.question ? null : q.question)}>{open === q.question ? 'Cancel' : 'Teach answer'}</button>}</td>
+              <td>{q.answered + q.resolved < q.count && <button onClick={() => setOpen(open === q.question ? null : q.question)}>{open === q.question ? 'Cancel' : 'Teach answer'}</button>}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {!rows.length && <p className="adm-msg">No questions yet. Questions from the app and the phone line show here.</p>}
+    </div>
+  );
+}
+
+function Unanswered({ rows, onDone }) {
+  const [open, setOpen] = useState(null);
+  const [msg, setMsg] = useState('');
+  const done = (r) => { setOpen(null); setMsg(`Saved. ${r.resolved} asking${r.resolved === 1 ? '' : 's'} resolved${r.called_back ? `, ${r.called_back} call-back${r.called_back > 1 ? 's' : ''} queued` : ''}.`); onDone(); };
+  return (
+    <div className="adm-card adm-scroll">
+      <h3>Questions waiting for an answer</h3>
+      <p className="adm-msg">Questions the agents could not answer, from the app, the help line and campaign calls. Answer once: every agent learns it.</p>
+      {msg && <p className="adm-msg" role="status">{msg}</p>}
+      <table className="adm-table">
+        <thead><tr><th>When</th><th>Question</th><th>Channel</th><th>Language</th><th /></tr></thead>
+        <tbody>
+          {rows.map((u, i) => (
+            <tr key={i}>
+              <td>{new Date(u.at * 1000).toLocaleString()}</td>
+              <td>{u.question}{open === i && <TeachAnswer question={u.question} canCallBack={!!u.call_id} onDone={done} />}</td>
+              <td>{u.channel}</td>
+              <td>{LANG_EN[u.lang] || u.lang || '–'}</td>
+              <td><button onClick={() => setOpen(open === i ? null : i)}>{open === i ? 'Cancel' : 'Answer'}</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <p className="adm-msg">Nothing waiting. Every question was answered.</p>}
     </div>
   );
 }
@@ -62,7 +106,7 @@ export default function Calls() {
     ['Avg call length', secs(T.avg_duration), `${fmt(T.handoff)} handed to office`],
     ['Outbound calls', fmt(T.outbound), `${fmt(T.outbound_reached)} reached`],
     ['Questions asked', fmt(T.questions), `${pct(T.answered, T.questions)} answered`],
-    ['Not answered', fmt(T.questions - T.answered), 'teach answers below'],
+    ['Waiting for answer', fmt(s.unanswered.length), 'answer below'],
   ];
   return (
     <>
@@ -89,18 +133,7 @@ export default function Calls() {
         <div className="adm-card"><BarList title="Outbound: result" rows={s.outbound_outcomes} /></div>
       </div>
       <Questions rows={s.top_questions} onTaught={load} />
-      <div className="adm-card adm-scroll">
-        <h3>Recent questions Cheppu could not answer</h3>
-        <table className="adm-table">
-          <thead><tr><th>When</th><th>Question</th><th>Channel</th><th>Language</th></tr></thead>
-          <tbody>
-            {s.unanswered.map((u, i) => (
-              <tr key={i}><td>{new Date(u.at * 1000).toLocaleString()}</td><td>{u.question}</td><td>{u.channel}</td><td>{LANG_EN[u.lang] || u.lang}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        {!s.unanswered.length && <p className="adm-msg">Every question was answered.</p>}
-      </div>
+      <Unanswered rows={s.unanswered} onDone={load} />
     </>
   );
 }

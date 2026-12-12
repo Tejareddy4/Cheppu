@@ -54,7 +54,8 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE INDEX IF NOT EXISTS doc_chunks_embedding ON doc_chunks USING hnsw (embedding vector_cosine_ops)",
 ]
 _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
-                ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"),
+                ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
+                ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
 
@@ -388,14 +389,23 @@ def get_call(cid: str) -> dict | None:
 
 # ---- citizen questions -------------------------------------------------------
 
-def log_question(channel: str, lang: str, question: str, answered: bool) -> None:
+def log_question(channel: str, lang: str, question: str, answered: bool, campaign_id: str | None = None, call_id: str | None = None) -> None:
     if question.strip():
-        _run("INSERT INTO questions (at, channel, lang, question, answered) VALUES (?,?,?,?,?)",
-             (time.time(), channel, lang, question.strip()[:500], int(answered)))
+        _run("INSERT INTO questions (at, channel, lang, question, answered, campaign_id, call_id) VALUES (?,?,?,?,?,?,?)",
+             (time.time(), channel, lang, question.strip()[:500], int(answered), campaign_id, call_id))
 
 
 def questions_since(since: float) -> list[tuple]:
-    return _run("SELECT at, channel, lang, question, answered FROM questions WHERE at>=? ORDER BY at DESC", (since,), fetch=True)
+    """(at, channel, lang, question, answered, campaign_id, call_id, answer); `answer` is set once an admin resolved it."""
+    return _run("SELECT at, channel, lang, question, answered, campaign_id, call_id, answer FROM questions WHERE at>=? ORDER BY at DESC",
+                (since,), fetch=True)
+
+
+def resolve_question(question: str, answer: str) -> list[tuple]:
+    """Mark every open asking of this exact question answered; returns their (campaign_id, call_id)."""
+    rows = _run("SELECT campaign_id, call_id FROM questions WHERE question=? AND answered=0 AND answer IS NULL", (question,), fetch=True)
+    _run("UPDATE questions SET answer=? WHERE question=? AND answered=0 AND answer IS NULL", (answer, question))
+    return rows
 
 
 def calls_since(since: float) -> dict:

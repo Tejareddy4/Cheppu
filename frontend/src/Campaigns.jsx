@@ -64,14 +64,33 @@ function EventFaq({ c, onSaved }) {
     setFaq([...r.faq, ...faq.filter((x) => !asked.has(x.q))]); // keep questions the admin added by hand
   });
   const save = () => task.run('Saving…', async () => onSaved(await api(`/campaigns/${c.id}/faq`, json('PUT', { details: d, faq }))));
+  const [missing, setMissing] = useState([]);
+  const fromDoc = (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const body = new FormData();
+    body.set('file', file);
+    task.run('Reading the document…', async () => {
+      const r = await api(`/campaigns/${c.id}/faq/from-document`, { method: 'POST', body });
+      setD({ ...d, ...Object.fromEntries(Object.entries(r.details).filter(([, v]) => v)) });
+      const asked = new Set(r.faq.map((x) => x.q));
+      setFaq([...r.faq, ...faq.filter((x) => !asked.has(x.q))]);
+      setMissing(r.missing.filter((k) => !d[k]));
+    });
+  };
   const row = (i, k) => (e) => setFaq(faq.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)));
   return (
     <div className="adm-card">
       <h3>Event details and FAQ</h3>
       <p className="adm-msg">Citizens may ask questions back during the call. Fill in the details, draft the FAQ, edit it, then save. The agent answers only from this FAQ.</p>
+      <label className="adm-field">Upload the meeting notice or minutes (.pdf, .txt): the details and FAQ fill in from it
+        <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" onChange={fromDoc} disabled={!!task.busy} />
+      </label>
+      {missing.length > 0 && <p className="adm-card adm-warn" role="status">The document does not say: {missing.map((k) => DETAILS.find((x) => x[0] === k)[1].toLowerCase()).join(', ')}. Citizens often ask this. Fill in the highlighted boxes, then draft the FAQ again.</p>}
       <div className="adm-grid2">
         {DETAILS.map(([k, label, ph]) => (
-          <label key={k} className="adm-field">{label}<input value={d[k] || ''} onChange={(e) => setD({ ...d, [k]: e.target.value })} placeholder={ph} maxLength={500} /></label>
+          <label key={k} className={`adm-field ${missing.includes(k) && !d[k] ? 'adm-missing' : ''}`}>{label}<input value={d[k] || ''} onChange={(e) => setD({ ...d, [k]: e.target.value })} placeholder={ph} maxLength={500} /></label>
         ))}
       </div>
       <div className="adm-row"><button onClick={draft} disabled={!!task.busy}>Draft FAQ from details</button></div>

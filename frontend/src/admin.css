@@ -103,3 +103,7 @@
   .adm-grid2{grid-template-columns:1fr}
   .adm-keyrow{grid-template-columns:1fr}
 }
+
+.adm-teach { display: grid; gap: .4rem; margin-top: .5rem; }
+.adm-teach input:not([type="checkbox"]) { flex: 1; min-width: 14rem; }
+.adm-missing input { outline: 2px solid #f79009; background: #fffaeb; }
