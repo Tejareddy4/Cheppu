@@ -10,7 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import ai, auth, cases, eligibility, notices, office, rag, service_forms, store, templates
+from app.services import admin_chat, ai, auth, cases, eligibility, notices, office, rag, service_forms, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
@@ -151,6 +151,21 @@ def submissions(mobile: str | None = None, _: dict = Depends(auth.require_admin)
     for r in rows:
         r["documents"] = documents("en-IN", r["request_type"])  # the checklist to tick missing documents from
     return rows
+
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=2, max_length=600)
+
+
+@router.post("/chat")
+def chat(body: ChatIn, _: dict = Depends(auth.require_admin)):
+    """The assistant in the admin panel: RAG over this office's own records (submissions, WhatsApp
+    chats, calls) plus the knowledge base, with exact counts from SQL. See services/admin_chat.py."""
+    try:
+        return admin_chat.ask(body.question.strip())
+    except Exception as e:
+        log.warning("admin chat failed: %s", e)
+        raise HTTPException(502, "the assistant could not answer just now; try again") from e
 
 
 @router.get("/submissions/{key}/pdf")

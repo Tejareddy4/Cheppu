@@ -188,3 +188,24 @@ body{margin:0;background:#f3ece0}
 .adm:has(.adm-drawer) .adm-dictate{right:auto;left:20px;z-index:60}
 @media(max-width:760px){.adm:has(.adm-drawer) .adm-dictate{left:14px;bottom:80px}}
 @media(prefers-reduced-motion:reduce){.adm *{animation:none!important;transition:none!important}}
+
+/* office assistant chat (components/AdminChat.jsx) */
+.adm-chat-fab{position:fixed;right:20px;bottom:84px;z-index:45;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;padding:0;background:#e8a317;color:#1d1612;box-shadow:0 8px 28px rgb(29 22 18 / .35)}
+.adm-chat-fab:hover{background:#f6d98f}
+.adm-chat{position:fixed;right:20px;bottom:148px;z-index:46;width:min(420px,calc(100vw - 40px));max-height:min(540px,calc(100dvh - 200px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 40px rgb(29 22 18 / .28)}
+.adm-chat header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#1d1612;color:#f3ece0;border-radius:0}
+.adm-chat header small{display:block;color:#c9b8a2;font-weight:400}
+.adm-chat header button{padding:6px;background:#33281f;color:#f3ece0}
+.adm-chat-log{flex:1;min-height:120px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.adm-chat-msg{max-width:88%;padding:8px 12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}
+.adm-chat-msg.me{align-self:flex-end;background:#1f4e45;color:#fff}
+.adm-chat-msg.bot{align-self:flex-start;background:var(--fill)}
+.adm-chat-msg.bot.error{background:#f8e3e1}
+.adm-chat-msg small{display:block;margin-top:4px;font-weight:400;opacity:.75}
+.adm-chat-msg.typing{color:var(--ink-2);font-style:italic;background:none}
+.adm-chat-chip{align-self:flex-start;border-radius:999px;padding:6px 12px;background:var(--brand-soft);color:var(--ink);font-weight:400;text-align:left}
+.adm-chat-chip:hover{background:#d7e5d7}
+.adm-chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.adm-chat textarea{flex:1;min-width:0;resize:none;background:var(--surface);color:var(--ink)}
+.adm-chat form button{display:flex;align-items:center;gap:6px;border-radius:10px;background:#e8a317;color:#1d1612;font-weight:600}
+.adm-chat form button:disabled{background:var(--fill);color:var(--ink-2)}

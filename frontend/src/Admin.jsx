@@ -15,6 +15,7 @@ import { Citizens } from './AdminCitizens.jsx';
 import { KnowledgeBase } from './AdminKnowledge.jsx';
 import { navigate, usePath } from './router.js';
 import { Dictate } from './voice.jsx';
+import AdminChat from './components/AdminChat.jsx';
 
 export const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
 export const WA_STATUS = { sent: 'good', delivered: 'good', read: 'good', failed: 'critical', error: 'critical', pending: 'neutral', skipped: 'neutral' };
@@ -618,6 +619,7 @@ export default function Admin() {
         <div className="adm-me"><small title={me?.email}>{me?.email}</small><button onClick={out}>Sign out</button></div>
       </nav>
       <main className="adm-main" key={tab}><Page go={go} /><Dictate /></main>
+      <AdminChat />
     </div>
   );
 }
