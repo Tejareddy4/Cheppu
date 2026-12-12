@@ -4,7 +4,53 @@ import { ask } from './components/Confirm.jsx';
 
 /* ---------- services: who can apply ---------- */
 
+const FIELD_KINDS = { free: 'Any answer', name: 'Name', number: 'Number', phone: 'Phone' }; // backend service_forms.KINDS
+
+// The questions a service asks, in order, with its office and documents. Web, phone and WhatsApp ask the same ones.
+function FormSetup({ s }) {
+  const ids = (form) => ({ ...form, fields: form.fields.map((f) => ({ ...f, id: f.key })), documents: form.documents.join('\n') });
+  const [d, setD] = useState(() => ids(s.form));
+  const [said, setSaid] = useState('');
+  const task = useTask();
+  const put = (x) => { setSaid(''); setD({ ...d, ...x }); };
+  const take = (form, words) => { Object.assign(s, { form }); setD(ids(form)); setSaid(words); }; // s keeps it for the next time this opens
+  const set = (i, k) => (e) => put({ fields: d.fields.map((f, j) => (j === i ? { ...f, [k]: e.target.value } : f)) });
+  const move = (i, by) => { const fields = [...d.fields]; fields.splice(i + by, 0, fields.splice(i, 1)[0]); put({ fields }); };
+  const save = (e) => {
+    e.preventDefault();
+    const body = { office: d.office, documents: d.documents.split('\n').filter((x) => x.trim()), fields: d.fields.map(({ key, label, question, kind, example }) => ({ key, label, question, kind, example })) };
+    task.run('Saving and translating…', async () => take(await api(`/services/${s.key}/form`, json('PUT', body)), 'Saved. The website, phone and WhatsApp use it now.'));
+  };
+  const reset = async () => {
+    if (!(await ask({ title: 'Original questions', message: `Put back the original questions, office and documents of "${s.title}"? Your changes are lost.`, confirmLabel: 'Put back' }))) return;
+    task.run('Putting back…', async () => take(await api(`/services/${s.key}/form`, { method: 'DELETE' }), 'Original questions are back.'));
+  };
+  return (
+    <form className="adm-stack" onSubmit={save}>
+      <div className="adm-scroll"><table className="adm-table adm-fields">
+        <thead><tr><th>Order</th><th>Field</th><th>Question asked</th><th>Answer</th><th>Example</th><th /></tr></thead>
+        <tbody>{d.fields.map((f, i) => (
+          <tr key={f.id}>
+            <td><div className="adm-order"><button type="button" disabled={i < 2} aria-label={`Ask ${f.label} earlier`} onClick={() => move(i, -1)}>↑</button><button type="button" disabled={!i || i === d.fields.length - 1} aria-label={`Ask ${f.label} later`} onClick={() => move(i, 1)}>↓</button></div></td>
+            <td><input type="text" value={f.label} onChange={set(i, 'label')} maxLength={120} required aria-label="Field name" /></td>
+            <td><textarea rows={2} value={f.question} onChange={set(i, 'question')} maxLength={300} required aria-label={`Question for ${f.label}`} /></td>
+            <td><select value={f.kind} disabled={f.fixed} onChange={set(i, 'kind')} aria-label={`Answer kind of ${f.label}`}>{f.kind === 'place' && <option value="place">Place</option>}{Object.entries(FIELD_KINDS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></td>
+            <td><input type="text" value={f.example} onChange={set(i, 'example')} maxLength={200} aria-label={`Example for ${f.label}`} /></td>
+            <td>{f.fixed ? <small className="adm-msg">In the letter</small> : <button type="button" className="adm-x" aria-label={`Remove ${f.label || 'field'}`} onClick={() => put({ fields: d.fields.filter((_, j) => j !== i) })}>✕</button>}</td>
+          </tr>))}</tbody>
+      </table></div>
+      <div className="adm-row"><button type="button" onClick={() => put({ fields: [...d.fields, { id: crypto.randomUUID(), key: '', label: '', question: '', kind: 'free', example: '' }] })}>Add a question</button></div>
+      <label className="adm-field">Office the letter goes to<input type="text" value={d.office} onChange={(e) => put({ office: e.target.value })} required /></label>
+      <label className="adm-field">Documents to bring, one per line<textarea rows={4} value={d.documents} onChange={(e) => put({ documents: e.target.value })} /></label>
+      <small className="adm-msg">“(SAMPLE - verify before use)” marks a line nobody has confirmed. Delete those words once your office confirms it. New wording is translated into every language.</small>
+      <div className="adm-row"><button className="adm-primary" disabled={!!task.busy}>Save form</button>{d.changed && <button type="button" disabled={!!task.busy} onClick={reset}>Put back the original</button>}
+        {said && <span className="adm-msg" role="status">{said}</span>}<Status {...task} /></div>
+    </form>
+  );
+}
+
 function ServiceCard({ s }) {
+  const [setup, setSetup] = useState(false);
   const start = Object.fromEntries(s.limits.map((l) => [l.key, String(l.value)]));
   const [v, setV] = useState(start);
   const [saved, setSaved] = useState(start);
@@ -18,10 +64,9 @@ function ServiceCard({ s }) {
     });
   };
   return (
-    <form className="adm-card" onSubmit={save}>
+    <div className="adm-card"><form className="adm-stack" onSubmit={save}>
       <div className="adm-row"><h3 className="adm-grow">{s.title}</h3><a href={`/services/${s.key}`} target="_blank" rel="noreferrer">Public page</a></div>
       <p className="adm-msg">{s.about}</p>
-      <p className="adm-msg">Office: {s.office}</p>
       {!s.limits.length && !s.questions.length && <p className="adm-msg">Anyone can apply: no eligibility questions.</p>}
       {!!s.limits.length && (
         <>
@@ -34,6 +79,8 @@ function ServiceCard({ s }) {
       {!!s.questions.length && <details><summary>Questions asked before applying ({s.questions.length})</summary><ol>{s.questions.map((q) => <li key={q}>{q}</li>)}</ol></details>}
       {!!s.sources.length && <details><summary>Where the rules come from{s.verified_on && `, checked ${s.verified_on}`}</summary><ul>{s.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}</ul></details>}
     </form>
+      <details onToggle={(e) => setSetup(e.currentTarget.open)}><summary><b>Form: questions, office and documents</b></summary>{setup && <FormSetup s={s} />}</details>
+    </div>
   );
 }
 
@@ -44,8 +91,8 @@ export function Services() {
   return (
     <>
       <div className="adm-toolbar"><h2>Services</h2><Status {...task} /></div>
-      <p className="adm-msg">Cheppu checks these limits before anyone applies, on the website, the phone line and WhatsApp. When the government changes an age or income limit, change it here: it applies at once.</p>
-      <div className="adm-grid2">{list?.map((s) => <ServiceCard key={s.key} s={s} />)}</div>
+      <p className="adm-msg">Cheppu checks these limits before anyone applies, on the website, the phone line and WhatsApp. When the government changes an age or income limit, change it here: it applies at once. Open a form to change what Cheppu asks.</p>
+      <div className="adm-stack">{list?.map((s) => <ServiceCard key={s.key} s={s} />)}</div>
     </>
   );
 }

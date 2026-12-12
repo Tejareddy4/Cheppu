@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.api import admin, agent, avatar, campaigns, desk, forms, letter, live, public, session, voice, whatsapp_chat
-from app.services import ai, auth, form_agent, notices, rag, templates
+from app.services import ai, auth, evolution, form_agent, notices, office, rag, service_forms, store, templates
 from app.services import campaigns as campaign_jobs
 
 logging.basicConfig(level=logging.INFO)
@@ -28,6 +28,12 @@ app.include_router(desk.router)
 app.include_router(whatsapp_chat.router)
 app.include_router(campaigns.router)
 ai.load()  # admin model/key overrides from the DB
+office.load()  # WhatsApp server and help line from /admin Settings
+service_forms.load_all()  # questions, offices and documents changed in /admin Services
+try:
+    store.fix_mobiles()
+except Exception as e:  # DB down: tried again at the next start
+    logging.getLogger("cheppu").warning("mobile clean-up skipped: %s", e)
 templates.load_all()  # admin-uploaded forms become voice request types
 notices.seed()
 rag.sync_later()  # eligibility, checklists and notices answer free questions
@@ -44,7 +50,7 @@ if config.FORMS_AUTOSCAN:
 @app.get("/api/health")
 def health():
     return {"ok": True, "mock": config.MOCK_MODE, "llm": config.USE_LLM, "provider": config.LLM_PROVIDER or None, "sarvam": config.USE_SARVAM and config.sarvam_ok,
-            "db": "neon" if config.DATABASE_URL else "sqlite", "whatsapp": bool(config.WHATSAPP_TOKEN and config.WHATSAPP_PHONE_ID), "phone_agent": bool(config.AGENT_TOKEN)}
+            "db": "neon" if config.DATABASE_URL else "sqlite", "whatsapp": evolution.enabled() or bool(config.WHATSAPP_TOKEN and config.WHATSAPP_PHONE_ID), "phone_agent": bool(config.AGENT_TOKEN)}
 
 
 _warmed = [0.0]
@@ -62,7 +68,7 @@ def warm():
     _warmed[0] = time.time()
 
     def go():
-        from app.services import http, store
+        from app.services import http
 
         try:
             store.ping()

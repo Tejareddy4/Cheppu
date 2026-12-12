@@ -3,6 +3,7 @@
 Neon Postgres when DATABASE_URL is set, else local SQLite (no RAG). JSON is stored as text in both.
 """
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -49,6 +50,9 @@ _SCHEMA = [
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
     # What people want to know from government: notifications, orders (G.O.s), eligibility, grievance routes, guides.
     "CREATE TABLE IF NOT EXISTS notices (id TEXT PRIMARY KEY, data TEXT NOT NULL, created {real} NOT NULL)",
+    # What was done on a request, by whom: received, forwarded, updated, status.
+    "CREATE TABLE IF NOT EXISTS case_events (id TEXT PRIMARY KEY, submission_key TEXT NOT NULL, at {real} NOT NULL, kind TEXT NOT NULL, by_email TEXT, detail TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS case_events_key ON case_events (submission_key)",
     # Admin meeting notices: saved here and indexed into the knowledge base (doc_chunks) as one document each.
     "CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, "
     "date TEXT NOT NULL, time TEXT NOT NULL, agenda {json}, created {real} NOT NULL)",
@@ -62,7 +66,8 @@ _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{b
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
-                ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT"), ("submissions", "eligibility", "TEXT")]
+                ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT"), ("submissions", "eligibility", "TEXT"),
+                ("submissions", "department", "TEXT"), ("submissions", "assignee", "TEXT"), ("submissions", "priority", "TEXT"), ("submissions", "due_at", "{real}")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
 REASONS = ("missing_documents", "not_eligible", "wrong_details", "duplicate", "other")  # why a request was rejected
 
@@ -136,6 +141,32 @@ def _bytes(v) -> bytes | None:
     return bytes(v) if v is not None else None  # psycopg returns memoryview for BYTEA
 
 
+# ---- mobile numbers -------------------------------------------------------
+
+def mobile10(raw: str | None) -> str | None:
+    """One form for every way a number is written: '98480 12345', '+91 98480-12345', '09848012345', '౯౮౪౮౦౧౨౩౪౫'.
+    None when it is not an Indian mobile."""
+    d = "".join(str(int(ch)) for ch in raw or "" if ch.isdecimal()).lstrip("0")
+    if len(d) == 12 and d.startswith("91"):
+        d = d[2:]
+    return d if re.fullmatch(r"[6-9]\d{9}", d) else None
+
+
+def _mobile(raw: str | None) -> str | None:
+    """What is stored and searched: the 10 digits, or the text as given when it is not a mobile (nothing is lost)."""
+    return mobile10(raw) or (raw or "").strip() or None
+
+
+def fix_mobiles() -> None:
+    """Once per database: rows saved before numbers were stored as 10 digits."""
+    if get_setting("mobiles_fixed"):
+        return
+    for key, mobile in _run("SELECT session_id, mobile FROM submissions WHERE mobile IS NOT NULL", fetch=True):
+        if (m := _mobile(mobile)) != mobile:
+            _run("UPDATE submissions SET mobile=? WHERE session_id=?", (m, key))
+    set_setting("mobiles_fixed", True)
+
+
 # ---- sessions -----------------------------------------------------------
 
 def ping() -> None:
@@ -157,6 +188,7 @@ def delete(sid: str, submissions: bool = False) -> None:
     _run("DELETE FROM sessions WHERE id=?", (sid,))
     if submissions:
         _run("DELETE FROM submissions WHERE session_id LIKE ?", (sid + ":%",))
+        _run("DELETE FROM case_events WHERE submission_key LIKE ?", (sid + ":%",))
     for p in PDF_DIR.glob(f"{sid}*.pdf"):
         p.unlink(missing_ok=True)
 
@@ -169,7 +201,7 @@ def add_submission(sid: str, lang: str, rtype: str, mobile: str | None, fields: 
     rows = _run(
         "INSERT INTO submissions (session_id, lang, request_type, mobile, fields, letter, office, channel, member_id, pdf, eligibility) VALUES (?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT (session_id) DO NOTHING RETURNING session_id",
-        (sid, lang, rtype, mobile, json.dumps(fields, ensure_ascii=False), json.dumps(letter, ensure_ascii=False), office, channel, member_id, pdf,
+        (sid, lang, rtype, _mobile(mobile), json.dumps(fields, ensure_ascii=False), json.dumps(letter, ensure_ascii=False), office, channel, member_id, pdf,
          json.dumps(eligibility, ensure_ascii=False) if eligibility else None),
         fetch=True,
     )
@@ -185,7 +217,7 @@ def set_whatsapp(sid: str, status: str, error: str | None = None) -> None:
 
 
 _SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
-             "status", "status_note", "status_at", "reason", "missing_docs", "eligibility", "fields")
+             "status", "status_note", "status_at", "reason", "missing_docs", "eligibility", "department", "assignee", "priority", "due_at", "fields")
 
 
 def ref(key: str) -> str:
@@ -201,6 +233,7 @@ def _sub(r) -> dict:
     d["status"] = d["status"] or "received"
     d["missing_docs"] = json.loads(d["missing_docs"]) if d["missing_docs"] else []
     d["eligibility"] = json.loads(d["eligibility"]) if d["eligibility"] else None
+    d["priority"] = d["priority"] or "normal"
     d["ref"] = ref(d["id"])
     d["fields"] = d["fields"] if isinstance(d["fields"], dict) else json.loads(d["fields"] or "{}")
     return d
@@ -211,8 +244,10 @@ def get_submissions(sid: str) -> list[dict]:
     return [_sub(r) for r in rows]
 
 
-def list_submissions(mobile: str | None = None, limit: int = 200, with_letter: bool = False) -> list[dict]:
-    where, args = ("WHERE mobile=?", (mobile,)) if mobile else ("", ())
+def list_submissions(mobile: str | None = None, limit: int = 200, with_letter: bool = False, open_only: bool = False) -> list[dict]:
+    where, args = ("WHERE mobile=?", (_mobile(mobile),)) if mobile else ("", ())
+    if open_only:
+        where = f"{where} {'AND' if where else 'WHERE'} (status IS NULL OR status IN ('received', 'in_progress'))"
     cols = f"{', '.join(_SUB_COLS[1:])}{', letter' if with_letter else ''}"
     rows = _run(f"SELECT session_id, {cols} FROM submissions {where} ORDER BY created_at DESC LIMIT ?", (*args, limit), fetch=True)
     return [_with_letter(_sub(r), r) if with_letter else _sub(r) for r in rows]
@@ -225,6 +260,22 @@ def set_status(key: str, status: str, note: str | None, reason: str | None = Non
                 (status, note, time.time(), reason if rejected else None,
                  json.dumps(missing_docs, ensure_ascii=False) if rejected and missing_docs else None, key), fetch=True)
     return bool(rows)
+
+
+def set_case(key: str, **cols) -> None:
+    """cols: department, assignee, priority, due_at."""
+    _run(f"UPDATE submissions SET {', '.join(f'{k}=?' for k in cols)} WHERE session_id=?", (*cols.values(), key))
+
+
+def add_event(key: str, kind: str, by: str, detail: dict) -> None:
+    _run("INSERT INTO case_events (id, submission_key, at, kind, by_email, detail) VALUES (?,?,?,?,?,?)",
+         (uuid.uuid4().hex, key, time.time(), kind, by, json.dumps(detail, ensure_ascii=False)))
+
+
+def events(key: str) -> list[dict]:
+    """Oldest first."""
+    rows = _run("SELECT at, kind, by_email, detail FROM case_events WHERE submission_key=? ORDER BY at", (key,), fetch=True)
+    return [{"at": r[0], "kind": r[1], "by": r[2], "detail": json.loads(r[3])} for r in rows]
 
 
 def member_history(member_id: str) -> list[dict]:
@@ -255,8 +306,8 @@ def _with_letter(d: dict, row: tuple) -> dict:
     return d
 
 
-def set_submission_fields(key: str, fields: dict) -> None:
-    _run("UPDATE submissions SET fields=? WHERE session_id=?", (json.dumps(fields, ensure_ascii=False), key))
+def set_submission_fields(key: str, fields: dict, mobile: str | None = None) -> None:
+    _run("UPDATE submissions SET fields=?, mobile=COALESCE(?, mobile) WHERE session_id=?", (json.dumps(fields, ensure_ascii=False), _mobile(mobile), key))
 
 
 def set_submission_result(key: str, letter: dict, pdf: bytes | None = None) -> None:
@@ -291,6 +342,10 @@ def list_templates(active_only: bool = False) -> list[dict]:
     return [{"id": r[0], "title": r[1], "data": json.loads(r[2]), "active": bool(r[3]), "created_by": r[4], "created_at": r[5]} for r in rows]
 
 
+def template_titles() -> dict[str, str]:
+    return dict(_run("SELECT id, title FROM templates", fetch=True))
+
+
 def get_template(tid: str) -> dict | None:
     rows = _run("SELECT id, title, data, active, pdf FROM templates WHERE id=?", (tid,), fetch=True)
     if not rows:
@@ -306,12 +361,13 @@ def delete_template(tid: str) -> None:
 # ---- households: up to MAX_MEMBERS people per mobile -----------------------
 
 def members(mobile: str) -> list[dict]:
-    rows = _run("SELECT id, name, details FROM members WHERE mobile=? ORDER BY updated DESC", (mobile,), fetch=True)
+    rows = _run("SELECT id, name, details FROM members WHERE mobile=? ORDER BY updated DESC", (_mobile(mobile),), fetch=True)
     return [{"id": r[0], "name": r[1], "details": json.loads(r[2])} for r in rows]
 
 
 def save_member(mobile: str, member_id: str | None, name: str, details: dict) -> str | None:
     """Update a saved person, or add a new one. None when the number already has MAX_MEMBERS people."""
+    mobile = _mobile(mobile) or mobile
     if member_id:
         _run("UPDATE members SET name=?, details=?, updated=? WHERE id=? AND mobile=?",
              (name, json.dumps(details, ensure_ascii=False), time.time(), member_id, mobile))
