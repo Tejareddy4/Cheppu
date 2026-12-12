@@ -63,7 +63,8 @@ function Handling({ r, deps, task, onSaved }) {
 
 const told = (e) => {
   const d = e.detail;
-  if (e.kind === 'received') return `Received by ${d.channel}, sent to ${d.department}${d.danger ? '. The citizen reported immediate danger and was told to call 112' : ''}`;
+  if (e.kind === 'received' && d.danger) return `Received by ${d.channel}, sent to ${d.department}. The citizen reported immediate danger and was told to call 112`;
+  if (e.kind === 'received') return `Received by ${d.channel}, sent to ${d.department}`;
   if (e.kind === 'status') return [`Status: ${label(d.status)}`, d.reason && REASONS[d.reason], d.note].filter(Boolean).join('. ');
   return [d.department && `Forwarded to ${d.department}`, d.assignee != null && `Officer: ${d.assignee || 'none'}`, d.priority && `Priority: ${d.priority}`, d.due_at && `Due ${day(d.due_at)}`, d.note].filter(Boolean).join('. ');
 };
