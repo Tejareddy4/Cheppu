@@ -178,3 +178,21 @@ def test_admin_auth_required(client):
     for method, path in (("get", "/api/admin/campaigns"), ("post", "/api/admin/campaigns"), ("get", "/api/admin/campaigns/x"),
                          ("post", "/api/admin/campaigns/x/start"), ("post", "/api/admin/campaigns/x/pause"), ("post", "/api/admin/campaigns/x/numbers")):
         assert getattr(client, method)(path, **({"json": {}} if method == "post" else {})).status_code in (401, 403, 503), path
+
+
+def test_event_faq_is_drafted_saved_and_sent_to_the_agent(admin, monkeypatch):
+    c = make(admin)
+    details = {"who": "MPDO and the Sarpanch", "when": "Friday 20 December, 10 am", "where": "Panchayat office hall", "duration": "About 2 hours", "about": ""}
+    faq = admin.post(f"/api/admin/campaigns/{c['id']}/faq/draft", json={"details": details}).json()["faq"]
+    assert [x["a"] for x in faq] == ["MPDO and the Sarpanch", "Friday 20 December, 10 am", "Panchayat office hall", "About 2 hours"]  # empty details skipped
+    assert detail(admin, c["id"])["faq"] == []  # a draft is not saved
+    faq.append({"q": "Is there food?", "a": "Tea will be served."})
+    faq.append({"q": "  ", "a": "dropped: no question"})
+    saved = admin.put(f"/api/admin/campaigns/{c['id']}/faq", json={"details": details, "faq": faq}).json()
+    assert len(saved["faq"]) == 5 and saved["details"]["where"] == "Panchayat office hall"
+
+    seen = {}
+    monkeypatch.setattr(campaigns.http, "post", lambda url, **kw: seen.update(kw) or type("R", (), {"status_code": 200, "content": b"{}", "json": lambda s: {"attempt_id": "a"}})())
+    campaigns.place_call({"name": "Ramulu", "mobile": "9848012345", "token": "tok"}, campaigns.get(c["id"], calls=False))
+    sent = seen["json"]["app_config"]["agent_variables"]["faq"]
+    assert "Q: Where is it? What is the place or location?\nA: Panchayat office hall" in sent and "Tea will be served." in sent

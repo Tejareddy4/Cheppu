@@ -63,6 +63,25 @@ def add_numbers(cid: str, body: NumbersIn, _: dict = Depends(auth.require_admin)
     return {**_get(cid), **res}
 
 
+class FaqIn(BaseModel):
+    details: dict[str, str] = {}
+    faq: list[dict] = []
+
+
+@router.post("/admin/campaigns/{cid}/faq/draft")
+def draft_faq(cid: str, body: FaqIn, _: dict = Depends(auth.require_admin)):
+    """Questions and answers drafted from the event details; nothing is saved until PUT .../faq."""
+    _get(cid)
+    return {"faq": campaigns.draft_faq(body.details)}
+
+
+@router.put("/admin/campaigns/{cid}/faq")
+def save_faq(cid: str, body: FaqIn, _: dict = Depends(auth.require_admin)):
+    _get(cid)
+    campaigns.save_faq(cid, body.details, body.faq)
+    return _get(cid)
+
+
 @router.post("/admin/campaigns/{cid}/start")
 def start(cid: str, _: dict = Depends(auth.require_admin)):
     c = _get(cid)

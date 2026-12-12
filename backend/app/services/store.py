@@ -54,6 +54,7 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE INDEX IF NOT EXISTS doc_chunks_embedding ON doc_chunks USING hnsw (embedding vector_cosine_ops)",
 ]
 _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
+                ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
 

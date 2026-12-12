@@ -3,6 +3,7 @@
 Placement copies the Instant Outbound API shape used by the sibling CRM: POST apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds
 with X-API-Key; Sarvam answers {attempt_id} and later POSTs the result to the per-call webhook_config.url. Never log numbers or names.
 """
+import json
 import logging
 import re
 import secrets
@@ -109,18 +110,70 @@ def _counts(cid: str | None = None) -> dict[str, dict]:
 
 _COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by")
 
+# ---- event details and FAQ: what the agent answers when a citizen asks back ("what time?", "where?") ----
+
+DETAIL_KEYS = ("about", "who", "when", "where", "duration", "bring", "contact")
+_FAQ_FROM = {  # detail -> the questions citizens ask about it
+    "about": "What is this about? What will happen there?",
+    "who": "Who is coming? Who will be there?",
+    "when": "What is the date and time?",
+    "where": "Where is it? What is the place or location?",
+    "duration": "How long will it take?",
+    "bring": "What should I bring?",
+    "contact": "Whom can I contact for more details?",
+}
+MAX_FAQ = 30
+
+
+def draft_faq(details: dict) -> list[dict]:
+    """One question and answer per filled detail; the admin edits or adds more before saving. No LLM, so it never invents facts."""
+    return [{"q": _FAQ_FROM[k], "a": str(details[k]).strip()} for k in DETAIL_KEYS if str(details.get(k) or "").strip()]
+
+
+def clean_faq(faq: list[dict]) -> list[dict]:
+    out = [{"q": str(x.get("q") or "").strip()[:300], "a": str(x.get("a") or "").strip()[:1000]} for x in faq[:MAX_FAQ]]
+    return [x for x in out if x["q"] and x["a"]]
+
+
+def faq_text(faq: list[dict]) -> str:
+    return "\n".join(f"Q: {x['q']}\nA: {x['a']}" for x in faq)
+
+
+def save_faq(cid: str, details: dict, faq: list[dict]) -> list[dict]:
+    """Store the details and FAQ; also put the FAQ in the knowledge base, so the app and the inbound line can answer it too."""
+    details = {k: str(details.get(k) or "").strip()[:500] for k in DETAIL_KEYS}
+    faq = clean_faq(faq)
+    store._run("UPDATE campaigns SET details=?, faq=? WHERE id=?", (json.dumps(details, ensure_ascii=False), json.dumps(faq, ensure_ascii=False), cid))
+    camp = get(cid, calls=False)
+    if store.PG and config.GEMINI_API_KEY:
+        from app.services import rag
+
+        source = f"campaign: {camp['name']}"
+        try:
+            rag.ingest(source, f"{camp['name']}\n\n{camp['purpose']}\n\n{faq_text(faq)}") if faq else store.kb_delete(source)
+        except Exception as e:
+            log.warning("campaign FAQ not indexed: %s", type(e).__name__)
+    return faq
+
+
+def _row(r) -> dict:
+    d = dict(zip(_COLS, r[:7]))
+    d["details"] = json.loads(r[7]) if r[7] else {}
+    d["faq"] = json.loads(r[8]) if r[8] else []
+    return d
+
 
 def list_all() -> list[dict]:
     counts = _counts()
-    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by FROM campaigns ORDER BY created_at DESC", fetch=True)
-    return [{**dict(zip(_COLS, r)), "counts": counts.get(r[0], {})} for r in rows]
+    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns ORDER BY created_at DESC", fetch=True)
+    return [{**_row(r), "counts": counts.get(r[0], {})} for r in rows]
 
 
 def get(cid: str, calls: bool = True) -> dict | None:
-    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by FROM campaigns WHERE id=?", (cid,), fetch=True)
+    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns WHERE id=?", (cid,), fetch=True)
     if not rows:
         return None
-    c = {**dict(zip(_COLS, rows[0])), "counts": _counts(cid).get(cid, {})}
+    c = {**_row(rows[0]), "counts": _counts(cid).get(cid, {})}
     if calls:
         c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6]} for r in
                       store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
@@ -142,7 +195,8 @@ def _to_number(mobile: str) -> str:
 def place_call(call: dict, camp: dict) -> str:
     """Ask Sarvam to call one citizen; returns Sarvam's attempt id, raises CallError."""
     short = camp["lang"].split("-")[0]
-    variables = {"call_token": call["token"], "citizen_name": call["name"] or "", "purpose": camp["purpose"], "lang": short, "language_name": LANG_NAME.get(short, "")}
+    variables = {"call_token": call["token"], "citizen_name": call["name"] or "", "purpose": camp["purpose"], "lang": short, "language_name": LANG_NAME.get(short, ""),
+                 "faq": faq_text(camp.get("faq") or []) or "No extra details were given."}
     url = SARVAM_URL.format(org=config.SARVAM_ORG_ID, ws=config.SARVAM_WORKSPACE_ID)
 
     def dial(sent: dict):
