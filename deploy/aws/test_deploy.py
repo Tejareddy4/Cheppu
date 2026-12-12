@@ -1,8 +1,13 @@
 """Exercise failed-release rollback without Docker, AWS access, or production paths."""
 import os
+import io
 from pathlib import Path
 import subprocess
 import tempfile
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+import smoke
 
 
 def test_failed_release_restores_previous_files():
@@ -43,6 +48,21 @@ grep -q APP_IMAGE=old-image release.env
             assert (root / name).read_text() == content, name
 
 
+def test_smoke_retries_startup_connection_reset():
+    def response(body, kind='text/html'):
+        result = io.BytesIO(body)
+        result.headers = {'Content-Type': kind}
+        return result
+
+    replies = [ConnectionResetError('starting'), response(b'{"ok": true}', 'application/json')]
+    replies += [response(b'<div id="root"></div>') for _ in range(3)]
+    replies += [HTTPError('http://test/api/admin/me', 401, 'sign in required', {}, None)]
+    with patch.object(smoke, 'urlopen', side_effect=replies), patch.object(smoke.time, 'sleep') as sleep:
+        smoke.check('http://test')
+        sleep.assert_called_once_with(2)
+
+
 if __name__ == '__main__':
     test_failed_release_restores_previous_files()
+    test_smoke_retries_startup_connection_reset()
     print('Failed-release rollback preserved the previous release and credentials.')

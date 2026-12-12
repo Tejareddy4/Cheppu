@@ -14,7 +14,7 @@ def check(base):
             with urlopen(base + '/api/health', timeout=10) as response:
                 assert json.load(response)['ok'] is True
             break
-        except (URLError, TimeoutError) as exc:
+        except (URLError, TimeoutError, ConnectionError) as exc:
             last_error = exc
             time.sleep(2)
     else:
