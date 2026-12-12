@@ -33,6 +33,53 @@ def health():
             "db": "neon" if config.DATABASE_URL else "sqlite", "whatsapp": bool(config.WHATSAPP_TOKEN and config.WHATSAPP_PHONE_ID), "phone_agent": bool(config.AGENT_TOKEN)}
 
 
+_warmed = [0.0]
+
+
+@app.get("/api/warm")
+def warm():
+    """The page calls this on load, while the person reads the screen. It wakes a sleeping Render instance (this request
+    itself), wakes Neon's suspended compute, and opens the connections to Gemini, Claude and Sarvam, so the first spoken
+    turn does not pay for all three. Runs in the background and at most once a minute."""
+    import time
+
+    if time.time() - _warmed[0] < 60:
+        return {"ok": True, "warm": "recent"}
+    _warmed[0] = time.time()
+
+    def go():
+        from app.services import http, store
+
+        try:
+            store.ping()
+        except Exception as e:
+            logging.getLogger("cheppu").debug("warm db: %s", e)
+        if config.MOCK_MODE:
+            return
+        # Listing models costs no quota and leaves a kept-alive connection behind.
+        if config.GEMINI_API_KEY:
+            try:
+                http.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1},
+                         headers={"x-goog-api-key": config.GEMINI_API_KEY}, timeout=10)
+            except Exception as e:
+                logging.getLogger("cheppu").debug("warm gemini: %s", e)
+        if config.LLM_PROVIDER == "anthropic":  # Claude-backed: build the lazy client and open its connection now
+            try:
+                from app.services import llm
+
+                llm._get_client().models.list(limit=1)
+            except Exception as e:
+                logging.getLogger("cheppu").debug("warm anthropic: %s", e)
+        if config.SPEECH_PROVIDER == "sarvam" and config.SARVAM_API_KEY:
+            try:
+                http.get("https://api.sarvam.ai/", timeout=10)
+            except Exception as e:
+                logging.getLogger("cheppu").debug("warm sarvam: %s", e)
+
+    threading.Thread(target=go, daemon=True).start()
+    return {"ok": True, "warm": "started"}
+
+
 # Serve the built frontend when present (docker image or after `npm run build`).
 _dist = Path(os.getenv("FRONTEND_DIST", str(Path(__file__).resolve().parents[2] / "frontend" / "dist")))
 if _dist.exists():

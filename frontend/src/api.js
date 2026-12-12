@@ -26,6 +26,8 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 });
 
+// Fire and forget on page load: wakes the server, its database and its AI connections before the first turn.
+export const warm = () => fetch(BASE + '/warm').catch(() => {});
 export const createSession = (lang) => req('/session', json('POST', { lang }));
 export const getSession = (id) => req(`/session/${id}`);
 export const getLive = (id) => req(`/session/${id}/live`, { method: 'POST' });

@@ -3,9 +3,9 @@ import base64
 import json
 import re
 
-import httpx
 
 from app import config
+from app.services import http
 from app.services.i18n import LANGS
 
 URL = "https://api.sarvam.ai/speech-to-text"
@@ -63,7 +63,7 @@ def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None, st
     err: Exception | None = None
     for _ in range(2):  # retry once
         try:
-            r = httpx.post(
+            r = http.post(
                 URL,
                 headers={"api-subscription-key": config.SARVAM_API_KEY},
                 files={"file": (filename, audio, mime)},

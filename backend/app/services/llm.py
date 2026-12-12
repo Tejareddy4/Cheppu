@@ -26,6 +26,28 @@ _good: dict[str, str] = {}  # chain -> last model that answered; tried first nex
 _cool: dict[str, float] = {}  # model -> time until which it is skipped (429: 10 min, 5xx/timeout: 1 min)
 
 
+_no_think: set[str] = set()  # models that answered 400 to thinkingConfig
+
+
+def _with_thinking(model: str, body: dict) -> dict:
+    """Send the body as is, minus thinkingConfig for a model that refused it."""
+    gc = body.get("generationConfig", {})
+    if model not in _no_think or "thinkingConfig" not in gc:
+        return body
+    return {**body, "generationConfig": {k: v for k, v in gc.items() if k != "thinkingConfig"}}
+
+
+def _post(model: str, body: dict, timeout: float):
+    from app.services import http
+
+    return http.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        headers={"x-goog-api-key": config.GEMINI_API_KEY},
+        json=body,
+        timeout=timeout,
+    )
+
+
 class GeminiQuotaError(RuntimeError):
     """The project's current quota is exhausted; use the local fallback."""
 
@@ -48,12 +70,10 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
     for model in ready:
         t0 = time.monotonic()
         try:
-            r = httpx.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": config.GEMINI_API_KEY},
-                json=body,
-                timeout=timeout,
-            )
+            r = _post(model, _with_thinking(model, body), timeout)
+            if r.status_code == 400 and model not in _no_think and "thinking" in r.text.lower() and "thinkingConfig" in body.get("generationConfig", {}):
+                _no_think.add(model)  # this model rejects the thinking level: drop it and ask once more, no cooldown
+                r = _post(model, _with_thinking(model, body), timeout)
             if r.status_code == 429:
                 retry_after = r.headers.get("retry-after", "")
                 try:
@@ -85,10 +105,14 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
 
 
 def _gemini(system: str, user: str, max_tokens: int, models: list[str] | None = None) -> str:
+    gen = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens + 2048, "temperature": 0.2}
+    if models is config.GEMINI_DRAFT_MODELS and config.GEMINI_DRAFT_THINKING:
+        # Flash models think at MEDIUM by default; the letter is a rewrite of a template, so LOW is enough and much faster.
+        gen["thinkingConfig"] = {"thinkingLevel": config.GEMINI_DRAFT_THINKING}
     parts = gemini_generate(models or config.GEMINI_MODELS, {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": max_tokens + 2048, "temperature": 0.2},
+        "generationConfig": gen,
     })
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 

@@ -30,6 +30,9 @@ GEMINI_MODELS = [os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash-lite")]
 GEMINI_DRAFT_MODELS = [os.getenv("GEMINI_DRAFT_MODEL", "gemini-3.8-flash")]
 GEMINI_TTS_MODELS = [os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")]
 GEMINI_STT_MODELS = [os.getenv("GEMINI_STT_MODEL", "gemini-3.5-flash-lite")]
+GEMINI_DRAFT_THINKING = os.getenv("GEMINI_DRAFT_THINKING", "LOW")  # MINIMAL | LOW | MEDIUM | HIGH; empty = model default
+LIVE_SILENCE_MS = int(os.getenv("LIVE_SILENCE_MS", "900"))  # pause that ends a turn in Gemini Live (was 1200)
+TTS_PARALLEL = os.getenv("TTS_PARALLEL", "true").strip().lower() in ("1", "true", "yes")
 GEMINI_VOICE = "Kore"
 LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")

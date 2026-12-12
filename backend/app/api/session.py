@@ -56,12 +56,26 @@ def pace(c: Conv) -> str:
 def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool = True, action: str | None = None) -> dict:
     rt = i18n.rtype(c.lang, c.request_type) if c.request_type else None
     done = c.step == "DONE" and c.letter is not None and not deleted
+    finish = None
     if done:
-        from app.services import pdf
+        # The Chromium PDF render takes seconds; run it beside TTS instead of before it, and wait for both,
+        # so letter_url is ready when the reply arrives.
+        from concurrent.futures import ThreadPoolExecutor
 
-        if pdf.ensure_pdf(c.id, c.letter):  # a repeat at DONE ("print", silence) reuses the PDF and the submission
-            submit.submit(c)
-    audio = tts.speak(reply, c.lang, c.age_band) if speak else None
+        def _finish():
+            from app.services import pdf
+
+            if pdf.ensure_pdf(c.id, c.letter):  # a repeat at DONE ("print", silence) reuses the PDF and the submission
+                submit.submit(c)
+
+        pool = ThreadPoolExecutor(max_workers=1)
+        finish = pool.submit(_finish)
+        pool.shutdown(wait=False)
+    try:
+        audio = tts.speak(reply, c.lang, c.age_band) if speak else None
+    finally:
+        if finish is not None:
+            finish.result()  # same errors as before: a failed render still fails the request
     return {
         "session_id": c.id,
         "step": c.step,

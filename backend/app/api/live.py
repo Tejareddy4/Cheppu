@@ -65,7 +65,7 @@ def create_live(sid: str):
             {"name": "cheppu_ask", "description": "Answer the user's question about required documents, offices, fees, eligibility or rules from official documents.", "behavior": "BLOCKING",
              "parameters": {"type": "OBJECT", "properties": {"question": {"type": "STRING"}}, "required": ["question"]}},
         ]}],
-        "realtimeInputConfig": {"automaticActivityDetection": {"silenceDurationMs": 1200, "endOfSpeechSensitivity": "END_SENSITIVITY_LOW"}},
+        "realtimeInputConfig": {"automaticActivityDetection": {"silenceDurationMs": config.LIVE_SILENCE_MS, "endOfSpeechSensitivity": "END_SENSITIVITY_LOW"}},
         "inputAudioTranscription": {"languageCodes": hint}, "outputAudioTranscription": {},
         "contextWindowCompression": {"slidingWindow": {}}, "sessionResumption": {},
     }}

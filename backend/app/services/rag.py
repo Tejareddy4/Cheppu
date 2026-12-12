@@ -2,11 +2,10 @@
 import logging
 import time
 
-import httpx
 from pydantic import BaseModel
 
 from app import config
-from app.services import i18n, store
+from app.services import http, i18n, store
 from app.services.llm import json_call
 
 log = logging.getLogger("cheppu.rag")
@@ -16,7 +15,7 @@ def embed(text: str, task: str = "RETRIEVAL_QUERY") -> list[float]:
     from app.services import ai
 
     t0 = time.monotonic()
-    r = httpx.post(
+    r = http.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{config.GEMINI_EMBED_MODEL}:embedContent",
         headers={"x-goog-api-key": config.GEMINI_API_KEY}, timeout=15,
         json={"content": {"parts": [{"text": text}]}, "taskType": task, "outputDimensionality": 768},

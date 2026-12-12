@@ -114,6 +114,11 @@ def _bytes(v) -> bytes | None:
 
 # ---- sessions -----------------------------------------------------------
 
+def ping() -> None:
+    """Cheap round trip; wakes a suspended Neon compute and re-opens a dropped connection."""
+    _run("SELECT 1", fetch=True)
+
+
 def load(sid: str) -> str | None:
     rows = _run("SELECT data FROM sessions WHERE id=?", (sid,), fetch=True)
     return rows[0][0] if rows else None

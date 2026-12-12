@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
-import { letterUrl } from './api';
+import { letterUrl, warm } from './api';
 import { LANGS, STATUS, NEW_LABEL, guideFor } from './languages';
 import Avatar from './components/Avatar';
 import DoneActions from './components/DoneActions';
@@ -52,6 +52,8 @@ export default function App() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [status, s.level]);
+
+  useEffect(() => { warm(); }, []);
 
   useEffect(() => {
     const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
