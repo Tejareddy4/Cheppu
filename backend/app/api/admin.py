@@ -10,7 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app import config
-from app.services import ai, auth, rag, store, templates
+from app.services import ai, auth, eligibility, notices, rag, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
@@ -32,7 +32,7 @@ def me(user: dict = Depends(auth.require_admin)):
 def _summary(t: dict) -> dict:
     d = t["data"]
     return {"id": t["id"], "title": t["title"], "active": t["active"], "office": d.get("office", ""), "documents": d.get("documents", []),
-            "form_lang": d.get("form_lang"), "fields": d["fields"], "request_type": templates.rkey(t["id"])}
+            "form_lang": d.get("form_lang"), "fields": d["fields"], "service": d.get("service", ""), "request_type": templates.rkey(t["id"])}
 
 
 @router.get("/templates")
@@ -79,6 +79,7 @@ class TemplateIn(BaseModel):
     form_lang: str = "en-IN"
     fields: list[FieldIn]
     active: bool = False
+    service: str = ""  # the service this form belongs to; it then asks that service's eligibility questions
 
 
 @router.put("/templates/{tid}")
@@ -86,8 +87,10 @@ def update_template(tid: str, body: TemplateIn, _: dict = Depends(auth.require_a
     t = store.get_template(tid)
     if not t:
         raise HTTPException(404, "template not found")
+    if body.service and body.service not in config.REQUEST_TYPES:
+        raise HTTPException(400, "unknown service")
     old = t["data"]
-    data = {**old, "title": body.title, "office": body.office, "documents": body.documents, "form_lang": body.form_lang,
+    data = {**old, "service": body.service, "title": body.title, "office": body.office, "documents": body.documents, "form_lang": body.form_lang,
             "fields": [f.model_dump() for f in body.fields]}
     templates.normalize(data)
     changed = [(f["key"], f["label_en"], f["question_en"]) for f in data["fields"]] != [(f["key"], f["label_en"], f["question_en"]) for f in old["fields"]]
@@ -386,6 +389,97 @@ def meeting_remove(mid: str, _: dict = Depends(auth.require_admin)):
                 log.warning("meeting %s not re-indexed: %s", m["name"], e)
         else:
             store.kb_delete(source)
+    return {"deleted": True}
+
+
+# ---- services: who can apply -------------------------------------------------
+
+@router.get("/services")
+def services_list(_: dict = Depends(auth.require_admin)):
+    """Every built-in service with its eligibility limits, the questions asked, and the order they come from."""
+    out = []
+    for key, rt in config.offered().items():
+        if rt.get("template_id"):
+            continue
+        r = eligibility.rules(key) or {}
+        out.append({"key": key, "title": rt["title_en"], "office": rt["office_en"], "about": eligibility.about(key, "en-IN"),
+                    "limits": [{"key": k, "label": r["limit_labels"].get(k, k), "value": v} for k, v in eligibility.limits(key).items()],
+                    "questions": [eligibility.view(key, q, "en-IN")["question"] for q in r.get("questions", [])],
+                    "sources": r.get("sources", []), "verified_on": r.get("verified_on")})
+    return {"services": out}
+
+
+class LimitsIn(BaseModel):
+    limits: dict[str, float]
+
+
+@router.put("/services/{key}/limits")
+def service_limits(key: str, body: LimitsIn, _: dict = Depends(auth.require_admin)):
+    known = eligibility.limits(key) if key in config.REQUEST_TYPES else {}
+    if not body.limits or set(body.limits) - set(known):
+        raise HTTPException(400, "unknown limit for this service")
+    if any(not 0 <= v <= 100_000_000 for v in body.limits.values()):  # also rejects NaN
+        raise HTTPException(400, "a limit must be a number from 0 up")
+    out = eligibility.set_limits(key, body.limits)
+    rag.sync_later()  # answers to free questions follow the new limits
+    return {"limits": out}
+
+
+# ---- notices: notifications, orders, eligibility, grievance routes -----------
+
+class NoticeIn(BaseModel):
+    kind: str
+    title: str
+    body: str
+    title_te: str = ""
+    body_te: str = ""
+    date: str  # YYYY-MM-DD
+    source_url: str = ""
+
+
+def _notice(body: NoticeIn) -> dict:
+    d = {k: v.strip() for k, v in body.model_dump().items()}
+    if d["kind"] not in notices.KINDS:
+        raise HTTPException(400, f"kind must be one of {', '.join(notices.KINDS)}")
+    if not d["title"] or not d["body"]:
+        raise HTTPException(400, "The notice needs a title and text")
+    if len(d["title"]) > 200 or len(d["body"]) > 5000 or len(d["title_te"]) > 200 or len(d["body_te"]) > 5000:
+        raise HTTPException(400, "Title up to 200 and text up to 5000 characters")
+    try:
+        datetime.strptime(d["date"], "%Y-%m-%d")
+    except ValueError as e:
+        raise HTTPException(400, "Check the date; it should look like 2026-12-31") from e
+    if d["source_url"] and not d["source_url"].startswith(("https://", "http://")):
+        raise HTTPException(400, "The source link must start with https://")
+    return d
+
+
+@router.get("/notices")
+def notices_list(_: dict = Depends(auth.require_admin)):
+    return {"enabled": _kb_ready(), "kinds": notices.KINDS, "notices": store.list_notices()}
+
+
+@router.post("/notices")
+def notice_add(body: NoticeIn, _: dict = Depends(auth.require_admin)):
+    d = _notice(body)
+    nid = store.save_notice(d)
+    return {**d, "id": nid, "kb": notices.index({**d, "id": nid})}
+
+
+@router.put("/notices/{nid}")
+def notice_update(nid: str, body: NoticeIn, _: dict = Depends(auth.require_admin)):
+    if not any(n["id"] == nid for n in store.list_notices()):
+        raise HTTPException(404, "notice not found")
+    d = _notice(body)
+    store.save_notice(d, nid)
+    return {**d, "id": nid, "kb": notices.index({**d, "id": nid})}
+
+
+@router.delete("/notices/{nid}")
+def notice_remove(nid: str, _: dict = Depends(auth.require_admin)):
+    if not store.delete_notice(nid):
+        raise HTTPException(404, "notice not found")
+    store.kb_delete(notices.source(nid))
     return {"deleted": True}
 
 

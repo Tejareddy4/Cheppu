@@ -1,0 +1,820 @@
+{
+ "te-IN": {
+  "title": "భూమి రికార్డు సవరణ",
+  "about": "భూమి రికార్డులో పేరు, విస్తీర్ణం లేదా సర్వే నంబర్ తప్పుగా ఉన్న రైతులకు.",
+  "keywords": [
+   "భూమి",
+   "భూమికి",
+   "పొలం",
+   "పొలము",
+   "జమీన్",
+   "zameen",
+   "land",
+   "పట్టా",
+   "పట్టాదార్",
+   "పాస్ బుక్",
+   "పాస్‌బుక్",
+   "passbook",
+   "పహాణి",
+   "pahani",
+   "ధరణి",
+   "dharani",
+   "సర్వే",
+   "survey",
+   "రికార్డు",
+   "record",
+   "అడంగల్",
+   "ROR"
+  ],
+  "office": "తహసీల్దార్ గారు, తహసీల్దార్ కార్యాలయం (SAMPLE - verify before use)",
+  "documents": [
+   "పట్టాదార్ పాస్‌బుక్ ప్రతి (SAMPLE - verify before use)",
+   "పహాణి / అడంగల్ ప్రతి (SAMPLE - verify before use)",
+   "దరఖాస్తుదారు గుర్తింపు కార్డు ప్రతి (SAMPLE - verify before use)"
+  ],
+  "subject": "సర్వే నంబర్ {survey_number} భూమి రికార్డు సవరణ గురించి",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {village} గ్రామంలోని సర్వే నంబర్ {survey_number} భూమి రికార్డులో {since_when} తప్పు ఉంది.\n\nసరిచేయవలసిన వివరాలు: {description}\n\nకావున, తమరు దయచేసి రికార్డులను పరిశీలించి, తగిన సవరణ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "భూమి ఉన్న ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   },
+   "survey_number": {
+    "label": "సర్వే నంబర్",
+    "question": "భూమి సర్వే నంబర్ చెప్పండి.",
+    "example": "123 బై 4"
+   },
+   "since_when": {
+    "label": "ఎప్పటి నుంచి",
+    "question": "రికార్డులో తప్పు ఎప్పటి నుంచి ఉంది?",
+    "example": "గత సంవత్సరం నుంచి"
+   },
+   "description": {
+    "label": "ఏమి సరిచేయాలి",
+    "question": "రికార్డులో ఏమి తప్పుగా ఉంది, ఏమి సరిచేయాలి?",
+    "example": "నా పేరు తప్పుగా ఉంది"
+   },
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "ज़मीन के रिकॉर्ड में सुधार",
+  "about": "जिनके भूमि रिकॉर्ड में नाम, रकबा या सर्वे नंबर गलत है।",
+  "keywords": [
+   "ज़मीन",
+   "जमीन",
+   "खेत",
+   "zameen",
+   "jameen",
+   "land",
+   "khet",
+   "खसरा",
+   "खतौनी",
+   "khasra",
+   "khatauni",
+   "पट्टा",
+   "patta",
+   "भूलेख",
+   "रिकॉर्ड",
+   "record",
+   "सर्वे",
+   "survey",
+   "दाखिल खारिज",
+   "नामांतरण"
+  ],
+  "office": "तहसीलदार, तहसील कार्यालय (SAMPLE - verify before use)",
+  "documents": [
+   "खतौनी / भू-अभिलेख की प्रति (SAMPLE - verify before use)",
+   "खसरा की प्रति (SAMPLE - verify before use)",
+   "आवेदक के पहचान पत्र की प्रति (SAMPLE - verify before use)"
+  ],
+  "subject": "सर्वे / खसरा नंबर {survey_number} के भूमि अभिलेख में सुधार के संबंध में",
+  "body": "मैं {applicant_name}, ग्राम {village}, ब्लॉक {mandal}, ज़िला {district} का/की निवासी हूँ। ग्राम {village} में स्थित सर्वे / खसरा नंबर {survey_number} के भूमि अभिलेख में {since_when} त्रुटि है।\n\nसुधार किए जाने वाला विवरण: {description}\n\nअतः आपसे विनम्र निवेदन है कि कृपया अभिलेखों की जाँच करके आवश्यक सुधार करने की कृपा करें।",
+  "fields": {
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "जिस गाँव में ज़मीन है, उसका नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   },
+   "survey_number": {
+    "label": "सर्वे / खसरा नंबर",
+    "question": "ज़मीन का सर्वे या खसरा नंबर बताइए।",
+    "example": "123 बटा 4"
+   },
+   "since_when": {
+    "label": "कब से",
+    "question": "रिकॉर्ड में गलती कब से है?",
+    "example": "पिछले साल से"
+   },
+   "description": {
+    "label": "क्या सुधारना है",
+    "question": "रिकॉर्ड में क्या गलत है, क्या ठीक करना है?",
+    "example": "मेरा नाम गलत लिखा है"
+   },
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "Land record correction",
+  "about": "For owners whose land record has a wrong name, extent or survey number.",
+  "keywords": [
+   "land",
+   "field",
+   "farm",
+   "zameen",
+   "patta",
+   "pattadar",
+   "passbook",
+   "pahani",
+   "adangal",
+   "survey",
+   "record",
+   "ROR",
+   "dharani",
+   "khata",
+   "khatauni",
+   "7/12"
+  ],
+  "office": "Tahsildar, Tahsildar Office (SAMPLE - verify before use)",
+  "documents": [
+   "Copy of pattadar passbook (SAMPLE - verify before use)",
+   "Copy of pahani / adangal (SAMPLE - verify before use)",
+   "Copy of applicant's identity card (SAMPLE - verify before use)"
+  ],
+  "subject": "Regarding correction of land record for survey number {survey_number}",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. There has been a mistake {since_when} in the land record of survey number {survey_number} in {village} village.\n\nDetails to be corrected: {description}\n\nTherefore, I humbly request you to kindly examine the records and make the necessary correction.",
+  "fields": {
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of the village where the land is.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of the mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of the district.",
+    "example": "Rangareddy"
+   },
+   "survey_number": {
+    "label": "Survey number",
+    "question": "Tell me the survey number of the land.",
+    "example": "123 by 4"
+   },
+   "since_when": {
+    "label": "Since when",
+    "question": "Since when is the mistake in the record?",
+    "example": "since last year"
+   },
+   "description": {
+    "label": "What to correct",
+    "question": "What is wrong in the record, what should be corrected?",
+    "example": "My name is written wrongly"
+   },
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "ta-IN": {
+  "title": "நில ஆவணத் திருத்தம்",
+  "keywords": [
+   "நிலம்",
+   "நிலத்து",
+   "வயல்",
+   "காடு",
+   "பட்டா",
+   "சிட்டா",
+   "அடங்கல்",
+   "patta",
+   "chitta",
+   "adangal",
+   "land",
+   "nilam",
+   "சர்வே",
+   "survey",
+   "புல எண்",
+   "ஆவணம்",
+   "ரெக்கார்டு",
+   "record",
+   "FMB"
+  ],
+  "office": "வட்டாட்சியர், வட்டாட்சியர் அலுவலகம் (SAMPLE - verify before use)",
+  "documents": [
+   "பட்டா / சிட்டா நகல் (SAMPLE - verify before use)",
+   "அடங்கல் நகல் (SAMPLE - verify before use)",
+   "விண்ணப்பதாரரின் அடையாள அட்டை நகல் (SAMPLE - verify before use)"
+  ],
+  "subject": "புல எண் {survey_number} நில ஆவணத் திருத்தம் தொடர்பாக",
+  "body": "நான் {applicant_name}, {village} கிராமம், {mandal} வட்டம், {district} மாவட்டத்தில் வசித்து வருகிறேன். {village} கிராமத்தில் உள்ள புல எண் {survey_number} நில ஆவணத்தில் {since_when} பிழை உள்ளது.\n\nதிருத்த வேண்டிய விவரம்: {description}\n\nஎனவே, தாங்கள் ஆவணங்களை சரிபார்த்து, தேவையான திருத்தம் செய்யுமாறு பணிவுடன் கேட்டுக்கொள்கிறேன்.",
+  "fields": {
+   "applicant_name": {
+    "label": "உங்க பேர்",
+    "question": "உங்க முழு பேரை சொல்லுங்க.",
+    "example": "முருகன்"
+   },
+   "village": {
+    "label": "ஊர்",
+    "question": "நிலம் இருக்கிற ஊர் பேரை சொல்லுங்க.",
+    "example": "கீழப்பட்டி"
+   },
+   "mandal": {
+    "label": "தாலுகா / ஒன்றியம்",
+    "question": "தாலுகா பேரை சொல்லுங்க.",
+    "example": "திருமங்கலம்"
+   },
+   "district": {
+    "label": "மாவட்டம்",
+    "question": "மாவட்டம் பேரை சொல்லுங்க.",
+    "example": "மதுரை"
+   },
+   "survey_number": {
+    "label": "சர்வே / புல எண்",
+    "question": "நிலத்தோட சர்வே நம்பரை சொல்லுங்க.",
+    "example": "123 பை 4"
+   },
+   "since_when": {
+    "label": "எப்போலேர்ந்து",
+    "question": "ஆவணத்துல தப்பு எப்போலேர்ந்து இருக்கு?",
+    "example": "போன வருஷத்துலேர்ந்து"
+   },
+   "description": {
+    "label": "என்ன திருத்தணும்",
+    "question": "ஆவணத்துல என்ன தப்பா இருக்கு, என்ன திருத்தணும்?",
+    "example": "என் பேர் தப்பா இருக்கு"
+   },
+   "mobile": {
+    "label": "மொபைல் எண்",
+    "question": "முதலில், உங்கள் பத்து இலக்க மொபைல் எண்ணைச் சொல்லுங்கள். கடிதத்தை வாட்ஸ்அப்பிலும் அனுப்புவோம்.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "kn-IN": {
+  "title": "ಜಮೀನು ದಾಖಲೆ ತಿದ್ದುಪಡಿ",
+  "keywords": [
+   "ಜಮೀನು",
+   "ಭೂಮಿ",
+   "ಹೊಲ",
+   "ತೋಟ",
+   "jameenu",
+   "bhoomi",
+   "land",
+   "ಪಹಣಿ",
+   "pahani",
+   "ಆರ್‌ಟಿಸಿ",
+   "RTC",
+   "ಖಾತೆ",
+   "khata",
+   "ಸರ್ವೆ",
+   "survey",
+   "ದಾಖಲೆ",
+   "ರೆಕಾರ್ಡ್",
+   "record",
+   "ಭೂಮಿ ತಂತ್ರಾಂಶ"
+  ],
+  "office": "ತಹಶೀಲ್ದಾರ್, ತಾಲೂಕು ಕಚೇರಿ (SAMPLE - verify before use)",
+  "documents": [
+   "ಪಹಣಿ / ಆರ್‌ಟಿಸಿ ಪ್ರತಿ (SAMPLE - verify before use)",
+   "ಮ್ಯುಟೇಶನ್ / ಖಾತಾ ಪ್ರತಿ (SAMPLE - verify before use)",
+   "ಅರ್ಜಿದಾರರ ಗುರುತಿನ ಚೀಟಿಯ ಪ್ರತಿ (SAMPLE - verify before use)"
+  ],
+  "subject": "ಸರ್ವೆ ನಂಬರ್ {survey_number} ಜಮೀನು ದಾಖಲೆ ತಿದ್ದುಪಡಿ ಬಗ್ಗೆ",
+  "body": "ನಾನು {applicant_name}, {village} ಗ್ರಾಮ, {mandal} ತಾಲೂಕು, {district} ಜಿಲ್ಲೆಯ ನಿವಾಸಿ. {village} ಗ್ರಾಮದ ಸರ್ವೆ ನಂಬರ್ {survey_number} ಜಮೀನಿನ ದಾಖಲೆಯಲ್ಲಿ {since_when} ತಪ್ಪು ಇದೆ.\n\nತಿದ್ದಬೇಕಾದ ವಿವರ: {description}\n\nಆದ್ದರಿಂದ, ತಾವು ದಯವಿಟ್ಟು ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ, ಅಗತ್ಯ ತಿದ್ದುಪಡಿ ಮಾಡಬೇಕೆಂದು ವಿನಮ್ರವಾಗಿ ಕೋರುತ್ತೇನೆ.",
+  "fields": {
+   "applicant_name": {
+    "label": "ನಿಮ್ಮ ಹೆಸರು",
+    "question": "ನಿಮ್ಮ ಪೂರ್ತಿ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಬಸವರಾಜ"
+   },
+   "village": {
+    "label": "ಗ್ರಾಮ",
+    "question": "ಜಮೀನು ಇರುವ ಊರಿನ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಹೊಸಹಳ್ಳಿ"
+   },
+   "mandal": {
+    "label": "ತಾಲೂಕು",
+    "question": "ತಾಲೂಕಿನ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಚನ್ನಪಟ್ಟಣ"
+   },
+   "district": {
+    "label": "ಜಿಲ್ಲೆ",
+    "question": "ಜಿಲ್ಲೆಯ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ರಾಮನಗರ"
+   },
+   "survey_number": {
+    "label": "ಸರ್ವೆ ನಂಬರ್",
+    "question": "ಜಮೀನಿನ ಸರ್ವೆ ನಂಬರ್ ಹೇಳಿ.",
+    "example": "123 ಬೈ 4"
+   },
+   "since_when": {
+    "label": "ಯಾವಾಗಿನಿಂದ",
+    "question": "ದಾಖಲೆಯಲ್ಲಿ ತಪ್ಪು ಯಾವಾಗಿನಿಂದ ಇದೆ?",
+    "example": "ಹೋದ ವರ್ಷದಿಂದ"
+   },
+   "description": {
+    "label": "ಏನು ತಿದ್ದಬೇಕು",
+    "question": "ದಾಖಲೆಯಲ್ಲಿ ಏನು ತಪ್ಪಾಗಿದೆ, ಏನು ತಿದ್ದಬೇಕು?",
+    "example": "ನನ್ನ ಹೆಸರು ತಪ್ಪಾಗಿದೆ"
+   },
+   "mobile": {
+    "label": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "question": "ಮೊದಲು, ನಿಮ್ಮ ಹತ್ತು ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಹೇಳಿ. ಪತ್ರವನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲೂ ಕಳುಹಿಸುತ್ತೇವೆ.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "ml-IN": {
+  "title": "ഭൂരേഖ തിരുത്തൽ",
+  "keywords": [
+   "ഭൂമി",
+   "പുരയിടം",
+   "വയൽ",
+   "പറമ്പ്",
+   "bhoomi",
+   "land",
+   "തണ്ടപ്പേര്",
+   "thandaper",
+   "പോക്കുവരവ്",
+   "pokkuvaravu",
+   "ആധാരം",
+   "സർവേ",
+   "survey",
+   "രേഖ",
+   "റെക്കോർഡ്",
+   "record",
+   "കരം"
+  ],
+  "office": "തഹസിൽദാർ, താലൂക്ക് ഓഫീസ് (SAMPLE - verify before use)",
+  "documents": [
+   "തണ്ടപ്പേർ / കരം തീർത്ത രസീതിന്റെ പകർപ്പ് (SAMPLE - verify before use)",
+   "ആധാരത്തിന്റെ പകർപ്പ് (SAMPLE - verify before use)",
+   "അപേക്ഷകന്റെ തിരിച്ചറിയൽ കാർഡിന്റെ പകർപ്പ് (SAMPLE - verify before use)"
+  ],
+  "subject": "സർവേ നമ്പർ {survey_number} ഭൂരേഖ തിരുത്തൽ സംബന്ധിച്ച്",
+  "body": "ഞാൻ {applicant_name}, {village} വില്ലേജ്, {mandal} താലൂക്ക്, {district} ജില്ലയിലെ താമസക്കാരനാണ്/താമസക്കാരിയാണ്. {village} വില്ലേജിലെ സർവേ നമ്പർ {survey_number} ഭൂമിയുടെ രേഖയിൽ {since_when} തെറ്റുണ്ട്.\n\nതിരുത്തേണ്ട വിവരങ്ങൾ: {description}\n\nആയതിനാൽ, രേഖകൾ പരിശോധിച്ച് ആവശ്യമായ തിരുത്തൽ വരുത്തണമെന്ന് വിനയപൂർവ്വം അപേക്ഷിക്കുന്നു.",
+  "fields": {
+   "applicant_name": {
+    "label": "നിങ്ങളുടെ പേര്",
+    "question": "നിങ്ങളുടെ മുഴുവൻ പേര് പറയൂ.",
+    "example": "രാജൻ"
+   },
+   "village": {
+    "label": "വില്ലേജ്",
+    "question": "ഭൂമി ഉള്ള വില്ലേജിന്റെ പേര് പറയൂ.",
+    "example": "പുതുക്കാട്"
+   },
+   "mandal": {
+    "label": "താലൂക്ക്",
+    "question": "താലൂക്കിന്റെ പേര് പറയൂ.",
+    "example": "മുകുന്ദപുരം"
+   },
+   "district": {
+    "label": "ജില്ല",
+    "question": "ജില്ലയുടെ പേര് പറയൂ.",
+    "example": "തൃശ്ശൂർ"
+   },
+   "survey_number": {
+    "label": "സർവേ നമ്പർ",
+    "question": "ഭൂമിയുടെ സർവേ നമ്പർ പറയൂ.",
+    "example": "123 ബൈ 4"
+   },
+   "since_when": {
+    "label": "എപ്പോൾ മുതൽ",
+    "question": "രേഖയിൽ തെറ്റ് എപ്പോൾ മുതലുണ്ട്?",
+    "example": "കഴിഞ്ഞ വർഷം മുതൽ"
+   },
+   "description": {
+    "label": "എന്ത് തിരുത്തണം",
+    "question": "രേഖയിൽ എന്താണ് തെറ്റ്, എന്താണ് തിരുത്തേണ്ടത്?",
+    "example": "എന്റെ പേര് തെറ്റായാണ് എഴുതിയിരിക്കുന്നത്"
+   },
+   "mobile": {
+    "label": "മൊബൈൽ നമ്പർ",
+    "question": "ആദ്യം, നിങ്ങളുടെ പത്ത് അക്ക മൊബൈൽ നമ്പർ പറയൂ. കത്ത് വാട്സാപ്പിലും അയയ്ക്കാം.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "mr-IN": {
+  "title": "जमिनीच्या नोंदीत दुरुस्ती",
+  "keywords": [
+   "जमीन",
+   "जमिनी",
+   "शेत",
+   "शेती",
+   "jameen",
+   "zameen",
+   "land",
+   "सातबारा",
+   "7/12",
+   "satbara",
+   "उतारा",
+   "फेरफार",
+   "ferfar",
+   "८अ",
+   "गट नंबर",
+   "सर्वे",
+   "survey",
+   "नोंद",
+   "रेकॉर्ड",
+   "record"
+  ],
+  "office": "तहसीलदार, तहसील कार्यालय (SAMPLE - verify before use)",
+  "documents": [
+   "७/१२ उताऱ्याची प्रत (SAMPLE - verify before use)",
+   "फेरफार नोंद / ८अ उताऱ्याची प्रत (SAMPLE - verify before use)",
+   "अर्जदाराच्या ओळखपत्राची प्रत (SAMPLE - verify before use)"
+  ],
+  "subject": "सर्वे / गट नंबर {survey_number} च्या जमीन नोंदीत दुरुस्ती करण्याबाबत",
+  "body": "मी {applicant_name}, मु. {village}, ता. {mandal}, जि. {district} येथील रहिवासी आहे. मौजे {village} येथील सर्वे / गट नंबर {survey_number} च्या जमीन नोंदीत {since_when} चूक आहे.\n\nदुरुस्त करायचा तपशील: {description}\n\nतरी, आपण कृपया नोंदी तपासून आवश्यक ती दुरुस्ती करावी, ही नम्र विनंती.",
+  "fields": {
+   "applicant_name": {
+    "label": "तुमचं नाव",
+    "question": "तुमचं पूर्ण नाव सांगा.",
+    "example": "गणपत"
+   },
+   "village": {
+    "label": "गाव",
+    "question": "जमीन ज्या गावात आहे, त्या गावाचं नाव सांगा.",
+    "example": "वडगाव"
+   },
+   "mandal": {
+    "label": "तालुका",
+    "question": "तालुक्याचं नाव सांगा.",
+    "example": "हवेली"
+   },
+   "district": {
+    "label": "जिल्हा",
+    "question": "जिल्ह्याचं नाव सांगा.",
+    "example": "पुणे"
+   },
+   "survey_number": {
+    "label": "सर्वे / गट नंबर",
+    "question": "जमिनीचा सर्वे किंवा गट नंबर सांगा.",
+    "example": "123 बटा 4"
+   },
+   "since_when": {
+    "label": "कधीपासून",
+    "question": "नोंदीत चूक कधीपासून आहे?",
+    "example": "मागच्या वर्षापासून"
+   },
+   "description": {
+    "label": "काय दुरुस्त करायचं",
+    "question": "नोंदीत काय चुकीचं आहे, काय दुरुस्त करायचं?",
+    "example": "माझं नाव चुकीचं लिहिलं आहे"
+   },
+   "mobile": {
+    "label": "मोबाईल नंबर",
+    "question": "आधी, तुमचा दहा अंकी मोबाईल नंबर सांगा. पत्र व्हॉट्सॲपवरही पाठवू.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "gu-IN": {
+  "title": "જમીનના રેકોર્ડમાં સુધારો",
+  "keywords": [
+   "જમીન",
+   "ખેતર",
+   "zameen",
+   "jameen",
+   "land",
+   "khetar",
+   "7/12",
+   "૭/૧૨",
+   "સાતબાર",
+   "ઉતારો",
+   "8અ",
+   "હક્કપત્રક",
+   "નોંધ",
+   "સર્વે",
+   "survey",
+   "રેકોર્ડ",
+   "record",
+   "ખાતું",
+   "ખાતા"
+  ],
+  "office": "મામલતદાર, મામલતદાર કચેરી (SAMPLE - verify before use)",
+  "documents": [
+   "૭/૧૨ ઉતારાની નકલ (SAMPLE - verify before use)",
+   "૮-અ / હક્કપત્રકની નોંધની નકલ (SAMPLE - verify before use)",
+   "અરજદારના ઓળખપત્રની નકલ (SAMPLE - verify before use)"
+  ],
+  "subject": "સર્વે નંબર {survey_number} ના જમીન રેકોર્ડમાં સુધારો કરવા બાબત",
+  "body": "હું {applicant_name}, મુ. {village}, તા. {mandal}, જિ. {district} નો/ની રહેવાસી છું. મુ. {village} ગામના સર્વે નંબર {survey_number} ના જમીન રેકોર્ડમાં {since_when} ભૂલ છે.\n\nસુધારવાની વિગત: {description}\n\nતો, આપને નમ્ર વિનંતી છે કે રેકોર્ડની ચકાસણી કરીને જરૂરી સુધારો કરવા કૃપા કરશો.",
+  "fields": {
+   "applicant_name": {
+    "label": "તમારું નામ",
+    "question": "તમારું પૂરું નામ કહો.",
+    "example": "રમેશભાઈ"
+   },
+   "village": {
+    "label": "ગામ",
+    "question": "જમીન જે ગામમાં છે, એ ગામનું નામ કહો.",
+    "example": "રામપુરા"
+   },
+   "mandal": {
+    "label": "તાલુકો",
+    "question": "તાલુકાનું નામ કહો.",
+    "example": "સાણંદ"
+   },
+   "district": {
+    "label": "જિલ્લો",
+    "question": "જિલ્લાનું નામ કહો.",
+    "example": "અમદાવાદ"
+   },
+   "survey_number": {
+    "label": "સર્વે નંબર",
+    "question": "જમીનનો સર્વે નંબર કહો.",
+    "example": "123 બટા 4"
+   },
+   "since_when": {
+    "label": "ક્યારથી",
+    "question": "રેકોર્ડમાં ભૂલ ક્યારથી છે?",
+    "example": "ગયા વર્ષથી"
+   },
+   "description": {
+    "label": "શું સુધારવું છે",
+    "question": "રેકોર્ડમાં શું ખોટું છે, શું સુધારવું છે?",
+    "example": "મારું નામ ખોટું લખ્યું છે"
+   },
+   "mobile": {
+    "label": "મોબાઇલ નંબર",
+    "question": "પહેલા, તમારો દસ અંકનો મોબાઇલ નંબર કહો. પત્ર વોટ્સએપ પર પણ મોકલીશું.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "bn-IN": {
+  "title": "জমির রেকর্ড সংশোধন",
+  "keywords": [
+   "জমি",
+   "জমির",
+   "জায়গা জমি",
+   "চাষের জমি",
+   "jomi",
+   "zameen",
+   "land",
+   "পরচা",
+   "porcha",
+   "খতিয়ান",
+   "khatian",
+   "দাগ",
+   "dag",
+   "রেকর্ড",
+   "record",
+   "নামজারি",
+   "মিউটেশন",
+   "সার্ভে",
+   "survey"
+  ],
+  "office": "ব্লক ভূমি ও ভূমি সংস্কার আধিকারিক (BL&LRO), বিএলএলআরও অফিস (SAMPLE - verify before use)",
+  "documents": [
+   "পরচা / খতিয়ানের প্রতিলিপি (SAMPLE - verify before use)",
+   "দলিলের প্রতিলিপি (SAMPLE - verify before use)",
+   "আবেদনকারীর পরিচয়পত্রের প্রতিলিপি (SAMPLE - verify before use)"
+  ],
+  "subject": "দাগ / সার্ভে নম্বর {survey_number} এর জমির রেকর্ড সংশোধন প্রসঙ্গে",
+  "body": "আমি {applicant_name}, গ্রাম {village}, ব্লক {mandal}, জেলা {district} এর বাসিন্দা। {village} মৌজার দাগ / সার্ভে নম্বর {survey_number} এর জমির রেকর্ডে {since_when} ভুল রয়েছে।\n\nসংশোধনের বিবরণ: {description}\n\nঅতএব, আপনার কাছে বিনীত অনুরোধ, অনুগ্রহ করে রেকর্ড যাচাই করে প্রয়োজনীয় সংশোধন করবেন।",
+  "fields": {
+   "applicant_name": {
+    "label": "আপনার নাম",
+    "question": "আপনার পুরো নাম বলুন।",
+    "example": "গোপাল মণ্ডল"
+   },
+   "village": {
+    "label": "গ্রাম / মৌজা",
+    "question": "যে গ্রামে জমি আছে, তার নাম বলুন।",
+    "example": "রামনগর"
+   },
+   "mandal": {
+    "label": "ব্লক",
+    "question": "ব্লকের নাম বলুন।",
+    "example": "শান্তিপুর"
+   },
+   "district": {
+    "label": "জেলা",
+    "question": "জেলার নাম বলুন।",
+    "example": "নদিয়া"
+   },
+   "survey_number": {
+    "label": "দাগ / সার্ভে নম্বর",
+    "question": "জমির দাগ নম্বর বা সার্ভে নম্বর বলুন।",
+    "example": "123 বাই 4"
+   },
+   "since_when": {
+    "label": "কবে থেকে",
+    "question": "রেকর্ডে ভুল কবে থেকে আছে?",
+    "example": "গত বছর থেকে"
+   },
+   "description": {
+    "label": "কী সংশোধন করতে হবে",
+    "question": "রেকর্ডে কী ভুল আছে, কী ঠিক করতে হবে?",
+    "example": "আমার নাম ভুল লেখা আছে"
+   },
+   "mobile": {
+    "label": "মোবাইল নম্বর",
+    "question": "প্রথমে, আপনার দশ সংখ্যার মোবাইল নম্বর বলুন। চিঠিটি হোয়াটসঅ্যাপেও পাঠাব।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "od-IN": {
+  "title": "ଜମି ରେକର୍ଡ ସଂଶୋଧନ",
+  "keywords": [
+   "ଜମି",
+   "ଜମିର",
+   "ବିଲ",
+   "କ୍ଷେତ",
+   "jami",
+   "zameen",
+   "land",
+   "ପଟ୍ଟା",
+   "patta",
+   "ଖତିୟାନ",
+   "khatian",
+   "ROR",
+   "ପ୍ଲଟ",
+   "ଖାତା",
+   "khata",
+   "ଭୂଲେଖ",
+   "bhulekh",
+   "ରେକର୍ଡ",
+   "record",
+   "ମ୍ୟୁଟେସନ"
+  ],
+  "office": "ତହସିଲଦାର, ତହସିଲ କାର୍ଯ୍ୟାଳୟ (SAMPLE - verify before use)",
+  "documents": [
+   "ପଟ୍ଟା / ROR (ଖତିୟାନ) ର ନକଲ (SAMPLE - verify before use)",
+   "ଜମି ଖଜଣା ରସିଦର ନକଲ (SAMPLE - verify before use)",
+   "ଆବେଦନକାରୀଙ୍କ ପରିଚୟ ପତ୍ରର ନକଲ (SAMPLE - verify before use)"
+  ],
+  "subject": "ପ୍ଲଟ / ସର୍ଭେ ନମ୍ବର {survey_number} ଜମି ରେକର୍ଡ ସଂଶୋଧନ ସମ୍ପର୍କରେ",
+  "body": "ମୁଁ {applicant_name}, ଗ୍ରାମ {village}, ବ୍ଲକ {mandal}, ଜିଲ୍ଲା {district} ର ବାସିନ୍ଦା। {village} ମୌଜାର ପ୍ଲଟ / ସର୍ଭେ ନମ୍ବର {survey_number} ଜମି ରେକର୍ଡରେ {since_when} ତ୍ରୁଟି ରହିଛି।\n\nସଂଶୋଧନ କରିବାକୁ ଥିବା ବିବରଣୀ: {description}\n\nଅତଏବ, ଆପଣଙ୍କୁ ବିନମ୍ର ଅନୁରୋଧ, ଦୟାକରି ରେକର୍ଡ ଯାଞ୍ଚ କରି ଆବଶ୍ୟକ ସଂଶୋଧନ କରିବେ।",
+  "fields": {
+   "applicant_name": {
+    "label": "ଆପଣଙ୍କ ନାଁ",
+    "question": "ଆପଣଙ୍କ ପୂରା ନାଁ କୁହନ୍ତୁ।",
+    "example": "ରମେଶ ସାହୁ"
+   },
+   "village": {
+    "label": "ଗାଁ / ମୌଜା",
+    "question": "ଜମି ଥିବା ଗାଁର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ରାମପୁର"
+   },
+   "mandal": {
+    "label": "ବ୍ଲକ / ତହସିଲ",
+    "question": "ବ୍ଲକ ବା ତହସିଲର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ବାଲିପାଟଣା"
+   },
+   "district": {
+    "label": "ଜିଲ୍ଲା",
+    "question": "ଜିଲ୍ଲାର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ଖୋର୍ଦ୍ଧା"
+   },
+   "survey_number": {
+    "label": "ପ୍ଲଟ / ସର୍ଭେ ନମ୍ବର",
+    "question": "ଜମିର ପ୍ଲଟ ନମ୍ବର ବା ସର୍ଭେ ନମ୍ବର କୁହନ୍ତୁ।",
+    "example": "123 ବାଇ 4"
+   },
+   "since_when": {
+    "label": "କେବେଠୁ",
+    "question": "ରେକର୍ଡରେ ଭୁଲ କେବେଠୁ ଅଛି?",
+    "example": "ଗତ ବର୍ଷଠାରୁ"
+   },
+   "description": {
+    "label": "କ'ଣ ସଂଶୋଧନ କରିବାକୁ ହେବ",
+    "question": "ରେକର୍ଡରେ କ'ଣ ଭୁଲ ଅଛି, କ'ଣ ଠିକ୍ କରିବାକୁ ହେବ?",
+    "example": "ମୋ ନାଁ ଭୁଲ ଲେଖାଯାଇଛି"
+   },
+   "mobile": {
+    "label": "ମୋବାଇଲ୍ ନମ୍ବର",
+    "question": "ପ୍ରଥମେ, ଆପଣଙ୍କ ଦଶ ଅଙ୍କର ମୋବାଇଲ୍ ନମ୍ବର କୁହନ୍ତୁ। ଚିଠିଟି ହ୍ୱାଟସଆପରେ ମଧ୍ୟ ପଠାଇବୁ।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "pa-IN": {
+  "title": "ਜ਼ਮੀਨ ਦੇ ਰਿਕਾਰਡ ਵਿੱਚ ਸੋਧ",
+  "keywords": [
+   "ਜ਼ਮੀਨ",
+   "ਜਮੀਨ",
+   "ਖੇਤ",
+   "zameen",
+   "jameen",
+   "land",
+   "khet",
+   "ਜਮ੍ਹਾਬੰਦੀ",
+   "jamabandi",
+   "ਫ਼ਰਦ",
+   "ਫਰਦ",
+   "fard",
+   "ਖਸਰਾ",
+   "khasra",
+   "ਇੰਤਕਾਲ",
+   "intkal",
+   "ਰਿਕਾਰਡ",
+   "record",
+   "ਪਟਵਾਰੀ"
+  ],
+  "office": "ਤਹਿਸੀਲਦਾਰ, ਤਹਿਸੀਲ ਦਫ਼ਤਰ (SAMPLE - verify before use)",
+  "documents": [
+   "ਜਮ੍ਹਾਬੰਦੀ / ਫ਼ਰਦ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)",
+   "ਇੰਤਕਾਲ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)",
+   "ਬਿਨੈਕਾਰ ਦੇ ਪਛਾਣ ਪੱਤਰ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)"
+  ],
+  "subject": "ਖਸਰਾ / ਸਰਵੇ ਨੰਬਰ {survey_number} ਦੇ ਜ਼ਮੀਨੀ ਰਿਕਾਰਡ ਵਿੱਚ ਸੋਧ ਸਬੰਧੀ",
+  "body": "ਮੈਂ {applicant_name}, ਪਿੰਡ {village}, ਬਲਾਕ {mandal}, ਜ਼ਿਲ੍ਹਾ {district} ਦਾ/ਦੀ ਵਸਨੀਕ ਹਾਂ। ਪਿੰਡ {village} ਵਿੱਚ ਖਸਰਾ / ਸਰਵੇ ਨੰਬਰ {survey_number} ਦੇ ਜ਼ਮੀਨੀ ਰਿਕਾਰਡ ਵਿੱਚ {since_when} ਗਲਤੀ ਹੈ।\n\nਸੋਧ ਕੀਤੇ ਜਾਣ ਵਾਲਾ ਵੇਰਵਾ: {description}\n\nਇਸ ਲਈ ਆਪ ਜੀ ਅੱਗੇ ਨਿਮਰਤਾ ਸਹਿਤ ਬੇਨਤੀ ਹੈ ਕਿ ਕਿਰਪਾ ਕਰਕੇ ਰਿਕਾਰਡ ਦੀ ਜਾਂਚ ਕਰਕੇ ਲੋੜੀਂਦੀ ਸੋਧ ਕੀਤੀ ਜਾਵੇ।",
+  "fields": {
+   "applicant_name": {
+    "label": "ਤੁਹਾਡਾ ਨਾਂ",
+    "question": "ਆਪਣਾ ਪੂਰਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਗੁਰਮੀਤ ਸਿੰਘ"
+   },
+   "village": {
+    "label": "ਪਿੰਡ",
+    "question": "ਜਿਸ ਪਿੰਡ ਵਿੱਚ ਜ਼ਮੀਨ ਹੈ, ਉਸ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਰਾਮਪੁਰਾ"
+   },
+   "mandal": {
+    "label": "ਬਲਾਕ / ਤਹਿਸੀਲ",
+    "question": "ਬਲਾਕ ਜਾਂ ਤਹਿਸੀਲ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਸਮਰਾਲਾ"
+   },
+   "district": {
+    "label": "ਜ਼ਿਲ੍ਹਾ",
+    "question": "ਜ਼ਿਲ੍ਹੇ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਲੁਧਿਆਣਾ"
+   },
+   "survey_number": {
+    "label": "ਖਸਰਾ / ਸਰਵੇ ਨੰਬਰ",
+    "question": "ਜ਼ਮੀਨ ਦਾ ਖਸਰਾ ਜਾਂ ਸਰਵੇ ਨੰਬਰ ਦੱਸੋ।",
+    "example": "123 ਬਟਾ 4"
+   },
+   "since_when": {
+    "label": "ਕਦੋਂ ਤੋਂ",
+    "question": "ਰਿਕਾਰਡ ਵਿੱਚ ਗਲਤੀ ਕਦੋਂ ਤੋਂ ਹੈ?",
+    "example": "ਪਿਛਲੇ ਸਾਲ ਤੋਂ"
+   },
+   "description": {
+    "label": "ਕੀ ਸੋਧਣਾ ਹੈ",
+    "question": "ਰਿਕਾਰਡ ਵਿੱਚ ਕੀ ਗਲਤ ਹੈ, ਕੀ ਠੀਕ ਕਰਨਾ ਹੈ?",
+    "example": "ਮੇਰਾ ਨਾਂ ਗਲਤ ਲਿਖਿਆ ਹੈ"
+   },
+   "mobile": {
+    "label": "ਮੋਬਾਈਲ ਨੰਬਰ",
+    "question": "ਪਹਿਲਾਂ, ਆਪਣਾ ਦਸ ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ ਦੱਸੋ। ਚਿੱਠੀ ਵਟਸਐਪ 'ਤੇ ਵੀ ਭੇਜਾਂਗੇ।",
+    "example": "98480 12345"
+   }
+  }
+ }
+}

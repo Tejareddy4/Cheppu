@@ -1,0 +1,93 @@
+{
+ "order": 3,
+ "title_te": "ఆదాయ ధృవీకరణ పత్రం",
+ "title_en": "Income certificate",
+ "keywords": [
+  "ఆదాయ ధృవీకరణ",
+  "ఆదాయ సర్టిఫికెట్",
+  "ఆదాయం సర్టిఫికెట్",
+  "ఆదాయ పత్రం",
+  "ఇన్కమ్ సర్టిఫికెట్",
+  "ఇన్‌కమ్ సర్టిఫికెట్",
+  "income certificate",
+  "income proof",
+  "aadayam certificate",
+  "aay praman"
+ ],
+ "fields": [
+  {
+   "key": "mobile",
+   "kind": "phone",
+   "label_te": "మొబైల్ నంబర్",
+   "label_en": "Mobile number",
+   "question_te": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి.",
+   "example": "98480 12345"
+  },
+  {
+   "key": "applicant_name",
+   "kind": "name",
+   "label_te": "మీ పేరు",
+   "label_en": "Applicant name",
+   "question_te": "మీ పూర్తి పేరు చెప్పండి.",
+   "example": "రాములు"
+  },
+  {
+   "key": "village",
+   "kind": "place",
+   "label_te": "గ్రామం",
+   "label_en": "Village",
+   "question_te": "మీ ఊరు పేరు చెప్పండి.",
+   "example": "రామాపురం"
+  },
+  {
+   "key": "mandal",
+   "kind": "place",
+   "label_te": "మండలం",
+   "label_en": "Mandal",
+   "question_te": "మీ మండలం పేరు చెప్పండి.",
+   "example": "శంకర్‌పల్లి"
+  },
+  {
+   "key": "district",
+   "kind": "place",
+   "label_te": "జిల్లా",
+   "label_en": "District",
+   "question_te": "మీ జిల్లా పేరు చెప్పండి.",
+   "example": "రంగారెడ్డి"
+  },
+  {
+   "key": "income_source",
+   "kind": "free",
+   "label_te": "ఆదాయ మార్గం",
+   "label_en": "Source of income",
+   "question_te": "మీ కుటుంబానికి ఆదాయం ఎలా వస్తుంది?",
+   "example": "వ్యవసాయం, కూలి పని"
+  },
+  {
+   "key": "annual_income",
+   "kind": "free",
+   "label_te": "ఏడాది ఆదాయం",
+   "label_en": "Yearly income",
+   "question_te": "మీ కుటుంబానికి ఏడాదికి సుమారు ఎంత ఆదాయం వస్తుంది?",
+   "example": "ఎనభై వేల రూపాయలు"
+  },
+  {
+   "key": "purpose",
+   "kind": "free",
+   "label_te": "దేనికి అవసరం",
+   "label_en": "Purpose",
+   "question_te": "ఈ పత్రం దేనికి అవసరం?",
+   "example": "పిల్లల స్కాలర్‌షిప్ కోసం"
+  }
+ ],
+ "office_te": "తహసీల్దార్ గారు, తహసీల్దార్ కార్యాలయం",
+ "office_en": "Tahsildar, Tahsildar Office",
+ "documents": [
+  "ఆధార్ కార్డు కాపీ (SAMPLE - verify before use)",
+  "చిరునామా రుజువు లేదా రేషన్ కార్డు కాపీ (SAMPLE - verify before use)",
+  "ఆదాయ రుజువు: జీతం స్లిప్ లేదా స్వీయ ప్రకటన (SAMPLE - verify before use)",
+  "పాస్‌పోర్ట్ సైజు ఫోటో (SAMPLE - verify before use)"
+ ],
+ "subject_te": "ఆదాయ ధృవీకరణ పత్రం మంజూరు కోసం",
+ "body_te": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. మా కుటుంబ ఆదాయ మార్గం: {income_source}. మా కుటుంబ వార్షిక ఆదాయం: {annual_income}.\n\nఈ పత్రం అవసరం: {purpose}.\n\nకావున, విచారించి నాకు ఆదాయ ధృవీకరణ పత్రం జారీ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను."
+}

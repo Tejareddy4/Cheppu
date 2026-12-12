@@ -1,0 +1,83 @@
+{
+ "order": 1,
+ "title_te": "కొత్త పెన్షన్ దరఖాస్తు (చేయూత)",
+ "title_en": "New pension application (Cheyutha)",
+ "keywords": [
+  "కొత్త పెన్షన్",
+  "కొత్త పింఛన్",
+  "పెన్షన్ కావాలి",
+  "పింఛన్ కావాలి",
+  "పెన్షన్ కోసం",
+  "పెన్షన్ దరఖాస్తు",
+  "పెన్షన్‌కు దరఖాస్తు",
+  "పెన్షన్ అప్లై",
+  "చేయూత",
+  "new pension",
+  "apply for pension",
+  "apply for a pension",
+  "pension application",
+  "want pension",
+  "want a pension",
+  "need a pension",
+  "cheyutha",
+  "naya pension",
+  "kotha pension"
+ ],
+ "fields": [
+  {
+   "key": "mobile",
+   "kind": "phone",
+   "label_te": "మొబైల్ నంబర్",
+   "label_en": "Mobile number",
+   "question_te": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి.",
+   "example": "98480 12345"
+  },
+  {
+   "key": "applicant_name",
+   "kind": "name",
+   "label_te": "మీ పేరు",
+   "label_en": "Applicant name",
+   "question_te": "మీ పూర్తి పేరు చెప్పండి.",
+   "example": "రాములు"
+  },
+  {
+   "key": "village",
+   "kind": "place",
+   "label_te": "గ్రామం",
+   "label_en": "Village",
+   "question_te": "మీ ఊరు పేరు చెప్పండి.",
+   "example": "రామాపురం"
+  },
+  {
+   "key": "mandal",
+   "kind": "place",
+   "label_te": "మండలం",
+   "label_en": "Mandal",
+   "question_te": "మీ మండలం పేరు చెప్పండి.",
+   "example": "శంకర్‌పల్లి"
+  },
+  {
+   "key": "district",
+   "kind": "place",
+   "label_te": "జిల్లా",
+   "label_en": "District",
+   "question_te": "మీ జిల్లా పేరు చెప్పండి.",
+   "example": "రంగారెడ్డి"
+  }
+ ],
+ "office_te": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం",
+ "office_en": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office",
+ "documents": [
+  "నింపిన చేయూత దరఖాస్తు ఫారం",
+  "ఆధార్ కార్డు కాపీ",
+  "రేషన్ కార్డు లేదా ఆదాయ ధృవీకరణ పత్రం",
+  "బ్యాంకు పాస్‌బుక్ మొదటి పేజీ",
+  "వయసు రుజువు: జనన ధృవీకరణ, స్కూల్ సర్టిఫికెట్ లేదా ఓటరు కార్డు",
+  "వితంతువులకు: భర్త మరణ ధృవీకరణ పత్రం",
+  "దివ్యాంగులకు: UDID లేదా సదరం సర్టిఫికెట్",
+  "ఒంటరి మహిళలకు: విడాకుల పత్రం లేదా తహసీల్దార్ విచారణ నివేదిక",
+  "నేత కార్మికులకు: టెక్స్‌టైల్స్ శాఖ సర్టిఫికెట్; గీత కార్మికులకు: సహకార సంఘం సభ్యత్వ రుజువు"
+ ],
+ "subject_te": "చేయూత పథకం కింద కొత్త పెన్షన్ మంజూరు కోసం",
+ "body_te": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. చేయూత పథకం కింద {pension_type} విభాగంలో పెన్షన్ కోసం దరఖాస్తు చేసుకుంటున్నాను.\n\nఅవసరమైన పత్రాలు జతచేశాను. కావున, నా దరఖాస్తును పరిశీలించి పెన్షన్ మంజూరు చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను."
+}

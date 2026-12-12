@@ -1,0 +1,81 @@
+{
+ "order": 4,
+ "title_te": "ఉపాధి పని కార్డు (VB-G RAM G)",
+ "title_en": "Rural work card (VB-G RAM G)",
+ "keywords": [
+  "జాబ్ కార్డు",
+  "జాబ్ కార్డ్",
+  "ఉపాధి హామీ",
+  "ఉపాధి పని",
+  "ఉపాధి కార్డు",
+  "కూలి పని కార్డు",
+  "job card",
+  "work card",
+  "nrega",
+  "mgnrega",
+  "ram g",
+  "rozgar guarantee",
+  "upadhi hami",
+  "125 days"
+ ],
+ "fields": [
+  {
+   "key": "mobile",
+   "kind": "phone",
+   "label_te": "మొబైల్ నంబర్",
+   "label_en": "Mobile number",
+   "question_te": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి.",
+   "example": "98480 12345"
+  },
+  {
+   "key": "applicant_name",
+   "kind": "name",
+   "label_te": "మీ పేరు",
+   "label_en": "Applicant name",
+   "question_te": "మీ పూర్తి పేరు చెప్పండి.",
+   "example": "రాములు"
+  },
+  {
+   "key": "village",
+   "kind": "place",
+   "label_te": "గ్రామం",
+   "label_en": "Village",
+   "question_te": "మీ ఊరు పేరు చెప్పండి.",
+   "example": "రామాపురం"
+  },
+  {
+   "key": "mandal",
+   "kind": "place",
+   "label_te": "మండలం",
+   "label_en": "Mandal",
+   "question_te": "మీ మండలం పేరు చెప్పండి.",
+   "example": "శంకర్‌పల్లి"
+  },
+  {
+   "key": "district",
+   "kind": "place",
+   "label_te": "జిల్లా",
+   "label_en": "District",
+   "question_te": "మీ జిల్లా పేరు చెప్పండి.",
+   "example": "రంగారెడ్డి"
+  },
+  {
+   "key": "household_adults",
+   "kind": "free",
+   "label_te": "పని చేసే పెద్దలు",
+   "label_en": "Adults who will work",
+   "question_te": "మీ ఇంట్లో ఎవరెవరు పని చేస్తారు? పేర్లు, వయసు చెప్పండి.",
+   "example": "రాములు 45, లక్ష్మి 40"
+  }
+ ],
+ "office_te": "గ్రామ పంచాయతీ కార్యదర్శి గారు, గ్రామ పంచాయతీ కార్యాలయం",
+ "office_en": "Gram Panchayat Secretary, Gram Panchayat Office",
+ "documents": [
+  "నింపిన VB-G RAM G దరఖాస్తు ఫారం",
+  "ఇంట్లో పని చేసే పెద్దలందరి ఆధార్ కాపీలు (SAMPLE - verify before use)",
+  "చిరునామా రుజువు (SAMPLE - verify before use)",
+  "పాస్‌పోర్ట్ సైజు ఫోటోలు (SAMPLE - verify before use)"
+ ],
+ "subject_te": "ఉపాధి పని కార్డు మంజూరు కోసం",
+ "body_te": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. VB-G RAM G పథకం కింద మా కుటుంబం నమోదు కోసం దరఖాస్తు చేసుకుంటున్నాను.\n\nపని చేయడానికి సిద్ధంగా ఉన్న పెద్దలు: {household_adults}.\n\nకావున, మా కుటుంబాన్ని నమోదు చేసి కార్డు జారీ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను."
+}

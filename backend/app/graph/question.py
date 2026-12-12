@@ -1,9 +1,9 @@
 """Question agent: turns the current state into the reply (in the user's language) and tap choices."""
 import re
 
-from app.config import REQUEST_TYPES, field_def
+from app.config import field_def, offered
 from app.graph.state import Conv, TurnState
-from app.services import i18n, village_match
+from app.services import eligibility, i18n, village_match
 
 _SAMPLE = re.compile(r"\s*\(SAMPLE - verify before use\)")
 LETTER_LANG_OPTIONS = ("en-IN", "hi-IN")  # offered besides the user's own language
@@ -22,7 +22,7 @@ def _numbered(lang: str, items: list[str]) -> str:
 
 
 def _type_choices(lang: str) -> list[dict]:
-    return [{"label": i18n.rtype(lang, key)["title"], "value": key} for key in REQUEST_TYPES]
+    return [{"label": i18n.rtype(lang, key)["title"], "value": key} for key in offered()]
 
 
 def letter_lang_choices(lang: str) -> list[dict]:
@@ -45,6 +45,8 @@ def display_prompt(c: Conv) -> str:
         return i18n.ui(c.lang, "ask_problem")
     if c.step == "CONFIRM_TYPE" and c.request_type:
         return i18n.rtype(c.lang, c.request_type)["title"]
+    if c.step == "ELIGIBILITY":
+        return eligibility.question(c)["question"]
     if c.step == "COLLECT" and c.request_type:
         return i18n.rtype(c.lang, c.request_type)["fields"][c.current_field]["question"]
     if c.step == "LETTER_LANG":
@@ -86,6 +88,18 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
             ch = _type_choices(L)
             return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", yes_no(L) + ch
         return text, yes_no(L)
+
+    if step == "ELIGIBILITY":
+        q = eligibility.question(c)
+        text = q["question"] if c.eligibility.get("answers") else f"{i18n.ui(L, 'eligibility_intro')} {q['question']}"
+        if q["kind"] == "yes_no":
+            return text, yes_no(L)
+        if q["options"]:
+            return f"{text} {_numbered(L, [o['label'] for o in q['options']])}", q["options"]
+        return text, []
+
+    if step == "NOT_ELIGIBLE":
+        return i18n.ui(L, "not_eligible", reason=eligibility.failure(c)), yes_no(L)
 
     if step == "COLLECT":
         fd = rt["fields"][c.current_field]

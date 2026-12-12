@@ -1,4 +1,4 @@
-"""Form agent: indexes the government PDFs in the formate/ folder, picks the right form for a
+"""Form agent: indexes the government PDFs in data/services/<service>/forms/, picks the right form for a
 citizen's problem, and writes the citizen's answers into the exact blanks of that PDF.
 
 Flow: scan_folder() -> Gemini reads every new PDF once (fields, boxes, keywords in 11 languages)
@@ -39,7 +39,7 @@ def scan_folder() -> dict:
     if not config.FORMS_DIR.exists():
         out["error"] = f"forms folder not found: {config.FORMS_DIR}"
         return out
-    for path in sorted(config.FORMS_DIR.glob("*.pdf")):
+    for path in sorted(config.FORMS_DIR.rglob("*.pdf")):
         if path.stat().st_size > MAX_PDF:
             out["failed"].append({"file": path.name, "error": "PDF larger than 10 MB"})
             continue
@@ -48,7 +48,14 @@ def scan_folder() -> dict:
             out["failed"].append({"file": path.name, "error": "not a PDF file"})
             continue
         tid = _tid(pdf)
-        if store.get_template(tid):
+        folder = path.relative_to(config.FORMS_DIR).parts[0]
+        service = folder if folder in config.REQUEST_TYPES else ""
+        if old := store.get_template(tid):
+            if old["data"].get("service", "") != service:  # the PDF moved to another service's folder
+                data = {**old["data"], "service": service, "source": path.name}
+                store.save_template(tid, old["title"], data, active=old["active"])
+                if old["active"]:
+                    templates.register(tid, data)
             out["cached"].append({"id": tid, "file": path.name})
             continue
         if not config.USE_LLM:
@@ -58,7 +65,8 @@ def scan_folder() -> dict:
             data = templates.analyze(pdf, title_hint=path.stem)
             data["source"] = path.name
             data["file_hash"] = tid[len(PREFIX):]
-            store.save_template(tid, data["title"], data, pdf=pdf, active=True, by="formate-folder")
+            data["service"] = service
+            store.save_template(tid, data["title"], data, pdf=pdf, active=True, by="services-folder")
             templates.register(tid, data)  # the voice flow can now use it like a built-in type
             out["indexed"].append({"id": tid, "file": path.name, "title": data["title"], "fields": len(data["fields"])})
             log.info("indexed %s as %s (%s, %d fields)", path.name, tid, data["title"], len(data["fields"]))
@@ -82,7 +90,7 @@ def list_forms() -> list[dict]:
     for t in _rows():
         d = t["data"]
         out.append({
-            "id": t["id"], "title": t["title"], "office": d.get("office", ""),
+            "id": t["id"], "title": t["title"], "office": d.get("office", ""), "service": d.get("service", ""),
             "form_lang": d.get("form_lang", "en-IN"),
             "source": d.get("source") or ("admin upload" if not t["id"].startswith(PREFIX) else ""),
             "documents": d.get("documents", []),
@@ -273,7 +281,7 @@ def list_records(limit: int = 30) -> list[dict]:
 
 
 def fill_record(key: str, values: dict | None = None) -> tuple[bytes, dict]:
-    """Load the saved JSON record, write its answers into the matching formate PDF, and attach
+    """Load the saved JSON record, write its answers into the matching PDF form, and attach
     the filled PDF back onto the record. Edited answers (values) update the record first, so the
     stored JSON always matches the filled PDF."""
     import time

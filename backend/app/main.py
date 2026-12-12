@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.api import admin, agent, avatar, campaigns, desk, forms, letter, live, public, session, voice, whatsapp_chat
-from app.services import ai, auth, form_agent, templates
+from app.services import ai, auth, form_agent, notices, rag, templates
 from app.services import campaigns as campaign_jobs
 
 logging.basicConfig(level=logging.INFO)
@@ -19,6 +19,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(session.router)
 app.include_router(live.router)
 app.include_router(voice.router)
+app.include_router(voice.form_voice)
 app.include_router(letter.router)
 app.include_router(agent.router)
 app.include_router(admin.router)
@@ -28,14 +29,16 @@ app.include_router(whatsapp_chat.router)
 app.include_router(campaigns.router)
 ai.load()  # admin model/key overrides from the DB
 templates.load_all()  # admin-uploaded forms become voice request types
+notices.seed()
+rag.sync_later()  # eligibility, checklists and notices answer free questions
 app.include_router(forms.router)
-app.include_router(public.router)  # homepage: public meetings, no sign-in
+app.include_router(public.router)  # public pages: services, meetings, notices, questions
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()
 if campaign_jobs.configured():
     campaign_jobs.start_worker()  # places queued campaign calls
 app.include_router(avatar.router)
 if config.FORMS_AUTOSCAN:
-    threading.Thread(target=form_agent.scan_folder, daemon=True).start()  # index backend/formate once per new PDF
+    threading.Thread(target=form_agent.scan_folder, daemon=True).start()  # index the services' PDF forms once per new PDF
 
 
 @app.get("/api/health")
@@ -94,20 +97,19 @@ def warm():
 # Serve the built frontend when present (docker image or after `npm run build`).
 _dist = Path(os.getenv("FRONTEND_DIST", str(Path(__file__).resolve().parents[2] / "frontend" / "dist")))
 if _dist.exists():
-    from fastapi.responses import FileResponse
+    from starlette.exceptions import HTTPException as NotFound
 
-    # Every SPA page needs index.html; the homepage itself comes from the StaticFiles mount below.
-    @app.get("/admin", include_in_schema=False)
-    @app.get("/track", include_in_schema=False)
-    def admin_page():
-        return FileResponse(_dist / "index.html")
+    class Pages(StaticFiles):
+        """Every page address (/services/pension_new, /admin/calls ...) is the same index.html; the router in the browser
+        shows the page. Missing files and unknown /api paths stay 404."""
 
-    @app.get("/forms", include_in_schema=False)
-    def forms_page():
-        return FileResponse(_dist / "index.html")
+        async def get_response(self, path: str, scope):
+            try:
+                return await super().get_response(path, scope)
+            except NotFound as e:
+                page = path.replace("\\", "/")
+                if e.status_code != 404 or page.split("/")[0] == "api" or "." in page.split("/")[-1]:
+                    raise
+                return await super().get_response("index.html", scope)
 
-    @app.get("/kiosk", include_in_schema=False)
-    def kiosk_page():
-        return FileResponse(_dist / "index.html")
-
-    app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")
+    app.mount("/", Pages(directory=_dist, html=True), name="frontend")

@@ -1,0 +1,104 @@
+{
+ "order": 5,
+ "title_te": "భూమి రికార్డు సవరణ",
+ "title_en": "Land record correction",
+ "keywords": [
+  "భూమి",
+  "భూమికి",
+  "పొలం",
+  "పొలము",
+  "జమీన్",
+  "zameen",
+  "land",
+  "పట్టా",
+  "పట్టాదార్",
+  "పాస్ బుక్",
+  "పాస్‌బుక్",
+  "passbook",
+  "పహాణి",
+  "pahani",
+  "ధరణి",
+  "dharani",
+  "సర్వే",
+  "survey",
+  "రికార్డు",
+  "record",
+  "అడంగల్",
+  "ROR"
+ ],
+ "fields": [
+  {
+   "key": "mobile",
+   "kind": "phone",
+   "label_te": "మొబైల్ నంబర్",
+   "label_en": "Mobile number",
+   "question_te": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి.",
+   "example": "98480 12345"
+  },
+  {
+   "key": "applicant_name",
+   "kind": "name",
+   "label_te": "మీ పేరు",
+   "label_en": "Applicant name",
+   "question_te": "మీ పూర్తి పేరు చెప్పండి.",
+   "example": "రాములు"
+  },
+  {
+   "key": "village",
+   "kind": "place",
+   "label_te": "గ్రామం",
+   "label_en": "Village",
+   "question_te": "భూమి ఉన్న ఊరు పేరు చెప్పండి.",
+   "example": "రామాపురం"
+  },
+  {
+   "key": "mandal",
+   "kind": "place",
+   "label_te": "మండలం",
+   "label_en": "Mandal",
+   "question_te": "మండలం పేరు చెప్పండి.",
+   "example": "శంకర్‌పల్లి"
+  },
+  {
+   "key": "district",
+   "kind": "place",
+   "label_te": "జిల్లా",
+   "label_en": "District",
+   "question_te": "జిల్లా పేరు చెప్పండి.",
+   "example": "రంగారెడ్డి"
+  },
+  {
+   "key": "survey_number",
+   "kind": "number",
+   "label_te": "సర్వే నంబర్",
+   "label_en": "Survey number",
+   "question_te": "భూమి సర్వే నంబర్ చెప్పండి.",
+   "example": "123 బై 4"
+  },
+  {
+   "key": "since_when",
+   "kind": "free",
+   "label_te": "ఎప్పటి నుంచి",
+   "label_en": "Since when",
+   "question_te": "రికార్డులో తప్పు ఎప్పటి నుంచి ఉంది?",
+   "example": "గత సంవత్సరం నుంచి"
+  },
+  {
+   "key": "description",
+   "kind": "free",
+   "label_te": "ఏమి సరిచేయాలి",
+   "label_en": "What to correct",
+   "question_te": "రికార్డులో ఏమి తప్పుగా ఉంది, ఏమి సరిచేయాలి?",
+   "example": "నా పేరు తప్పుగా ఉంది"
+  }
+ ],
+ "office_te": "తహసీల్దార్ గారు, తహసీల్దార్ కార్యాలయం (SAMPLE - verify before use)",
+ "office_en": "Tahsildar, Tahsildar Office (SAMPLE - verify before use)",
+ "documents": [
+  "పట్టాదార్ పాస్‌బుక్ ప్రతి (SAMPLE - verify before use)",
+  "పహాణి / అడంగల్ ప్రతి (SAMPLE - verify before use)",
+  "దరఖాస్తుదారు గుర్తింపు కార్డు ప్రతి (SAMPLE - verify before use)"
+ ],
+ "subject_te": "సర్వే నంబర్ {survey_number} భూమి రికార్డు సవరణ గురించి",
+ "body_te": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {village} గ్రామంలోని సర్వే నంబర్ {survey_number} భూమి రికార్డులో {since_when} తప్పు ఉంది.\n\nసరిచేయవలసిన వివరాలు: {description}\n\nకావున, తమరు దయచేసి రికార్డులను పరిశీలించి, తగిన సవరణ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను."
+}

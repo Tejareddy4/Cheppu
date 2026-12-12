@@ -8,15 +8,16 @@ import { ensureOfficer } from './avatar/liveOfficer';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
 import Icon from './components/Icon';
+import './styles.css';
 
 const debug = new URLSearchParams(window.location.search).get('debug') === '1';
 const FIELD_ICONS = { applicant_name: '👤', beneficiary_name: '👵', village: '🏘️', mandal: '📍', district: '📍', since_when: '📅', survey_number: '🔢', description: '💬', location_detail: '🛣️' };
-const TYPE_ICONS = { pension_stopped: '💰', water_or_streetlight_complaint: '🚰💡', land_record_correction: '🌾📜' };
+const TYPE_ICONS = { pension_new: '👵', pension_stopped: '💰', income_certificate: '📄', job_card: '⛏️', grievance: '📢', water_or_streetlight_complaint: '🚰💡', land_record_correction: '🌾📜' };
 const TYPE_NAMES = ['pension', 'water', 'streetlight', 'land', 'record'];
 const yesWords = /^(yes|అవును|हाँ|होय|ஆம்|ಹೌದು|അതെ|હા|হ্যাঁ|ହଁ|ਹਾਂ)$/iu;
 const noWords = /^(no|కాదు|नहीं|नाही|இல்லை|ಇಲ್ಲ|ഇല്ല|ના|না|ନାହିଁ|ਨਹੀਂ)$/iu;
 const YES_NO = [yesWords, noWords];
-const stepNumber = (step) => ({ DESCRIBE: 1, CONFIRM_TYPE: 1, COLLECT: 2, CONFIRM_VALUE: 2, SUMMARY: 2, LETTER_LANG: 3, DRAFT: 3, REVIEW: 3, DONE: 4 }[step] || 1);
+const stepNumber = (step) => ({ DESCRIBE: 1, CONFIRM_TYPE: 1, ELIGIBILITY: 1, NOT_ELIGIBLE: 1, COLLECT: 2, CONFIRM_VALUE: 2, SUMMARY: 2, LETTER_LANG: 3, DRAFT: 3, REVIEW: 3, DONE: 4 }[step] || 1);
 const iconForType = (value) => {
   const found = Object.keys(TYPE_ICONS).find((key) => TYPE_NAMES.some((word) => key.includes(word) && String(value).toLowerCase().includes(word)));
   return TYPE_ICONS[found] || '📄';
@@ -84,7 +85,7 @@ export default function App() {
   const officerTap = () => { ensureOfficer(); };
   const action = () => { onFirstPointer(); officerTap(); s.onMic(); };
   const choose = (value) => { onFirstPointer(); s.choose(value); };
-  const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
+  const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE', 'ELIGIBILITY', 'NOT_ELIGIBLE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
   let typeIcon = '📄';
   if (data?.request_type) typeIcon = TYPE_ICONS[data.request_type] || iconForType(data.request_type);
   const confirmedField = data?.fields?.find((f) => f.value && !f.confirmed) || data?.fields?.filter((f) => f.value).at(-1);
@@ -113,6 +114,7 @@ export default function App() {
         </div>
       </div>}
       {!sessionId ? <>
+        <a className="home-link" href="/"><Icon name="chevron" size={18} weight={2.6} />హోమ్ <span lang="en">Home</span></a>
         <div className="brand"><span lang="te">చెప్పు</span><small lang="en">Cheppu</small></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
         <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
@@ -136,7 +138,7 @@ export default function App() {
           <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p>
           {s.micError && <div className="mic-error" role="alert">{guide.micError}</div>}
           {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
-          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={40} weight={3} /> : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter"><Icon name="check" size={40} weight={3} /></button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={42} weight={3} /> : step === 'REVIEW' ? <Icon name={i ? 'pencil' : 'check'} size={40} weight={i ? 2.2 : 3} /> : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
+          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={40} weight={3} /> : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter"><Icon name="check" size={40} weight={3} /></button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={42} weight={3} /> : step === 'REVIEW' ? <Icon name={i ? 'pencil' : 'check'} size={40} weight={i ? 2.2 : 3} /> : step === 'ELIGIBILITY' ? '•' : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
           <div className="voice-controls">
             <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
             <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={micAction} />

@@ -7,5 +7,3 @@ letters
 .env
 .pytest_cache
 /docs/
-# filled PDFs are generated artifacts; formate/ holds only the blank source forms
-backend/formate/filled-*.pdf

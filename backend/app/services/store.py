@@ -47,6 +47,8 @@ _SCHEMA = [
     "CREATE INDEX IF NOT EXISTS questions_at ON questions (at)",
     "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
+    # What people want to know from government: notifications, orders (G.O.s), eligibility, grievance routes, guides.
+    "CREATE TABLE IF NOT EXISTS notices (id TEXT PRIMARY KEY, data TEXT NOT NULL, created {real} NOT NULL)",
     # Admin meeting notices: saved here and indexed into the knowledge base (doc_chunks) as one document each.
     "CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, "
     "date TEXT NOT NULL, time TEXT NOT NULL, agenda {json}, created {real} NOT NULL)",
@@ -60,7 +62,7 @@ _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{b
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
-                ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT")]
+                ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT"), ("submissions", "eligibility", "TEXT")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
 REASONS = ("missing_documents", "not_eligible", "wrong_details", "duplicate", "other")  # why a request was rejected
 
@@ -162,12 +164,13 @@ def delete(sid: str, submissions: bool = False) -> None:
 # ---- submissions --------------------------------------------------------
 
 def add_submission(sid: str, lang: str, rtype: str, mobile: str | None, fields: dict, letter: dict, office: str, channel: str,
-                   member_id: str | None = None, pdf: bytes | None = None) -> bool:
+                   member_id: str | None = None, pdf: bytes | None = None, eligibility: dict | None = None) -> bool:
     """Insert once per key; False when it was already submitted."""
     rows = _run(
-        "INSERT INTO submissions (session_id, lang, request_type, mobile, fields, letter, office, channel, member_id, pdf) VALUES (?,?,?,?,?,?,?,?,?,?) "
+        "INSERT INTO submissions (session_id, lang, request_type, mobile, fields, letter, office, channel, member_id, pdf, eligibility) VALUES (?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT (session_id) DO NOTHING RETURNING session_id",
-        (sid, lang, rtype, mobile, json.dumps(fields, ensure_ascii=False), json.dumps(letter, ensure_ascii=False), office, channel, member_id, pdf),
+        (sid, lang, rtype, mobile, json.dumps(fields, ensure_ascii=False), json.dumps(letter, ensure_ascii=False), office, channel, member_id, pdf,
+         json.dumps(eligibility, ensure_ascii=False) if eligibility else None),
         fetch=True,
     )
     return bool(rows)
@@ -182,7 +185,7 @@ def set_whatsapp(sid: str, status: str, error: str | None = None) -> None:
 
 
 _SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
-             "status", "status_note", "status_at", "reason", "missing_docs", "fields")
+             "status", "status_note", "status_at", "reason", "missing_docs", "eligibility", "fields")
 
 
 def ref(key: str) -> str:
@@ -197,6 +200,7 @@ def _sub(r) -> dict:
     d["created_at"] = str(d["created_at"])
     d["status"] = d["status"] or "received"
     d["missing_docs"] = json.loads(d["missing_docs"]) if d["missing_docs"] else []
+    d["eligibility"] = json.loads(d["eligibility"]) if d["eligibility"] else None
     d["ref"] = ref(d["id"])
     d["fields"] = d["fields"] if isinstance(d["fields"], dict) else json.loads(d["fields"] or "{}")
     return d
@@ -423,6 +427,25 @@ def get_meeting(mid: str) -> dict | None:
 
 def delete_meeting(mid: str) -> None:
     _run("DELETE FROM meetings WHERE id=?", (mid,))
+
+
+# ---- notices (public information; also indexed into the knowledge base) ------
+
+def save_notice(data: dict, nid: str | None = None) -> str:
+    nid = nid or uuid.uuid4().hex[:10]
+    _run("INSERT INTO notices (id, data, created) VALUES (?,?,?) ON CONFLICT (id) DO UPDATE SET data=excluded.data",
+         (nid, json.dumps(data, ensure_ascii=False), time.time()))
+    return nid
+
+
+def list_notices() -> list[dict]:
+    """Newest first by the date printed on the notice."""
+    rows = [{**json.loads(r[1]), "id": r[0]} for r in _run("SELECT id, data FROM notices ORDER BY created DESC", fetch=True)]
+    return sorted(rows, key=lambda n: n.get("date", ""), reverse=True)
+
+
+def delete_notice(nid: str) -> bool:
+    return bool(_run("DELETE FROM notices WHERE id=? RETURNING id", (nid,), fetch=True))
 
 
 # ---- RAG chunks (Postgres only) -------------------------------------------

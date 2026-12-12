@@ -1,14 +1,14 @@
-"""Public form-agent API: index the formate/ folder, match a citizen's problem to a form, and
+"""Public form-agent API: index the PDF forms in the service folders, match a citizen's problem to a form, and
 fill that PDF with the answers. Open like the kiosk endpoints (no sign-in); admins keep their own
 template tools under /api/admin."""
 import logging
 import re
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import form_agent, store
+from app.services import auth, form_agent, store
 
 log = logging.getLogger("cheppu.forms")
 router = APIRouter(prefix="/api/forms")
@@ -42,7 +42,7 @@ def forms():
     return {"forms": form_agent.list_forms(), "folder": str(config.FORMS_DIR)}
 
 
-@router.post("/scan")
+@router.post("/scan", dependencies=[Depends(auth.require_admin)])
 def scan():
     """Index every new PDF in the forms folder (Gemini reads each file once; re-runs are cheap)."""
     return form_agent.scan_folder()
@@ -85,13 +85,13 @@ def save(body: SaveIn):
         raise HTTPException(502, f"could not save the answers: {e}") from e
 
 
-@router.get("/records")
+@router.get("/records", dependencies=[Depends(auth.require_admin)])  # names, mobiles and answers
 def records(limit: int = 30):
     """Saved form-agent requests, newest first."""
     return {"records": form_agent.list_records(max(1, min(limit, 100)))}
 
 
-@router.get("/records/{rid}/pdf")
+@router.get("/records/{rid}/pdf", dependencies=[Depends(auth.require_admin)])
 def record_pdf(rid: str):
     """The filled PDF stored with a record (only there once the record has been filled)."""
     pdf = store.submission_pdf(rid)

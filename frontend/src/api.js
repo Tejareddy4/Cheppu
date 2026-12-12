@@ -40,7 +40,8 @@ const json = (method, body) => ({
 // Fire and forget on page load: wakes the server, its database and its AI connections before the first turn.
 export const warm = () => fetch(BASE + '/warm').catch(() => {});
 // speak "later": the reply text comes back at once; its voice is fetched with getSpeech while it is shown.
-export const createSession = (lang) => req('/session', json('POST', { lang, speak: 'later' }));
+// service + answers: opened from a service page, so Cheppu starts with that service and keeps the eligibility answers.
+export const createSession = (lang, from = {}) => req('/session', json('POST', { lang, speak: 'later', ...from }));
 export const getSession = (id) => req(`/session/${id}`);
 export const getLive = (id) => req(`/session/${id}/live`, { method: 'POST' });
 export const sendText = (id, text, event = 'text', lang, speak = true, ageBand) =>
@@ -59,16 +60,17 @@ export function sendAudio(id, blob) {
 
 // ---- form agent: describe a problem, get the right govt PDF filled ----
 export const listForms = () => req('/forms');
-export const scanForms = () => req('/forms/scan', { method: 'POST' });
 export const matchForm = (problem, lang) => req('/forms/match', json('POST', { problem, lang }));
-export const saveForm = (body) => req('/forms/save', json('POST', body)); // {form_id, values, lang, problem, confidence, reason}
-// Public portal API for the homepage: upcoming and past meetings, no sign-in needed.
+export const openForm = (form_id, lang) => req('/forms/prepare', json('POST', { form_id, lang })); // {form, labels}
+// Public portal API, no sign-in needed.
+export const listServices = (lang) => req(`/services?lang=${lang}`);
+export const checkEligibility = (key, body) => req(`/services/${key}/eligibility`, json('POST', body)); // {answers, text, lang}
+export const listNotices = () => req('/notices');
+export const askOffice = (question, lang) => req('/ask', json('POST', { question, lang }));
 export const listMeetings = () => req('/meetings');
 // Fill works from a saved record ({record_id}) or saves the answers first ({form_id, values, ...}).
 export async function fillForm(body, inline = true) {
   const r = await fetch(`${BASE}/forms/fill${inline ? '?inline=1' : ''}`, json('POST', body));
   if (!r.ok) throw await fail(r);
-  return r.blob();
+  return { blob: await r.blob(), record: r.headers.get('x-record-id') };
 }
-export const listRecords = (limit = 30) => req(`/forms/records?limit=${limit}`);
-export const recordPdfUrl = (id) => `${BASE}/forms/records/${id}/pdf`;

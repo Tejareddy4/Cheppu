@@ -254,6 +254,7 @@ def register(tid: str, data: dict) -> None:
         "title_en": data["title"],
         "keywords": en.get("keywords", []),
         "template_id": tid,
+        "service": data.get("service", ""),  # the service this form belongs to: same eligibility questions
         "fields": [{"key": f["key"], "kind": f["kind"], "label_en": f["label_en"], "example": f.get("example") or "-", "personal": f.get("personal", False)}
                    for f in data["fields"]],
     }

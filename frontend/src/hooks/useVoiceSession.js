@@ -66,6 +66,15 @@ function isEcho(heard, lastReply) {
   return h.filter((w) => said.has(w)).length / h.length >= 0.6;
 }
 
+// Opened from a service page: that service and the eligibility answers already given. Used once, then forgotten.
+function cameFrom() {
+  try {
+    const from = JSON.parse(sessionStorage.getItem('cheppu_from') || '{}');
+    sessionStorage.removeItem('cheppu_from');
+    return from;
+  } catch { return {}; }
+}
+
 export function useVoiceSession() {
   const [data, setData] = useState(null); // last TurnResponse
   const [sessionId, setSessionId] = useState(null);
@@ -337,7 +346,8 @@ export function useVoiceSession() {
     interrupt();
     store.clear();
     changeLang(l);
-    send(() => api.createSession(l));
+    const from = cameFrom(); // outside send(): a retry must start the same service
+    send(() => api.createSession(l, from));
   }
 
   function switchLang(l) {

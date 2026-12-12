@@ -18,7 +18,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import ai, i18n, rag, store
+from app.services import eligibility, ai, i18n, rag, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -181,7 +181,8 @@ def _t_documents_required(a: dict, lang: str) -> dict:
     key = key or next(iter(classify_rules(text).types), None)
     if key:
         t = i18n.rtype(lang, key)
-        speech = ". ".join([t["title"], _plain(t["office"]), *map(_plain, t["documents"])]) + "."
+        who = eligibility.about(eligibility.service_of(key), lang) if eligibility.service_of(key) in config.REQUEST_TYPES else ""
+        speech = ". ".join([t["title"], *([who.rstrip(".।")] if who else []), _plain(t["office"]), *map(_plain, t["documents"])]) + "."
         if "(SAMPLE" in t["office"] + "".join(t["documents"]):
             speech += " " + _say("verify", lang)
         if a.get("call_id"):
@@ -194,7 +195,7 @@ def _t_documents_required(a: dict, lang: str) -> dict:
         ans = rag.answer(redact(question), lang, "phone")
         if ans != i18n.ui(lang, "rag_unknown"):
             return _out(ans, "ANSWERED", "Say this word for word. Never add documents or offices it did not say.")
-    services = [{"key": k, "title": i18n.rtype(lang, k)["title"]} for k in config.REQUEST_TYPES]
+    services = [{"key": k, "title": i18n.rtype(lang, k)["title"]} for k in config.offered()]
     return _out(", ".join(s["title"] for s in services) + ". " + i18n.ui(lang, "ask_problem"), "NEED_SERVICE",
                 "Service unclear. Say this, let the caller choose one, then call documents_required again with service set to its key. Never guess documents.",
                 services=services)

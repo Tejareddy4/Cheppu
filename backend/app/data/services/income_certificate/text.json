@@ -1,0 +1,186 @@
+{
+ "te-IN": {
+  "title": "ఆదాయ ధృవీకరణ పత్రం",
+  "about": "మీ మండలంలో నివసించే వారికి తహసీల్దార్ ఈ పత్రం ఇస్తారు.",
+  "keywords": [
+   "ఆదాయ ధృవీకరణ",
+   "ఆదాయ సర్టిఫికెట్",
+   "ఆదాయం సర్టిఫికెట్",
+   "ఆదాయ పత్రం",
+   "ఇన్కమ్ సర్టిఫికెట్",
+   "ఇన్‌కమ్ సర్టిఫికెట్"
+  ],
+  "office": "తహసీల్దార్ గారు, తహసీల్దార్ కార్యాలయం",
+  "documents": [
+   "ఆధార్ కార్డు కాపీ (SAMPLE - verify before use)",
+   "చిరునామా రుజువు లేదా రేషన్ కార్డు కాపీ (SAMPLE - verify before use)",
+   "ఆదాయ రుజువు: జీతం స్లిప్ లేదా స్వీయ ప్రకటన (SAMPLE - verify before use)",
+   "పాస్‌పోర్ట్ సైజు ఫోటో (SAMPLE - verify before use)"
+  ],
+  "subject": "ఆదాయ ధృవీకరణ పత్రం మంజూరు కోసం",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. మా కుటుంబ ఆదాయ మార్గం: {income_source}. మా కుటుంబ వార్షిక ఆదాయం: {annual_income}.\n\nఈ పత్రం అవసరం: {purpose}.\n\nకావున, విచారించి నాకు ఆదాయ ధృవీకరణ పత్రం జారీ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "మీ ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మీ మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "మీ జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   },
+   "income_source": {
+    "label": "ఆదాయ మార్గం",
+    "question": "మీ కుటుంబానికి ఆదాయం ఎలా వస్తుంది?",
+    "example": "వ్యవసాయం, కూలి పని"
+   },
+   "annual_income": {
+    "label": "ఏడాది ఆదాయం",
+    "question": "మీ కుటుంబానికి ఏడాదికి సుమారు ఎంత ఆదాయం వస్తుంది?",
+    "example": "ఎనభై వేల రూపాయలు"
+   },
+   "purpose": {
+    "label": "దేనికి అవసరం",
+    "question": "ఈ పత్రం దేనికి అవసరం?",
+    "example": "పిల్లల స్కాలర్‌షిప్ కోసం"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "आय प्रमाण पत्र",
+  "about": "यह प्रमाण पत्र तहसीलदार अपने मंडल में रहने वालों को देते हैं।",
+  "keywords": [
+   "आय प्रमाण",
+   "इनकम सर्टिफिकेट",
+   "आमदनी का प्रमाण"
+  ],
+  "office": "तहसीलदार, तहसीलदार कार्यालय",
+  "documents": [
+   "आधार कार्ड की कॉपी (SAMPLE - verify before use)",
+   "पते का सबूत या राशन कार्ड की कॉपी (SAMPLE - verify before use)",
+   "आय का सबूत: वेतन पर्ची या स्वयं घोषणा (SAMPLE - verify before use)",
+   "पासपोर्ट साइज़ फ़ोटो (SAMPLE - verify before use)"
+  ],
+  "subject": "आय प्रमाण पत्र जारी करने के लिए",
+  "body": "मैं {applicant_name}, गाँव {village}, मंडल {mandal}, ज़िला {district} का निवासी हूँ। हमारे परिवार की आय का साधन: {income_source}। परिवार की सालाना आय: {annual_income}।\n\nप्रमाण पत्र इसलिए चाहिए: {purpose}।\n\nनिवेदन है कि जाँच करके मुझे आय प्रमाण पत्र जारी करने की कृपा करें।",
+  "fields": {
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "अपने गाँव का नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "अपने ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "अपने ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   },
+   "income_source": {
+    "label": "आय का साधन",
+    "question": "आपके परिवार की आमदनी किस काम से होती है?",
+    "example": "खेती, मज़दूरी"
+   },
+   "annual_income": {
+    "label": "सालाना आय",
+    "question": "आपके परिवार की साल भर की आमदनी लगभग कितनी है?",
+    "example": "अस्सी हज़ार रुपये"
+   },
+   "purpose": {
+    "label": "किस काम के लिए",
+    "question": "यह प्रमाण पत्र किस काम के लिए चाहिए?",
+    "example": "बच्चे की छात्रवृत्ति के लिए"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "Income certificate",
+  "about": "The Tahsildar gives this certificate to people who live in the mandal.",
+  "keywords": [
+   "income certificate",
+   "income proof",
+   "aadayam certificate",
+   "aay praman"
+  ],
+  "office": "Tahsildar, Tahsildar Office",
+  "documents": [
+   "Copy of Aadhaar card (SAMPLE - verify before use)",
+   "Address proof or ration card copy (SAMPLE - verify before use)",
+   "Income proof: salary slip or self-declaration (SAMPLE - verify before use)",
+   "Passport-size photo (SAMPLE - verify before use)"
+  ],
+  "subject": "Request for an income certificate",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. Our family's source of income: {income_source}. Our yearly family income: {annual_income}.\n\nI need the certificate for: {purpose}.\n\nI humbly request you to verify this and issue me an income certificate.",
+  "fields": {
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of your village.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of your mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of your district.",
+    "example": "Rangareddy"
+   },
+   "income_source": {
+    "label": "Source of income",
+    "question": "How does your family earn its income?",
+    "example": "farming, daily wages"
+   },
+   "annual_income": {
+    "label": "Yearly income",
+    "question": "About how much does your family earn in a year?",
+    "example": "eighty thousand rupees"
+   },
+   "purpose": {
+    "label": "Purpose",
+    "question": "What do you need the certificate for?",
+    "example": "my child's scholarship"
+   }
+  }
+ }
+}
