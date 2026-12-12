@@ -90,6 +90,10 @@
 .adm-newkey{margin:0;padding:10px;background:#fdf1d8;border-radius:8px}
 .adm-code{background:#1c1c1e;color:#d7ece8;padding:12px;border-radius:8px;overflow-x:auto;font:12px/1.5 ui-monospace,monospace;white-space:pre!important}
 
+/* campaigns */
+.adm-field{display:flex;flex-direction:column;gap:4px;font-weight:500}.adm-field input[type=file]{font-weight:400}
+.adm .adm-warn{background:#fdf1d8;color:#6b4700;margin:0}
+
 @media(max-width:760px){
   .adm-shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .adm-side{flex-direction:row;overflow-x:auto;padding:8px}
