@@ -8,8 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import admin, agent, avatar, desk, letter, live, session, voice, whatsapp_chat
+from app.api import admin, agent, avatar, campaigns, desk, letter, live, session, voice, whatsapp_chat
 from app.services import ai, auth, templates
+from app.services import campaigns as campaign_jobs
 
 logging.basicConfig(level=logging.INFO)
 
@@ -23,9 +24,12 @@ app.include_router(agent.router)
 app.include_router(admin.router)
 app.include_router(desk.router)
 app.include_router(whatsapp_chat.router)
+app.include_router(campaigns.router)
 ai.load()  # admin model/key overrides from the DB
 templates.load_all()  # admin-uploaded forms become voice request types
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()
+if campaign_jobs.configured():
+    campaign_jobs.start_worker()  # places queued campaign calls
 app.include_router(avatar.router)
 
 

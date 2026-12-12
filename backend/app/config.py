@@ -120,6 +120,16 @@ if SUPER_ADMIN_EMAIL:
     ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
+# Outbound call campaigns (Sarvam Instant Outbound API). Any empty = campaigns can be built but no call is placed.
+SARVAM_AGENT_API_KEY = os.getenv("SARVAM_AGENT_API_KEY", "")  # workspace key for the agents API (not the speech key above)
+SARVAM_ORG_ID = os.getenv("SARVAM_ORG_ID", "")
+SARVAM_WORKSPACE_ID = os.getenv("SARVAM_WORKSPACE_ID", "")
+SARVAM_OUTBOUND_APP_ID = os.getenv("SARVAM_OUTBOUND_APP_ID", "")  # the Sarvam agent that makes the calls
+SARVAM_OUTBOUND_CONNECTION_ID = os.getenv("SARVAM_OUTBOUND_CONNECTION_ID", "")  # telephony connection it dials through
+SARVAM_OUTBOUND_FROM = os.getenv("SARVAM_OUTBOUND_FROM", "")  # caller-id number, e.g. +917965863004
+SARVAM_MAX_CONCURRENT = max(1, min(4, int(os.getenv("SARVAM_MAX_CONCURRENT", "") or 2)))  # simultaneous calls, capped at 4
+VOICE_CALL_TO_OVERRIDE = os.getenv("VOICE_CALL_TO_OVERRIDE", "")  # test mode: every call goes to this one number
+APP_URL = os.getenv("APP_URL", "").rstrip("/")  # public base URL; Sarvam posts each call result to <APP_URL>/api/campaigns/webhook/<token>
 # Optional spoken text for callers who ask for a person, e.g. "040 1234 5678, Monday to Friday 10 to 5". Empty = promise a callback.
 OFFICE_HELPLINE = os.getenv("OFFICE_HELPLINE", "")
 # LiveKit Cloud project (wss://<project>.livekit.cloud) for the desk's talking avatar. Empty = avatar off.

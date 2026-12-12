@@ -3,6 +3,7 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { LANGS } from './languages.js';
 import './admin.css';
 import Desk from './Desk.jsx';
+import Campaigns from './Campaigns.jsx';
 
 const KINDS = ['name', 'place', 'number', 'phone', 'free']; // backend templates.KINDS
 const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
@@ -579,10 +580,10 @@ function SignIn({ onDone }) {
 }
 
 const NAV = [
-  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
+  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
   ['house', 'Households', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
 ];
-const PAGES = { overview: Overview, desk: Desk, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
+const PAGES = { overview: Overview, desk: Desk, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
 
 export default function Admin() {
   const [state, setState] = useState('loading');
