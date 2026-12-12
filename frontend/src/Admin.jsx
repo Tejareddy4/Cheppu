@@ -3,6 +3,8 @@ import { createAuthClient } from '@neon/neon-js/auth';
 import { LANGS } from './languages.js';
 import './admin.css';
 import Desk from './Desk.jsx';
+import Toasts, { toast } from './components/Toasts.jsx';
+import Confirm, { ask } from './components/Confirm.jsx';
 import Campaigns from './Campaigns.jsx';
 import Calls from './Calls.jsx';
 
@@ -18,7 +20,12 @@ async function token() {
 
 export async function api(path, opts = {}) {
   const url = path.startsWith('/api/') ? path : `/api/admin${path}`; // other staff APIs (/api/desk) share the sign-in
-  const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${await token()}` } });
+  let res;
+  try {
+    res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${await token()}` } });
+  } catch {
+    throw new Error('Could not reach the server — is the backend running?');
+  }
   if (!res.ok) {
     const { detail } = await res.json().catch(() => ({}));
     throw new Error((Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail) || `${res.status} ${res.statusText}`);
@@ -31,13 +38,13 @@ export const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 const money = (n) => (n == null ? '–' : `$${n < 1 ? n.toFixed(4) : n.toFixed(2)}`);
 const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-// The busy/error state every panel needs.
+// The busy/error state every panel needs. A failure also shows a dismissible popup, so it is never missed.
 export function useTask() {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const run = async (label, fn) => {
     setBusy(label); setErr('');
-    try { return await fn(); } catch (e) { setErr(e.message); } finally { setBusy(''); }
+    try { return await fn(); } catch (e) { setErr(e.message); toast.push(e.message); } finally { setBusy(''); }
   };
   return { busy, err, run };
 }
@@ -184,7 +191,10 @@ function TemplateEditor({ t, onSaved, onDeleted }) {
     const body = { title: d.title, office: d.office, documents: d.documents, form_lang: d.form_lang || 'en-IN', fields: d.fields, active };
     onSaved(await api(`/templates/${t.id}`, json('PUT', body)));
   });
-  const remove = () => confirm(`Delete "${d.title}"?`) && task.run('Deleting…', async () => { await api(`/templates/${t.id}`, { method: 'DELETE' }); onDeleted(t.id); });
+  const remove = async () => {
+    if (!(await ask({ title: 'Delete form', message: `Delete "${d.title}"? Its questions and PDF are removed.`, confirmLabel: 'Delete' }))) return;
+    task.run('Deleting…', async () => { await api(`/templates/${t.id}`, { method: 'DELETE' }); onDeleted(t.id); });
+  };
   const busy = !!task.busy;
 
   return (
@@ -408,6 +418,128 @@ function Households() {
   );
 }
 
+/* ---------- meetings ---------- */
+
+const emptyAgenda = () => ({ name: '', description: '' });
+const prettyDate = (d) => { try { return new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return d; } };
+const prettyTime = (t) => {
+  const [h, m] = String(t || '').split(':').map(Number);
+  if (!Number.isFinite(h)) return t;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(Number.isFinite(m) ? m : 0).padStart(2, '0')} ${ampm}`;
+};
+
+function Meetings() {
+  const [ms, setMs] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [editId, setEditId] = useState(null); // the meeting loaded into the form, or null to add a new one
+  const [f, setF] = useState({ name: '', description: '', date: '', time: '', agenda: [emptyAgenda()] });
+  const task = useTask();
+  useEffect(() => { task.run('Loading…', async () => setMs(await api('/meetings'))); }, []);
+
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const setAg = (i, k) => (e) => setF({ ...f, agenda: f.agenda.map((a, n) => (n === i ? { ...a, [k]: e.target.value } : a)) });
+  const addRow = () => setF({ ...f, agenda: [...f.agenda, emptyAgenda()] });
+  const delRow = (i) => setF({ ...f, agenda: f.agenda.length > 1 ? f.agenda.filter((_, n) => n !== i) : [emptyAgenda()] });
+  const blank = () => setF({ name: '', description: '', date: '', time: '', agenda: [emptyAgenda()] });
+
+  const startEdit = (m) => {
+    setEditId(m.id);
+    setOpen(null);
+    setF({ name: m.name, description: m.description, date: m.date, time: m.time,
+           agenda: m.agenda.length ? m.agenda.map((a) => ({ name: a.name || '', description: a.description || '' })) : [emptyAgenda()] });
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // the form sits at the top of the page
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    const body = { ...f, agenda: f.agenda.filter((a) => a.name.trim() || a.description.trim()) };
+    task.run(editId ? 'Saving changes…' : 'Adding meeting…', async () => {
+      await api(editId ? `/meetings/${editId}` : '/meetings', json(editId ? 'PUT' : 'POST', body));
+      setEditId(null);
+      blank();
+      setMs(await api('/meetings'));
+    });
+  };
+  const remove = async (m) => {
+    if (!(await ask({ title: 'Remove meeting', message: `Remove "${m.name}" and its knowledge-base document?`, confirmLabel: 'Remove' }))) return;
+    task.run('Removing…', async () => {
+      await api(`/meetings/${m.id}`, { method: 'DELETE' });
+      if (editId === m.id) { setEditId(null); blank(); } // the form was editing what is now gone
+      setOpen((o) => (o?.id === m.id ? null : o));
+      setMs(await api('/meetings'));
+    });
+  };
+
+  if (!ms) return <Status {...task} />;
+  return (
+    <>
+      <div className="adm-toolbar"><h2>Meetings</h2><Status {...task} /></div>
+      {!ms.enabled && <p className="adm-msg">No Neon database or Gemini key: meetings are still saved, but citizens cannot ask about them by voice.</p>}
+      <form className="adm-card" onSubmit={submit}>
+        <h3>{editId ? `Edit meeting — ${f.name}` : 'Add a meeting'}</h3>
+        <input value={f.name} onChange={set('name')} placeholder="Meeting name, e.g. Gram Sabha" required aria-label="Meeting name" />
+        <div className="adm-row">
+          <input type="date" value={f.date} onChange={set('date')} required aria-label="Meeting date" />
+          <input type="time" value={f.time} onChange={set('time')} required aria-label="Meeting time" />
+        </div>
+        <textarea value={f.description} onChange={set('description')} rows={3} placeholder="What the meeting is about" aria-label="Meeting description" />
+        <h3>Agenda</h3>
+        {f.agenda.map((a, i) => (
+          <div className="adm-row" key={i}>
+            <span className="adm-msg">{i + 1}.</span>
+            <input value={a.name} onChange={setAg(i, 'name')} placeholder="Item, e.g. Pension review" aria-label={`Agenda item ${i + 1}`} />
+            <input value={a.description} onChange={setAg(i, 'description')} placeholder="Description" aria-label={`Agenda item ${i + 1} description`} />
+            <button type="button" className="adm-x" onClick={() => delRow(i)} aria-label={`Remove agenda item ${i + 1}`}>✕</button>
+          </div>
+        ))}
+        <div className="adm-row">
+          <button type="button" onClick={addRow}>+ Agenda row</button>
+          <button className="adm-primary" disabled={!!task.busy}>{editId ? 'Save changes' : 'Add meeting'}</button>
+          {editId && <button type="button" onClick={() => { setEditId(null); blank(); }}>Cancel edit</button>}
+        </div>
+        <small className="adm-msg">{editId
+          ? 'Saving updates the meeting and re-indexes its knowledge-base document (also when the name changed).'
+          : 'Adding a meeting also indexes it into the knowledge base, so citizens can ask about it.'}</small>
+      </form>
+      <div className="adm-card adm-scroll">
+        <table className="adm-table">
+          <thead><tr><th>S.No</th><th>Name</th><th>Description</th><th>Date</th><th>Time</th><th /></tr></thead>
+          <tbody>
+            {/* The open meeting expands as a row of its own: the list never closes or jumps. */}
+            {ms.meetings.flatMap((m, i) => [
+              <tr key={m.id}>
+                <td>{i + 1}</td>
+                <td><b>{m.name}</b></td>
+                <td title={m.description}>{m.description.length > 40 ? `${m.description.slice(0, 40)}…` : m.description}</td>
+                <td>{prettyDate(m.date)}</td>
+                <td>{prettyTime(m.time)}</td>
+                <td><div className="adm-row"><button onClick={() => startEdit(m)}>Edit</button><button onClick={() => setOpen(open?.id === m.id ? null : m)}>{open?.id === m.id ? 'Hide' : 'View'}</button><button className="adm-danger" onClick={() => remove(m)}>Remove</button></div></td>
+              </tr>,
+              open?.id === m.id && (
+                <tr key={`${m.id}-open`}>
+                  <td colSpan={6} className="adm-opencell">
+                    <p className="adm-msg">{prettyDate(open.date)} at {prettyTime(open.time)}</p>
+                    {open.description && <p>{open.description}</p>}
+                    {!!open.agenda.length && (
+                      <table className="adm-table">
+                        <thead><tr><th>S.No</th><th>Item</th><th>Description</th></tr></thead>
+                        <tbody>
+                          {open.agenda.map((a, i) => <tr key={i}><td>{i + 1}</td><td><b>{a.name}</b></td><td>{a.description}</td></tr>)}
+                        </tbody>
+                      </table>
+                    )}
+                  </td>
+                </tr>
+              ),
+            ])}
+          </tbody>
+        </table>
+        {!ms.meetings.length && <p className="adm-msg">No meetings yet.</p>}
+      </div>
+    </>
+  );
+}
+
 /* ---------- knowledge base ---------- */
 
 function KnowledgeBase() {
@@ -430,13 +562,16 @@ function KnowledgeBase() {
     });
   };
   const view = (source) => (open?.source === source ? setOpen(null) : task.run('Opening…', async () => setOpen(await api(`/kb/doc?source=${encodeURIComponent(source)}`))));
-  const remove = (source) => confirm(`Remove "${source}" from the knowledge base?`) && task.run('Removing…', async () => {
-    await api(`/kb?source=${encodeURIComponent(source)}`, { method: 'DELETE' });
-    setOpen(null);
-    setKb(await api('/kb'));
-  });
+  const remove = async (source) => {
+    if (!(await ask({ title: 'Remove document', message: `Remove "${source}" from the knowledge base? Citizens can no longer ask about it.`, confirmLabel: 'Remove' }))) return;
+    task.run('Removing…', async () => {
+      await api(`/kb?source=${encodeURIComponent(source)}`, { method: 'DELETE' });
+      setOpen(null);
+      setKb(await api('/kb'));
+    });
+  };
   const sync = () => task.run('Indexing built-in checklists…', async () => { await api('/kb/sync', { method: 'POST' }); setKb(await api('/kb')); });
-  const ask = (e) => { e.preventDefault(); search.run('Searching…', async () => setRes(await api('/kb/search', json('POST', q)))); };
+  const testQuestion = (e) => { e.preventDefault(); search.run('Searching…', async () => setRes(await api('/kb/search', json('POST', q)))); };
 
   if (!kb) return <Status {...task} />;
   return (
@@ -456,7 +591,7 @@ function KnowledgeBase() {
           </div>
           <small className="adm-msg">The same name replaces the old version. Scanned PDFs need a text layer.</small>
         </form>
-        <form className="adm-card" onSubmit={ask}>
+        <form className="adm-card" onSubmit={testQuestion}>
           <h3>Test a question</h3>
           <input value={q.query} onChange={(e) => setQ({ ...q, query: e.target.value })} placeholder="Which documents do I need for a pension?" required aria-label="Question" />
           <div className="adm-row">
@@ -479,17 +614,24 @@ function KnowledgeBase() {
         <table className="adm-table">
           <thead><tr><th>Document</th><th>Pieces</th><th>Size</th><th /></tr></thead>
           <tbody>
-            {kb.docs.map((d) => (
+            {/* The open document expands as a row of its own: the list stays put. */}
+            {kb.docs.flatMap((d) => [
               <tr key={d.source}>
                 <td>{d.source}</td><td>{d.chunks}</td><td>{fmt(Math.max(1, Math.round(d.chars / 1000)))}k chars</td>
                 <td><div className="adm-row"><button onClick={() => view(d.source)}>{open?.source === d.source ? 'Hide' : 'View'}</button><button className="adm-danger" onClick={() => remove(d.source)}>Remove</button></div></td>
-              </tr>
-            ))}
+              </tr>,
+              open?.source === d.source && (
+                <tr key={`${d.source}-open`}>
+                  <td colSpan={4} className="adm-opencell">
+                    {open.chunks.map((c, i) => <pre key={i} className="adm-chunk">{c}</pre>)}
+                  </td>
+                </tr>
+              ),
+            ])}
           </tbody>
         </table>
         {!kb.docs.length && <p className="adm-msg">No documents yet.</p>}
       </div>
-      {open && <div className="adm-card"><h3>{open.source}</h3>{open.chunks.map((c, i) => <pre key={i} className="adm-chunk">{c}</pre>)}</div>}
     </>
   );
 }
@@ -514,10 +656,13 @@ function AiModels() {
     const body = { models, keys: { ...keys, ...extraKeys }, prices: Object.fromEntries(prices.filter((p) => p.model.trim()).map((p) => [p.model.trim(), { in: +p.in || 0, out: +p.out || 0 }])) };
     take(await api('/ai', json('PUT', body)));
   });
-  const makeKey = () => confirm('Make a new API key? The old key stops working.') && task.run('Creating…', async () => {
-    setNewKey((await api('/ai/kb-key', { method: 'POST' })).key);
-    take(await api('/ai'));
-  });
+  const makeKey = async () => {
+    if (!(await ask({ title: 'New API key', message: 'Make a new API key? The old key stops working immediately.', confirmLabel: 'Make key', danger: false }))) return;
+    task.run('Creating…', async () => {
+      setNewKey((await api('/ai/kb-key', { method: 'POST' })).key);
+      take(await api('/ai'));
+    });
+  };
   const setPrice = (i, k, val) => setPrices(prices.map((x, j) => (j === i ? { ...x, [k]: val } : x)));
   if (!v) return <Status {...task} />;
   const S = v.status;
@@ -607,25 +752,36 @@ function SignIn({ onDone }) {
   const [mode, setMode] = useState('in');
   const [f, setF] = useState({ name: '', email: '', password: '', otp: '' });
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
+    setBusy(true);
     setMsg('');
-    const r = mode === 'up' ? await client.signUp.email({ name: f.name, email: f.email, password: f.password })
-      : mode === 'otp' ? await client.emailOtp.verifyEmail({ email: f.email, otp: f.otp })
-      : await client.signIn.email({ email: f.email, password: f.password });
-    if (r.error) {
-      if (mode === 'in' && (r.error.status === 403 || /verif/i.test(r.error.message || ''))) {
-        await client.emailOtp.sendVerificationOtp?.({ email: f.email, type: 'email-verification' });
-        setMode('otp'); setMsg('Email not verified. Enter the code sent to your email.'); return;
+    try {
+      const r = mode === 'up' ? await client.signUp.email({ name: f.name, email: f.email, password: f.password })
+        : mode === 'otp' ? await client.emailOtp.verifyEmail({ email: f.email, otp: f.otp })
+        : await client.signIn.email({ email: f.email, password: f.password });
+      if (r.error) {
+        if (mode === 'in' && (r.error.status === 403 || /verif/i.test(r.error.message || ''))) {
+          await client.emailOtp.sendVerificationOtp?.({ email: f.email, type: 'email-verification' });
+          setMode('otp'); setMsg('Email not verified. Enter the code sent to your email.'); return;
+        }
+        // The specific reason plus a generic hint, so the user always knows what to do next.
+        const why = r.error.message || `Request failed (${r.error.status || 'network error'})`;
+        setMsg(`${why} — please check your details and try again, or contact the office admin.`);
+        return;
       }
-      setMsg(r.error.message || 'Failed');
-      return;
+      if (mode === 'up') { setMode('otp'); setMsg('Enter the code sent to your email.'); return; }
+      if (mode === 'otp') { setMode('in'); setMsg('Email verified. Sign in.'); return; }
+      onDone();
+    } catch (err) {
+      // Network/server failures used to fail with no message at all; always show something.
+      setMsg(`Could not reach the sign-in service (${err.message || 'network error'}). Check your connection and try again.`);
+    } finally {
+      setBusy(false);
     }
-    if (mode === 'up') { setMode('otp'); setMsg('Enter the code sent to your email.'); return; }
-    if (mode === 'otp') { setMode('in'); setMsg('Email verified. Sign in.'); return; }
-    onDone();
   };
 
   return (
@@ -636,18 +792,18 @@ function SignIn({ onDone }) {
       {mode === 'otp'
         ? <input placeholder="Code" value={f.otp} onChange={set('otp')} required inputMode="numeric" autoComplete="one-time-code" aria-label="Code" />
         : <input type="password" placeholder="Password" value={f.password} onChange={set('password')} required minLength={8} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} aria-label="Password" />}
-      <button className="adm-primary">{mode === 'up' ? 'Create account' : mode === 'otp' ? 'Verify' : 'Sign in'}</button>
-      {msg && <p className="adm-msg" role="status">{msg}</p>}
+      <button className="adm-primary" disabled={busy}>{busy ? 'Signing in…' : mode === 'up' ? 'Create account' : mode === 'otp' ? 'Verify' : 'Sign in'}</button>
+      {msg && <p className="adm-err" role="alert">{msg}</p>}
       {mode !== 'otp' && <button type="button" className="adm-link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>{mode === 'in' ? 'New admin? Create account' : 'Have an account? Sign in'}</button>}
     </form>
   );
 }
 
 const NAV = [
-  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['calls', 'Calls', '◔'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
+  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['meetings', 'Meetings', '◷'], ['calls', 'Calls', '◔'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
   ['house', 'Citizen profiles', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
 ];
-const PAGES = { overview: Overview, desk: Desk, calls: Calls, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
+const PAGES = { overview: Overview, desk: Desk, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
 
 export default function Admin() {
   const [state, setState] = useState('loading');
@@ -659,7 +815,7 @@ export default function Admin() {
   const check = async () => {
     const { data } = await client.getSession();
     if (!data?.session) return setState('signin');
-    try { setMe(await api('/me')); setState('in'); } catch (e) { setErr(e.message); setState('denied'); }
+    try { setMe(await api('/me')); setState('in'); } catch (e) { setErr(e.message); toast.push(e.message); setState('denied'); }
   };
 
   useEffect(() => {
@@ -667,7 +823,7 @@ export default function Admin() {
       if (!auth_url) { setState('off'); return; }
       client = createAuthClient(auth_url);
       check();
-    }).catch((e) => { setErr(e.message); setState('off'); });
+    }).catch((e) => { setErr(e.message); toast.push(e.message); setState('off'); });
   }, []);
 
   const out = async () => { await client.signOut(); setMe(null); setState('signin'); };
@@ -676,6 +832,7 @@ export default function Admin() {
   if (state !== 'in') {
     return (
       <div className="adm adm-center">
+        <Toasts />
         {state === 'loading' && <p className="adm-msg">Loading…</p>}
         {state === 'off' && <p className="adm-card">Admin login is not set up. Set NEON_AUTH_URL and ADMIN_EMAILS in .env. {err}</p>}
         {state === 'signin' && <SignIn onDone={check} />}
@@ -685,6 +842,8 @@ export default function Admin() {
   }
   return (
     <div className="adm adm-shell">
+      <Toasts />
+      <Confirm />
       <nav className="adm-side" aria-label="Admin">
         <b className="adm-brand">Cheppu <small>admin</small></b>
         {NAV.map(([id, label, icon]) => (

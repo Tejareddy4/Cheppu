@@ -1,12 +1,23 @@
 const BASE = '/api';
 
+// The server explains failures in `detail` (a string, or FastAPI's validation list); surface it, not "HTTP 400".
+async function fail(r) {
+  let detail = '';
+  try {
+    const j = await r.clone().json();
+    detail = Array.isArray(j.detail) ? j.detail.map((d) => d.msg).join('; ') : String(j?.detail || '');
+  } catch { /* empty or non-JSON body, e.g. a dead proxy */ }
+  return Object.assign(new Error(detail.trim() || `HTTP ${r.status}`), { status: r.status });
+}
+
 async function once(path, opts) {
-  const r = await fetch(BASE + path, opts);
-  if (!r.ok) {
-    const e = new Error('HTTP ' + r.status);
-    e.status = r.status;
-    throw e;
+  let r;
+  try {
+    r = await fetch(BASE + path, opts);
+  } catch {
+    throw new Error('Could not reach the server — is the backend running?');
   }
+  if (!r.ok) throw await fail(r);
   return r.json();
 }
 
@@ -45,3 +56,19 @@ export function sendAudio(id, blob) {
   fd.append('file', blob, 'speech.wav');
   return req(`/session/${id}/audio?speak=later`, { method: 'POST', body: fd });
 }
+
+// ---- form agent: describe a problem, get the right govt PDF filled ----
+export const listForms = () => req('/forms');
+export const scanForms = () => req('/forms/scan', { method: 'POST' });
+export const matchForm = (problem, lang) => req('/forms/match', json('POST', { problem, lang }));
+export const saveForm = (body) => req('/forms/save', json('POST', body)); // {form_id, values, lang, problem, confidence, reason}
+// Public portal API for the homepage: upcoming and past meetings, no sign-in needed.
+export const listMeetings = () => req('/meetings');
+// Fill works from a saved record ({record_id}) or saves the answers first ({form_id, values, ...}).
+export async function fillForm(body, inline = true) {
+  const r = await fetch(`${BASE}/forms/fill${inline ? '?inline=1' : ''}`, json('POST', body));
+  if (!r.ok) throw await fail(r);
+  return r.blob();
+}
+export const listRecords = (limit = 30) => req(`/forms/records?limit=${limit}`);
+export const recordPdfUrl = (id) => `${BASE}/forms/records/${id}/pdf`;

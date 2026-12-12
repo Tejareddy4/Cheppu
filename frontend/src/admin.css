@@ -104,6 +104,25 @@
   .adm-keyrow{grid-template-columns:1fr}
 }
 
+/* error popups: <Toasts /> mounted in the admin shell and sign-in screens */
+.adm .toasts{top:14px;left:auto;right:14px;transform:none;width:min(420px,calc(100vw - 28px));z-index:200}
+.adm .toast{background:var(--surface);color:var(--ink);border-left:3px solid var(--critical);border-radius:12px;box-shadow:var(--shadow);padding:10px 10px 10px 12px;font-size:13px;animation:toast-in .25s ease}
+.adm .toast-x{color:var(--ink-2)}
+.adm .toast-x:hover{color:var(--critical)}
+
+/* styled confirm popups (ask() from Confirm.jsx) */
+.adm .confirm-backdrop{position:fixed;inset:0;background:rgb(0 0 0 / 32%);display:flex;align-items:center;justify-content:center;z-index:300;animation:fade .2s ease}
+.adm .confirm-card{background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:var(--shadow);padding:20px;width:min(360px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;margin:0;animation:toast-in .25s ease}
+.adm .confirm-card p{margin:0;color:var(--ink-2);overflow-wrap:anywhere}
+.adm .confirm-row{display:flex;gap:8px;justify-content:flex-end}
+.adm .confirm-go{font-weight:600}
+.adm .confirm-go.danger{background:var(--critical);color:#fff}
+.adm .confirm-go.ok{background:var(--brand);color:var(--brand-ink)}
+.adm .confirm-go.danger:hover:not(:disabled){background:rgb(196 55 47 / 85%)}
+.adm .adm-opencell{background:var(--bg);border-radius:10px}
+.adm .adm-opencell>p{margin:0 0 6px}
+
+/* citizen profiles: teaching answers, missing-field editor, status edits */
 .adm-teach { display: grid; gap: .4rem; margin-top: .5rem; }
 .adm-teach input:not([type="checkbox"]) { flex: 1; min-width: 14rem; }
 .adm-missing input { outline: 2px solid #f79009; background: #fffaeb; }

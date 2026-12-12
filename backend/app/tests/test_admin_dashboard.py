@@ -39,6 +39,25 @@ def test_stats_counts_ai_usage_and_cost(admin):
     assert {"submissions", "households", "people", "forms_live", "kb_docs", "ai_cost"} <= set(s["totals"])
 
 
+def test_template_edit_without_new_pdf_keeps_stored_pdf(admin):
+    """Saving a template after Gemini read it (no re-upload) must not 500 on the NOT NULL pdf column."""
+    from app.services import store
+
+    data = {"fields": [{"key": "mobile", "kind": "phone", "label_en": "Mobile", "question_en": "Your mobile number?"}]}
+    tid = store.save_template(None, "Test form", data, pdf=b"%PDF-1.4 test-bytes", active=False)
+    try:
+        r = admin.put(f"/api/admin/templates/{tid}", json={
+            "title": "Renamed form", "office": "MRO", "documents": [], "form_lang": "en-IN",
+            "fields": data["fields"], "active": False,
+        })
+        assert r.status_code == 200, r.text
+        t = store.get_template(tid)
+        assert t["title"] == "Renamed form" and t["data"]["office"] == "MRO"
+        assert t["pdf"] == b"%PDF-1.4 test-bytes"  # the original upload survived the edit
+    finally:
+        store.delete_template(tid)
+
+
 def test_kb_api_needs_a_key(admin):
     assert admin.post("/api/agent/kb/search", json={"query": "documents"}).status_code == 401
     key = admin.post("/api/admin/ai/kb-key").json()["key"]

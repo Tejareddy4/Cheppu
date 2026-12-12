@@ -47,6 +47,9 @@ _SCHEMA = [
     "CREATE INDEX IF NOT EXISTS questions_at ON questions (at)",
     "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
+    # Admin meeting notices: saved here and indexed into the knowledge base (doc_chunks) as one document each.
+    "CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, "
+    "date TEXT NOT NULL, time TEXT NOT NULL, agenda {json}, created {real} NOT NULL)",
 ]
 _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE EXTENSION IF NOT EXISTS vector",
@@ -204,10 +207,11 @@ def get_submissions(sid: str) -> list[dict]:
     return [_sub(r) for r in rows]
 
 
-def list_submissions(mobile: str | None = None, limit: int = 200) -> list[dict]:
+def list_submissions(mobile: str | None = None, limit: int = 200, with_letter: bool = False) -> list[dict]:
     where, args = ("WHERE mobile=?", (mobile,)) if mobile else ("", ())
-    rows = _run(f"SELECT session_id, {', '.join(_SUB_COLS[1:])} FROM submissions {where} ORDER BY created_at DESC LIMIT ?", (*args, limit), fetch=True)
-    return [_sub(r) for r in rows]
+    cols = f"{', '.join(_SUB_COLS[1:])}{', letter' if with_letter else ''}"
+    rows = _run(f"SELECT session_id, {cols} FROM submissions {where} ORDER BY created_at DESC LIMIT ?", (*args, limit), fetch=True)
+    return [_with_letter(_sub(r), r) if with_letter else _sub(r) for r in rows]
 
 
 def set_status(key: str, status: str, note: str | None, reason: str | None = None, missing_docs: list[str] | None = None) -> bool:
@@ -230,15 +234,51 @@ def submission_pdf(key: str) -> bytes | None:
     return _bytes(rows[0][0]) if rows else None
 
 
+def get_submission(key: str) -> dict | None:
+    rows = _run(f"SELECT session_id, {', '.join(_SUB_COLS[1:])}, letter FROM submissions WHERE session_id=?", (key,), fetch=True)
+    return _with_letter(_sub(rows[0]), rows[0]) if rows else None
+
+
+def _with_letter(d: dict, row: tuple) -> dict:
+    """Attach the letter JSON, which arrives as a dict on Neon and JSON text on SQLite."""
+    letter = row[len(_SUB_COLS)]
+    if isinstance(letter, str):
+        try:
+            letter = json.loads(letter or "{}")
+        except ValueError:
+            letter = {}
+    d["letter"] = letter if isinstance(letter, dict) else {}
+    return d
+
+
+def set_submission_fields(key: str, fields: dict) -> None:
+    _run("UPDATE submissions SET fields=? WHERE session_id=?", (json.dumps(fields, ensure_ascii=False), key))
+
+
+def set_submission_result(key: str, letter: dict, pdf: bytes | None = None) -> None:
+    """Overwrite the JSON result and attach the filled PDF (COALESCE keeps any existing bytes)."""
+    _run("UPDATE submissions SET letter=?, pdf=COALESCE(?, pdf) WHERE session_id=?",
+         (json.dumps(letter, ensure_ascii=False), pdf, key))
+
+
 # ---- templates ----------------------------------------------------------
 
 def save_template(tid: str | None, title: str, data: dict, pdf: bytes | None = None, active: bool = True, by: str | None = None) -> str:
+    data_json = json.dumps(data, ensure_ascii=False)
     if tid is None:
         tid = uuid.uuid4().hex[:10]
         _run("INSERT INTO templates (id, title, data, pdf, active, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
-             (tid, title, json.dumps(data, ensure_ascii=False), pdf, int(active), by, time.time()))
+             (tid, title, data_json, pdf, int(active), by, time.time()))
+    elif pdf is None:
+        # Edit without new bytes: keep the stored PDF. (The upsert below cannot run with a NULL pdf —
+        # Postgres checks NOT NULL before ON CONFLICT could pick the old value.)
+        _run("UPDATE templates SET title=?, data=?, active=? WHERE id=?", (title, data_json, int(active), tid))
     else:
-        _run("UPDATE templates SET title=?, data=?, active=? WHERE id=?", (title, json.dumps(data, ensure_ascii=False), int(active), tid))
+        # Upsert, so the form agent can store rows under their file-hash id; admin updates keep the stored PDF.
+        _run("INSERT INTO templates (id, title, data, pdf, active, created_by, created_at) VALUES (?,?,?,?,?,?,?) "
+             "ON CONFLICT(id) DO UPDATE SET title=excluded.title, data=excluded.data, active=excluded.active, "
+             "pdf=COALESCE(excluded.pdf, templates.pdf)",
+             (tid, title, data_json, pdf, int(active), by, time.time()))
     return tid
 
 
@@ -348,6 +388,41 @@ def desk_resolution_finish(rid: str, result: dict | None) -> None:
         _run("UPDATE desk_resolutions SET status='pending', confirm_key=NULL WHERE id=? AND status='executing'", (rid,))
     else:
         _run("UPDATE desk_resolutions SET status='consumed', result=? WHERE id=?", (json.dumps(result, ensure_ascii=False), rid))
+
+
+# ---- meetings (admin notices; also indexed into the knowledge base) --------
+
+def _meeting_row(r) -> dict:
+    agenda = r[5]
+    if isinstance(agenda, str):  # Neon parses JSONB into a list already; SQLite stores JSON text
+        agenda = json.loads(agenda or "[]")
+    return {"id": r[0], "name": r[1], "description": r[2], "date": r[3], "time": r[4],
+            "agenda": agenda or [], "created": r[6]}
+
+
+def save_meeting(name: str, description: str, date: str, mtime: str, agenda: list[dict], mid: str | None = None) -> str:
+    if mid is None:
+        mid = uuid.uuid4().hex[:10]
+        _run("INSERT INTO meetings (id, name, description, date, time, agenda, created) VALUES (?,?,?,?,?,?,?)",
+             (mid, name, description, date, mtime, json.dumps(agenda, ensure_ascii=False), time.time()))
+    else:
+        _run("UPDATE meetings SET name=?, description=?, date=?, time=?, agenda=? WHERE id=?",
+             (name, description, date, mtime, json.dumps(agenda, ensure_ascii=False), mid))
+    return mid
+
+
+def list_meetings() -> list[dict]:
+    rows = _run("SELECT id, name, description, date, time, agenda, created FROM meetings ORDER BY date, time, created", fetch=True)
+    return [_meeting_row(r) for r in rows]
+
+
+def get_meeting(mid: str) -> dict | None:
+    rows = _run("SELECT id, name, description, date, time, agenda, created FROM meetings WHERE id=?", (mid,), fetch=True)
+    return _meeting_row(rows[0]) if rows else None
+
+
+def delete_meeting(mid: str) -> None:
+    _run("DELETE FROM meetings WHERE id=?", (mid,))
 
 
 # ---- RAG chunks (Postgres only) -------------------------------------------

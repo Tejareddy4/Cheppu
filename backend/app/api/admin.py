@@ -3,6 +3,7 @@ import io
 import logging
 import time
 from collections import Counter
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
@@ -67,6 +68,8 @@ class FieldIn(BaseModel):
     personal: bool = False
     page: int = 0
     box: list[float] | None = None
+    boxes: list[list[float]] | None = None  # bordered cells: one per digit/option blank (see templates.layout)
+    options: list[str] = []                 # printed option words, same order as boxes
 
 
 class TemplateIn(BaseModel):
@@ -88,7 +91,7 @@ def update_template(tid: str, body: TemplateIn, _: dict = Depends(auth.require_a
             "fields": [f.model_dump() for f in body.fields]}
     templates.normalize(data)
     changed = [(f["key"], f["label_en"], f["question_en"]) for f in data["fields"]] != [(f["key"], f["label_en"], f["question_en"]) for f in old["fields"]]
-    if changed or body.title != old["title"]:
+    if changed or body.title != t["title"]:  # the title lives in its own column, not always inside data
         try:
             data["i18n"] = templates.translate(data)
         except Exception as e:
@@ -121,7 +124,14 @@ def preview(tid: str, _: dict = Depends(auth.require_admin)):
     t = store.get_template(tid)
     if not t:
         raise HTTPException(404, "template not found")
-    values = {f["key"]: f.get("example") or f["label_en"] for f in t["data"]["fields"]}
+
+    def _preview_value(f: dict) -> str:
+        opts = [o for o in (f.get("options") or []) if o]
+        if opts:  # option fields preview as a tick in a middle blank (what a real answer draws)
+            return opts[len(opts) // 2]
+        return f.get("example") or f["label_en"]
+
+    values = {f["key"]: _preview_value(f) for f in t["data"]["fields"]}
     # form_lang "te-IN" here only skips transliteration: examples are shown as written.
     return Response(templates.fill(tid, values, pdf=t["pdf"], data={**t["data"], "form_lang": "te-IN"}), media_type="application/pdf")
 
@@ -266,6 +276,117 @@ def kb_search(body: SearchIn) -> dict:
 @router.post("/kb/search")
 def kb_try(body: SearchIn, _: dict = Depends(auth.require_admin)):
     return kb_search(body)
+
+
+# ---- meetings ---------------------------------------------------------------
+
+class AgendaItemIn(BaseModel):
+    name: str = ""
+    description: str = ""
+
+
+class MeetingIn(BaseModel):
+    name: str
+    description: str = ""
+    date: str  # YYYY-MM-DD
+    time: str  # HH:MM
+    agenda: list[AgendaItemIn] = []
+
+
+def _pretty(value: str, fmt: str, out: str) -> str:
+    try:
+        return datetime.strptime(value, fmt).strftime(out).lstrip("0")
+    except ValueError:
+        return value
+
+
+def _meeting_doc(m: dict) -> str:
+    """The meeting as one knowledge-base document, so citizens can ask about it by voice."""
+    lines = ["MEETING NOTICE", f"Name: {m['name']}",
+             f"Date: {_pretty(m['date'], '%Y-%m-%d', '%d %B %Y')}",
+             f"Time: {_pretty(m['time'], '%H:%M', '%I:%M %p')}"]
+    if m.get("description"):
+        lines.append(f"Description: {m['description']}")
+    items = [(i.get("name", "").strip(), i.get("description", "").strip()) for i in m.get("agenda", [])]
+    items = [(n, d) for n, d in items if n or d]
+    if items:
+        lines.append("Agenda:")
+        lines += [f"{k}. {n}" + (f" — {d}" if d else "") for k, (n, d) in enumerate(items, 1)]
+    return "\n".join(lines)
+
+
+def _kb_ready() -> bool:
+    return bool(store.PG and config.GEMINI_API_KEY)
+
+
+def _meeting_fields(body: MeetingIn) -> tuple[str, str, str, list[dict]]:
+    name, date, mtime = body.name.strip(), body.date.strip(), body.time.strip()
+    if not name:
+        raise HTTPException(400, "The meeting needs a name")
+    for label, value, fmt, hint in (("date", date, "%Y-%m-%d", "2026-12-31"), ("time", mtime, "%H:%M", "23:59")):
+        try:
+            datetime.strptime(value, fmt)
+        except ValueError as e:
+            raise HTTPException(400, f"Check the {label}; it should look like {hint}") from e
+    return name, date, mtime, [a.model_dump() for a in body.agenda if a.name.strip() or a.description.strip()]
+
+
+def _index_meeting(m: dict, old_name: str | None = None) -> str:
+    """(Re-)index the meeting notice; when the name changed, the old document is dropped."""
+    if old_name and old_name != m["name"] and store.PG:
+        store.kb_delete(f"Meeting: {old_name}")
+    if not _kb_ready():
+        return "not indexed: the knowledge base needs a Neon database and a Gemini key"
+    try:
+        source = f"Meeting: {m['name']}"
+        return f"indexed into the knowledge base ({rag.ingest(source, _meeting_doc(m))} pieces)"
+    except Exception as e:
+        log.warning("meeting %s not indexed: %s", m["name"], e)
+        return f"not indexed: {e}"
+
+
+@router.get("/meetings")
+def meetings_list(_: dict = Depends(auth.require_admin)):
+    return {"enabled": _kb_ready(), "meetings": store.list_meetings()}
+
+
+@router.post("/meetings")
+def meeting_add(body: MeetingIn, _: dict = Depends(auth.require_admin)):
+    name, date, mtime, agenda = _meeting_fields(body)
+    mid = store.save_meeting(name, body.description.strip(), date, mtime, agenda)
+    m = store.get_meeting(mid)
+    return {**m, "kb": _index_meeting(m)}
+
+
+@router.put("/meetings/{mid}")
+def meeting_update(mid: str, body: MeetingIn, _: dict = Depends(auth.require_admin)):
+    old = store.get_meeting(mid)
+    if not old:
+        raise HTTPException(404, "meeting not found")
+    name, date, mtime, agenda = _meeting_fields(body)
+    store.save_meeting(name, body.description.strip(), date, mtime, agenda, mid=mid)
+    m = store.get_meeting(mid)
+    return {**m, "kb": _index_meeting(m, old_name=old["name"])}
+
+
+@router.delete("/meetings/{mid}")
+def meeting_remove(mid: str, _: dict = Depends(auth.require_admin)):
+    m = store.get_meeting(mid)
+    if not m:
+        raise HTTPException(404, "meeting not found")
+    store.delete_meeting(mid)
+    if _kb_ready():
+        source = f"Meeting: {m['name']}"
+        # Two meetings with the same name share one knowledge-base document; the survivor is re-indexed.
+        twin = next((x for x in store.list_meetings() if x["name"] == m["name"]), None)
+        if twin:
+            try:
+                rag.ingest(source, _meeting_doc(twin))
+            except Exception as e:
+                log.warning("meeting %s not re-indexed: %s", m["name"], e)
+        else:
+            store.kb_delete(source)
+    return {"deleted": True}
 
 
 # ---- AI models --------------------------------------------------------------
