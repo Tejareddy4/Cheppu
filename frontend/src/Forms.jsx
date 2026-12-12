@@ -19,7 +19,9 @@ function Find() {
   const [forms, setForms] = useState(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { listForms().then((r) => setForms(r.forms)).catch((e) => { setForms([]); toast.push(e.message); }); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); setForms(null); listForms().then((r) => setForms(r.forms)).catch(() => setFailed(true)); };
+  useEffect(load, []);
   const find = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -35,7 +37,8 @@ function Find() {
             <button className="btn" disabled={busy || problem.trim().length < 3}>{busy ? t('Finding…', 'వెతుకుతోంది…') : t('Find my form', 'నా ఫారం వెతకండి')}</button>
           </form>
         )}
-        {!forms && <p className="empty">{t('Loading…', 'వస్తోంది…')}</p>}
+        {!forms && !failed && <p className="empty" role="status">{t('Loading…', 'వస్తోంది…')}</p>}
+        {failed && <div className="note" role="alert"><p>{t('Forms could not be loaded. Please try again.', 'ఫారాలు రాలేదు. మళ్లీ ప్రయత్నించండి.')}</p><button type="button" className="btn ghost" onClick={load}>{t('Try again', 'మళ్లీ ప్రయత్నించండి')}</button></div>}
         {forms && !forms.length && <p className="empty">{t('No forms are ready yet. You can still apply by speaking.', 'ఫారాలు ఇంకా సిద్ధంగా లేవు. మాట్లాడి దరఖాస్తు చేయవచ్చు.')} <a className="more" href="/services">{t('See the services', 'సేవలు చూడండి')}</a></p>}
         <ul className="index">
           {forms?.map((f) => (
@@ -56,16 +59,20 @@ function Fill({ id }) {
   const [form, setForm] = useState(null); // {form, labels} | false when it does not exist
   const [values, setValues] = useState({});
   const [record, setRecord] = useState('');
+  const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
   const [asking, setAsking] = useState(''); // the field being asked aloud, in the hands-free round
+  const [failed, setFailed] = useState(false);
   const round = useRef(0);
   const mic = useMic(lang);
-  useEffect(() => { openForm(id, lang).then((r) => setForm(r.form ? r : false)).catch((e) => (e.status === 404 ? setForm(false) : toast.push(e.message))); }, [id, lang]);
+  const load = () => { setFailed(false); openForm(id, lang).then((r) => setForm(r.form ? r : false)).catch((e) => (e.status === 404 ? setForm(false) : setFailed(true))); };
+  useEffect(load, [id, lang]);
   useEffect(() => () => { round.current += 1; hush(); }, []);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   if (form === false) return <NotFound />;
+  if (failed && !form) return <div className="wrap section" role="alert"><p>{t('This form could not be loaded. Please try again.', 'ఈ ఫారం రాలేదు. మళ్లీ ప్రయత్నించండి.')}</p><button type="button" className="btn ghost" onClick={load}>{t('Try again', 'మళ్లీ ప్రయత్నించండి')}</button></div>;
   if (!form) return <p className="wrap empty">{t('Loading…', 'వస్తోంది…')}</p>;
   const { fields, title, office, documents, service } = form.form;
   const name = (f) => form.labels[f.key] || f.label_en;
@@ -98,6 +105,7 @@ function Fill({ id }) {
     try {
       const r = await fillForm(record ? { record_id: record, values } : { form_id: id, values, lang });
       setRecord(r.record || '');
+      setRef(r.ref || '');
       const u = URL.createObjectURL(r.blob);
       setUrl(u);
       Object.assign(document.createElement('a'), { href: u, download: `${slug(title)}.pdf` }).click();
@@ -122,6 +130,7 @@ function Fill({ id }) {
             <button className="btn" disabled={busy || blank === fields.length}><Icon name="download" size={20} />{busy ? t('Writing the form…', 'ఫారం రాస్తోంది…') : t('Download the filled form', 'నింపిన ఫారం డౌన్‌లోడ్')}</button>
             {blank > 0 && <p>{blank} {t('left blank. Fill them by hand at the office.', 'ఖాళీగా ఉన్నాయి. కార్యాలయంలో చేతితో నింపండి.')}</p>}
           </div>
+          {ref && <p className="note" role="status">{t('Your reference', 'మీ రిఫరెన్స్')}: <b>{ref}</b>. <a href={`/track?ref=${ref}`}>{t('Track a request', 'అర్జీ స్థితి')}</a></p>}
           {url && <iframe className="pdf" src={url} title={t('Filled form', 'నింపిన ఫారం')} />}
         </form>
         <aside className="facts first">

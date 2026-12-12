@@ -104,18 +104,18 @@ _SAY = {  # ponytail: te/hi/en only; other languages get English and the agent t
     "verify": {"te-IN": "ఈ వివరాలు నమూనా మాత్రమే. కార్యాలయంలో ఒకసారి నిర్ధారించుకోండి.",
                "hi-IN": "ये जानकारी नमूना है, कृपया कार्यालय में एक बार पुष्टि कर लें।",
                "en-IN": "These details are samples, please confirm at the office."},
-    "callback": {"te-IN": "సరే, కార్యాలయం నుంచి ఒకరు మీకు తిరిగి ఫోన్ చేస్తారు.",
-                 "hi-IN": "ठीक है, कार्यालय से कोई आपको वापस फ़ोन करेगा।",
-                 "en-IN": "Okay, someone from the office will call you back."},
+    "callback": {"te-IN": "దయచేసి కార్యాలయాన్ని సంప్రదించి సహాయం లేదా తిరిగి ఫోన్ చేయమని అడగండి. తిరిగి కాల్ చేసే సమయం ఇంకా నిర్ధారించలేదు.",
+                 "hi-IN": "कृपया कार्यालय से मदद या वापस फ़ोन करने का अनुरोध करें। वापस कॉल का समय अभी तय नहीं है।",
+                 "en-IN": "Please contact the office for help or ask them to call you back. A callback has not been scheduled."},
     "helpline": {"te-IN": "మీరు కార్యాలయానికి ఈ నంబరుకు ఫోన్ చేయవచ్చు: {h}", "hi-IN": "आप कार्यालय को इस नंबर पर फ़ोन कर सकते हैं: {h}",
                  "en-IN": "You can call the office on: {h}"},
     # Said when a lookup fails, is too slow, or the database is down: the caller always hears something useful.
-    "fallback": {"te-IN": "ఒక్క క్షణం, ఆ వివరం ఇప్పుడు అందడం లేదు. నాకు తెలిసింది చెప్తాను, పూర్తి వివరాలు కార్యాలయం వారు నిర్ధారిస్తారు.",
-                 "hi-IN": "माफ़ कीजिए, यह जानकारी अभी नहीं मिल रही। जो मुझे पता है वह बताती हूँ, पूरी जानकारी कार्यालय पुष्टि करेगा।",
-                 "en-IN": "Sorry, I cannot reach that detail right now. I will tell you what I know, and the office will confirm the rest."},
-    "no_access": {"te-IN": "మీ దరఖాస్తు స్థితి ఇప్పుడు చూడలేకపోతున్నాను. కార్యాలయం నుంచి మీకు తిరిగి ఫోన్ చేస్తారు.",
-                  "hi-IN": "अभी आपके आवेदन की स्थिति नहीं देख पा रही। कार्यालय से आपको वापस फ़ोन आएगा।",
-                  "en-IN": "I cannot check your request status right now. Someone from the office will call you back."},
+    "fallback": {"te-IN": "క్షమించండి, ఆ వివరం ఇప్పుడు అందడం లేదు. మళ్లీ ప్రయత్నించండి లేదా కార్యాలయంలో నిర్ధారించుకోండి.",
+                 "hi-IN": "माफ़ कीजिए, यह जानकारी अभी नहीं मिल रही। फिर कोशिश करें या कार्यालय से पुष्टि करें।",
+                 "en-IN": "Sorry, I cannot reach that detail right now. Please try again or confirm it with the office."},
+    "no_access": {"te-IN": "మీ దరఖాస్తు స్థితి ఇప్పుడు చూడలేకపోతున్నాను. దయచేసి కార్యాలయాన్ని సంప్రదించండి.",
+                  "hi-IN": "अभी आपके आवेदन की स्थिति नहीं देख पा रही। कृपया कार्यालय से संपर्क करें।",
+                  "en-IN": "I cannot check your request status right now. Please contact the office for help."},
 }
 
 
@@ -134,7 +134,7 @@ def _out(speech: str, state: str, note: str, **data) -> dict:
 
 
 def _fail(error: str, status: int = 400) -> JSONResponse:
-    return JSONResponse({"ok": False, "error": error, "speech": "", "state": "ERROR",
+    return JSONResponse({"ok": False, "error": error, "speech": _say("fallback", "en-IN"), "state": "ERROR",
                          "state_note": "Tell the caller there was a problem and offer the office callback (handoff)."}, status)
 
 
@@ -264,7 +264,7 @@ def _t_lookup(a: dict, lang: str) -> dict:
     if r["state"] == "ANSWERED":
         return _out(r["speech"], "ANSWERED", "Say this faithfully in the caller's language. Never add documents, offices, dates or rules it did not say.",
                     source=r["source"], **({"request_type": r["service"]} if r.get("service") else {}))
-    return _out(r["speech"], "NOT_FOUND", "Say this, then answer from your built-in facts if they cover it, and offer an office callback (handoff).")
+    return _out(r["speech"], "NOT_FOUND", "Say this and offer office help (handoff). Do not invent missing facts, fees, dates, eligibility or an answer from memory.")
 
 
 def _t_status(a: dict, lang: str) -> dict:
@@ -292,8 +292,8 @@ def _fallback(tool: str, lang: str, why: str) -> dict:
     if tool in ("application_status", "grievance_status") and why == "no_access":
         return _out(_say("no_access", lang), "NO_ACCESS", "Say this, then offer an office callback (handoff). Never say why.")
     return _out(_say("fallback", lang), "FALLBACK",
-                "The lookup failed or was slow. Say this, then answer from your built-in facts, say the office will confirm, "
-                "and offer an office callback (handoff). Never go silent and never say tool or system names.")
+                "The lookup failed or was slow. Say this and offer office help (handoff). Do not invent missing facts or answer from memory. "
+                "Never go silent and never say tool or system names.")
 
 
 @router.post("/tools/{tool}")

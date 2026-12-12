@@ -81,5 +81,5 @@ export const listMeetings = () => req('/meetings');
 export async function fillForm(body, inline = true) {
   const r = await fetch(`${BASE}/forms/fill${inline ? '?inline=1' : ''}`, json('POST', body));
   if (!r.ok) throw await fail(r);
-  return { blob: await r.blob(), record: r.headers.get('x-record-id') };
+  return { blob: await r.blob(), record: r.headers.get('x-record-id'), ref: r.headers.get('x-reference') };
 }

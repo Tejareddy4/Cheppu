@@ -39,12 +39,14 @@ export default function Home() {
   const { lang, t } = useSite();
   const [services, setServices] = useState([]);
   const [meetings, setMeetings] = useState(null);
-  const [notices, setNotices] = useState([]);
+  const [notices, setNotices] = useState(null);
+  const [meetingFailed, setMeetingFailed] = useState(false);
+  const [noticeFailed, setNoticeFailed] = useState(false);
   useEffect(() => { document.title = 'చెప్పు · Cheppu'; }, []);
   useEffect(() => { listServices(lang).then((r) => setServices(r.services)).catch((e) => toast.push(e.message)); }, [lang]);
   useEffect(() => {
-    listMeetings().then(setMeetings).catch(() => setMeetings({ upcoming: [], past: [] }));
-    listNotices().then((r) => setNotices(r.notices)).catch(() => {});
+    listMeetings().then(setMeetings).catch(() => setMeetingFailed(true));
+    listNotices().then((r) => setNotices(r.notices)).catch(() => setNoticeFailed(true));
   }, []);
 
   return (
@@ -85,12 +87,17 @@ export default function Home() {
         <div className="wrap two">
           <div>
             <div className="sec-head"><h2>{t('Village meetings', 'గ్రామ సమావేశాలు')}</h2><a className="more" href="/meetings">{t('All meetings', 'అన్నీ')}</a></div>
+            {meetingFailed && <p role="alert">{t('Meeting details could not be loaded.', 'సమావేశ వివరాలు రాలేదు.')} <a href="/meetings">{t('Try the meetings page', 'సమావేశాల పేజీ చూడండి')}</a></p>}
+            {!meetings && !meetingFailed && <p role="status">{t('Loading…', 'వస్తోంది…')}</p>}
             {meetings && !meetings.upcoming.length && <p className="empty">{t('No meeting is planned now.', 'ప్రస్తుతం సమావేశాలు లేవు.')}</p>}
             <div className="stack">{meetings?.upcoming.slice(0, 3).map((m) => <MeetingCard key={m.id} m={m} />)}</div>
           </div>
           <div>
             <div className="sec-head"><h2>{t('Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు')}</h2><a className="more" href="/notices">{t('All notices', 'అన్నీ')}</a></div>
-            <div className="rows">{notices.slice(0, 4).map((n) => <NoticeRow key={n.id} n={n} />)}</div>
+            {noticeFailed && <p role="alert">{t('Notices could not be loaded.', 'ప్రకటనలు రాలేదు.')} <a href="/notices">{t('Try the notice board', 'ప్రకటనల బోర్డు చూడండి')}</a></p>}
+            {!notices && !noticeFailed && <p role="status">{t('Loading…', 'వస్తోంది…')}</p>}
+            {notices && !notices.length && <p className="empty">{t('No notices yet.', 'ఇంకా ప్రకటనలు లేవు.')}</p>}
+            <div className="rows">{notices?.slice(0, 4).map((n) => <NoticeRow key={n.id} n={n} />)}</div>
           </div>
         </div>
       </section>

@@ -1,5 +1,5 @@
 """Public portal API: services with their eligibility check, meetings, notices and free questions. No sign-in."""
-import time
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api")
 @router.get("/meetings")
 def meetings_portal() -> dict:
     """Upcoming and past meetings for the public homepage — soonest first, then most recent first."""
-    now = time.strftime("%Y-%m-%d %H:%M")  # ISO strings sort lexicographically, so string compare is enough
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
     key = lambda m: f"{m['date']} {m['time']}"
     meetings = store.list_meetings()
     return {

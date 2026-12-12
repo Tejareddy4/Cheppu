@@ -41,6 +41,11 @@ def _webhook() -> dict:
             "headers": {SECRET_HEADER: config.WHATSAPP_WEBHOOK_SECRET}, "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"]}
 
 
+def qr() -> dict:
+    body = _ok(_call("GET", f"/instance/connect/{config.EVOLUTION_INSTANCE}"))
+    return {"qr": body.get("base64"), "pairing_code": body.get("pairingCode")}
+
+
 def link() -> dict:
     """Create the instance if needed, (re)register the webhook, and return the QR / pairing code while not linked."""
     name, st = config.EVOLUTION_INSTANCE, state()
@@ -51,8 +56,8 @@ def link() -> dict:
         _ok(_call("POST", f"/webhook/set/{name}", {"webhook": _webhook()}))
     if st == "open":
         return {"state": st, "qr": None, "pairing_code": None}
-    body = _ok(_call("GET", f"/instance/connect/{name}"))
-    return {"state": st, "qr": body.get("base64"), "pairing_code": body.get("pairingCode")}
+    code = qr()
+    return {"state": state(), **code}
 
 
 def logout() -> None:
@@ -82,6 +87,7 @@ class Inbound:
     has_audio: bool
     key: dict
     message_id: str
+    unsupported: bool = False
 
 
 def parse_inbound(payload: dict) -> Inbound | None:
@@ -91,10 +97,10 @@ def parse_inbound(payload: dict) -> Inbound | None:
     if payload.get("instance") and payload["instance"] != config.EVOLUTION_INSTANCE:
         return None
     data = payload.get("data") or {}
-    if isinstance(data, list):  # some versions batch upserts
-        data = data[0] if data else {}
+    if not isinstance(data, dict):
+        return None
     key = data.get("key") or {}
-    if key.get("fromMe"):
+    if not isinstance(key, dict) or key.get("fromMe"):
         return None
     jid = str(key.get("remoteJid") or "")
     if jid.endswith("@lid"):  # WhatsApp's privacy id; the real number rides alongside
@@ -105,13 +111,18 @@ def parse_inbound(payload: dict) -> Inbound | None:
     if not phone.isdigit():
         return None
     msg = data.get("message") or {}
+    if not isinstance(msg, dict):
+        return None
     for _ in range(3):  # disappearing / view-once messages wrap the real one
         inner = next((msg[w].get("message") for w in _WRAPPERS if isinstance(msg.get(w), dict)), None)
-        if not inner:
+        if not isinstance(inner, dict) or not inner:
             break
         msg = inner
     audio = "audioMessage" in msg
-    text = "" if audio else (msg.get("conversation") or (msg.get("extendedTextMessage") or {}).get("text") or "").strip()
-    if not (audio or text):
+    extended = msg.get("extendedTextMessage")
+    raw = msg.get("conversation") or (extended.get("text") if isinstance(extended, dict) else "")
+    text = raw.strip() if isinstance(raw, str) and not audio else ""
+    unsupported = any(kind in msg for kind in ("imageMessage", "videoMessage", "documentMessage", "stickerMessage", "locationMessage", "contactMessage", "contactsArrayMessage"))
+    if not (audio or text or unsupported):
         return None
-    return Inbound(phone, text, audio, key, str(key.get("id") or ""))
+    return Inbound(phone, text, audio, key, str(key.get("id") or ""), unsupported)

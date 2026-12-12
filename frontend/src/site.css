@@ -160,6 +160,15 @@ main:focus { outline: none; box-shadow: none; }
 .index small { color: var(--muted); max-width: 44rem; }
 .index-tag { font-weight: 600; color: var(--laterite); font-size: .9375rem; }
 .meeting { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1.25rem; padding: 1.25rem; background: var(--lime); }
+.meeting-hero { margin: 0 0 2.5rem; }
+.meeting-hero img { display: block; width: 100%; height: auto; max-height: 28rem; object-fit: cover; object-position: center 45%; }
+.meeting-hero figcaption { margin-top: .4rem; color: var(--muted); font-size: .8125rem; }
+.meeting-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem); gap: 2.5rem; align-items: start; }
+.meeting-prepare { background: var(--lime); }
+.meeting-prepare img { display: block; width: 100%; height: auto; }
+.meeting-prepare > div { display: grid; gap: 1rem; padding: 1.5rem; }
+.meeting-prepare h2 { font-size: 1.75rem; }
+@media (max-width: 48rem) { .meeting-layout { grid-template-columns: 1fr; } }
 .meeting-date { display: flex; flex-direction: column; align-items: center; font-weight: 600; line-height: 1.3; color: var(--laterite); }
 .meeting-date b { font-family: var(--display); font-size: 3rem; font-weight: 800; font-stretch: 75%; line-height: 1.05; }
 .meeting h3 { font-size: 1.5rem; }
