@@ -32,6 +32,19 @@ _SCHEMA = [
     "request_type TEXT, office TEXT, submission_key TEXT, note TEXT, status TEXT NOT NULL, created {real} NOT NULL, "
     "updated {real} NOT NULL, handled {real}, by_email TEXT)",
     "CREATE INDEX IF NOT EXISTS desk_tokens_day ON desk_tokens (day)",
+    # Inbound phone calls: no transcript, no number; id is a hash of the agent's call id.
+    "CREATE TABLE IF NOT EXISTS phone_calls (id TEXT PRIMARY KEY, at {real} NOT NULL, lang TEXT, duration INTEGER, outcome TEXT, request_type TEXT, submitted INTEGER)",
+    # Outbound call campaigns (services/campaigns.py). call_optout is the do-not-call list.
+    "CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, name TEXT NOT NULL, purpose TEXT NOT NULL, lang TEXT NOT NULL, "
+    "status TEXT NOT NULL, created_at {real} NOT NULL, created_by TEXT)",
+    "CREATE TABLE IF NOT EXISTS campaign_calls (id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, name TEXT, mobile TEXT NOT NULL, "
+    "status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, outcome TEXT, sarvam_id TEXT, token TEXT NOT NULL, next_at {real}, updated_at {real} NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS campaign_calls_campaign ON campaign_calls (campaign_id)",
+    "CREATE INDEX IF NOT EXISTS campaign_calls_token ON campaign_calls (token)",
+    "CREATE TABLE IF NOT EXISTS call_optout (mobile TEXT PRIMARY KEY, at {real} NOT NULL)",
+    # Citizens' free questions (redacted) and whether Cheppu could answer: the FAQ / gaps view in /admin Calls.
+    "CREATE TABLE IF NOT EXISTS questions (at {real} NOT NULL, channel TEXT, lang TEXT, question TEXT NOT NULL, answered INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS questions_at ON questions (at)",
     "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
     # Admin meeting notices: saved here and indexed into the knowledge base (doc_chunks) as one document each.
@@ -43,7 +56,13 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE TABLE IF NOT EXISTS doc_chunks (id BIGSERIAL PRIMARY KEY, source TEXT NOT NULL, chunk INTEGER NOT NULL, content TEXT NOT NULL, embedding vector(768) NOT NULL)",
     "CREATE INDEX IF NOT EXISTS doc_chunks_embedding ON doc_chunks USING hnsw (embedding vector_cosine_ops)",
 ]
-_NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}")]
+_NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
+                ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
+                ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
+                ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
+                ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT")]
+STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
+REASONS = ("missing_documents", "not_eligible", "wrong_details", "duplicate", "other")  # why a request was rejected
 
 
 def _types(sql: str) -> str:
@@ -162,12 +181,23 @@ def set_whatsapp(sid: str, status: str, error: str | None = None) -> None:
     _run("UPDATE submissions SET whatsapp_status=?, whatsapp_error=? WHERE session_id=?", (status, error, sid))
 
 
-_SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error", "fields")
+_SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
+             "status", "status_note", "status_at", "reason", "missing_docs", "fields")
+
+
+def ref(key: str) -> str:
+    """Short reference a citizen quotes to track a request: derived from the key, so nothing extra is stored."""
+    import hashlib
+
+    return "CH-" + hashlib.sha256(key.encode()).hexdigest()[:6].upper()
 
 
 def _sub(r) -> dict:
     d = dict(zip(_SUB_COLS, r))
     d["created_at"] = str(d["created_at"])
+    d["status"] = d["status"] or "received"
+    d["missing_docs"] = json.loads(d["missing_docs"]) if d["missing_docs"] else []
+    d["ref"] = ref(d["id"])
     d["fields"] = d["fields"] if isinstance(d["fields"], dict) else json.loads(d["fields"] or "{}")
     return d
 
@@ -182,6 +212,21 @@ def list_submissions(mobile: str | None = None, limit: int = 200, with_letter: b
     cols = f"{', '.join(_SUB_COLS[1:])}{', letter' if with_letter else ''}"
     rows = _run(f"SELECT session_id, {cols} FROM submissions {where} ORDER BY created_at DESC LIMIT ?", (*args, limit), fetch=True)
     return [_with_letter(_sub(r), r) if with_letter else _sub(r) for r in rows]
+
+
+def set_status(key: str, status: str, note: str | None, reason: str | None = None, missing_docs: list[str] | None = None) -> bool:
+    """reason / missing_docs only mean something for 'rejected'; any other status clears them."""
+    rejected = status == "rejected"
+    rows = _run("UPDATE submissions SET status=?, status_note=?, status_at=?, reason=?, missing_docs=? WHERE session_id=? RETURNING session_id",
+                (status, note, time.time(), reason if rejected else None,
+                 json.dumps(missing_docs, ensure_ascii=False) if rejected and missing_docs else None, key), fetch=True)
+    return bool(rows)
+
+
+def member_history(member_id: str) -> list[dict]:
+    """One person's applications, newest first: the profile behind eligibility and re-application advice."""
+    rows = _run(f"SELECT session_id, {', '.join(_SUB_COLS[1:])} FROM submissions WHERE member_id=? ORDER BY created_at DESC", (member_id,), fetch=True)
+    return [_sub(r) for r in rows]
 
 
 def submission_pdf(key: str) -> bytes | None:
@@ -410,6 +455,51 @@ def kb_chunks(source: str) -> list[str]:
 def kb_delete(source: str) -> None:
     if PG:
         _run("DELETE FROM doc_chunks WHERE source=?", (source,))
+
+
+# ---- phone calls -----------------------------------------------------------
+
+def save_call(cid: str, lang: str | None = None, duration: int | None = None, outcome: str | None = None,
+              request_type: str | None = None, submitted: bool | None = None) -> None:
+    """Create or update a call row; None keeps what is stored, and a 'handoff' outcome sticks."""
+    _run("INSERT INTO phone_calls (id, at, lang, duration, outcome, request_type, submitted) VALUES (?,?,?,?,?,?,?) "
+         "ON CONFLICT (id) DO UPDATE SET lang=COALESCE(excluded.lang, phone_calls.lang), duration=COALESCE(excluded.duration, phone_calls.duration), "
+         "outcome=CASE WHEN phone_calls.outcome='handoff' THEN 'handoff' ELSE COALESCE(excluded.outcome, phone_calls.outcome) END, "
+         "request_type=COALESCE(excluded.request_type, phone_calls.request_type), submitted=COALESCE(excluded.submitted, phone_calls.submitted)",
+         (cid, time.time(), lang, duration, outcome, request_type, None if submitted is None else int(submitted)))
+
+
+def get_call(cid: str) -> dict | None:
+    rows = _run("SELECT id, at, lang, duration, outcome, request_type, submitted FROM phone_calls WHERE id=?", (cid,), fetch=True)
+    return dict(zip(("id", "at", "lang", "duration", "outcome", "request_type", "submitted"), rows[0])) if rows else None
+
+
+# ---- citizen questions -------------------------------------------------------
+
+def log_question(channel: str, lang: str, question: str, answered: bool, campaign_id: str | None = None, call_id: str | None = None) -> None:
+    if question.strip():
+        _run("INSERT INTO questions (at, channel, lang, question, answered, campaign_id, call_id) VALUES (?,?,?,?,?,?,?)",
+             (time.time(), channel, lang, question.strip()[:500], int(answered), campaign_id, call_id))
+
+
+def questions_since(since: float) -> list[tuple]:
+    """(at, channel, lang, question, answered, campaign_id, call_id, answer); `answer` is set once an admin resolved it."""
+    return _run("SELECT at, channel, lang, question, answered, campaign_id, call_id, answer FROM questions WHERE at>=? ORDER BY at DESC",
+                (since,), fetch=True)
+
+
+def resolve_question(question: str, answer: str) -> list[tuple]:
+    """Mark every open asking of this exact question answered; returns their (campaign_id, call_id)."""
+    rows = _run("SELECT campaign_id, call_id FROM questions WHERE question=? AND answered=0 AND answer IS NULL", (question,), fetch=True)
+    _run("UPDATE questions SET answer=? WHERE question=? AND answered=0 AND answer IS NULL", (answer, question))
+    return rows
+
+
+def calls_since(since: float) -> dict:
+    return {
+        "inbound": _run("SELECT at, lang, duration, outcome, request_type, submitted FROM phone_calls WHERE at>=?", (since,), fetch=True),
+        "outbound": _run("SELECT updated_at, status, outcome, attempts FROM campaign_calls WHERE updated_at>=? AND attempts>0", (since,), fetch=True),
+    }
 
 
 # ---- settings and AI usage ----------------------------------------------

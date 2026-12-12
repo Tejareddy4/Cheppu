@@ -27,7 +27,7 @@ JOBS = {
 KEYS = {
     "GEMINI_API_KEY": "Google Gemini",
     "ANTHROPIC_API_KEY": "Anthropic Claude",
-    "SARVAM_API_KEY": "Sarvam (speech fallback)",
+    "SARVAM_API_KEY": "Sarvam (speech, used first)",
     "OPENAI_API_KEY": "OpenAI (saved for later, not used yet)",
 }
 _ENV = {attr: getattr(config, attr) for attr, _, _ in JOBS.values()} | {k: getattr(config, k) for k in KEYS}

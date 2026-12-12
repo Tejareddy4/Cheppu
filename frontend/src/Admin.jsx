@@ -5,9 +5,11 @@ import './admin.css';
 import Desk from './Desk.jsx';
 import Toasts, { toast } from './components/Toasts.jsx';
 import Confirm, { ask } from './components/Confirm.jsx';
+import Campaigns from './Campaigns.jsx';
+import Calls from './Calls.jsx';
 
 const KINDS = ['name', 'place', 'number', 'phone', 'free']; // backend templates.KINDS
-const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
+export const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
 const WA_STATUS = { sent: 'good', delivered: 'good', read: 'good', failed: 'critical', error: 'critical', pending: 'neutral', skipped: 'neutral' };
 let client = null;
 
@@ -32,7 +34,7 @@ export async function api(path, opts = {}) {
 }
 export const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 export const openPdf = async (path) => window.open(URL.createObjectURL(await api(path)), '_blank');
-const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
+export const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 const money = (n) => (n == null ? '–' : `$${n < 1 ? n.toFixed(4) : n.toFixed(2)}`);
 const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -50,7 +52,7 @@ export const Status = ({ busy, err }) => <>{busy && <span className="adm-msg">{b
 
 /* ---------- charts ---------- */
 
-function DayBars({ data, k, title, unit }) {
+export function DayBars({ data, k, title, unit }) {
   const [hover, setHover] = useState(null);
   const W = 640, H = 150, L = 34, B = 20;
   const max = Math.max(1, ...data.map((d) => d[k]));
@@ -93,7 +95,7 @@ function DayBars({ data, k, title, unit }) {
   );
 }
 
-function BarList({ title, rows, status }) {
+export function BarList({ title, rows, status }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   const total = rows.reduce((s, r) => s + r.count, 0);
   return (
@@ -270,6 +272,49 @@ function Forms() {
 
 /* ---------- submissions & households ---------- */
 
+const STATUSES = ['received', 'in_progress', 'approved', 'rejected', 'closed']; // backend store.STATUSES
+const REASONS = { missing_documents: 'Missing documents', not_eligible: 'Not eligible', wrong_details: 'Wrong details', duplicate: 'Duplicate', other: 'Other' };
+const STANDING = { eligible: 'good', rejected: 'critical', pending: 'warning', closed: 'neutral' };
+const label = (s) => s.replace(/_/g, ' ');
+const standing = (status) => ({ approved: 'eligible', rejected: 'rejected', closed: 'closed' })[status] || 'pending'; // backend profiles.STANDING
+
+// The status a citizen sees on /track, with an optional note ("Sent to MPDO", "Bring ration card").
+// A rejection records why and which documents were missing: it goes into the person's profile, and Cheppu tells them
+// what to bring when they apply again.
+function StatusEdit({ r, task }) {
+  const init = { status: r.status, note: r.status_note || '', reason: r.reason || '', missing_docs: r.missing_docs || [] };
+  const [v, setV] = useState(init);
+  const [saved, setSaved] = useState(init);
+  const rejected = v.status === 'rejected';
+  const save = () => task.run('Saving…', async () => {
+    await api(`/submissions/${encodeURIComponent(r.id)}/status`, json('PUT', { ...v, reason: rejected ? v.reason || null : null }));
+    setSaved(v);
+  });
+  const toggle = (d) => setV({ ...v, missing_docs: v.missing_docs.includes(d) ? v.missing_docs.filter((x) => x !== d) : [...v.missing_docs, d] });
+  return (
+    <div className="adm-status-edit">
+      <div className="adm-row">
+        <select value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })} aria-label={`Status of ${r.ref}`}>
+          {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+        </select>
+        {rejected && (
+          <select value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} aria-label={`Rejection reason for ${r.ref}`}>
+            <option value="">Reason…</option>
+            {Object.entries(REASONS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+          </select>
+        )}
+        <input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder="Note for citizen" maxLength={300} aria-label={`Note for ${r.ref}`} />
+        {JSON.stringify(v) !== JSON.stringify(saved) && <button onClick={save}>Save</button>}
+      </div>
+      {rejected && v.reason === 'missing_documents' && r.documents?.length > 0 && (
+        <fieldset className="adm-docs"><legend>Missing documents</legend>
+          {r.documents.map((d) => <label key={d}><input type="checkbox" checked={v.missing_docs.includes(d)} onChange={() => toggle(d)} /> {d}</label>)}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 function Submissions() {
   const [mobile, setMobile] = useState('');
   const [rows, setRows] = useState([]);
@@ -290,16 +335,18 @@ function Submissions() {
       </form>
       <div className="adm-card adm-scroll">
         <table className="adm-table">
-          <thead><tr><th>When</th><th>Form</th><th>Mobile</th><th>Language</th><th>Channel</th><th>WhatsApp</th><th>Details</th><th /></tr></thead>
+          <thead><tr><th>When</th><th>Ref</th><th>Form</th><th>Mobile</th><th>Language</th><th>Channel</th><th>WhatsApp</th><th>Status</th><th>Details</th><th /></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{new Date(r.created_at).toLocaleString()}</td>
+                <td><code>{r.ref}</code></td>
                 <td>{r.title}</td>
                 <td>{r.mobile}</td>
                 <td>{LANG_EN[r.lang] || r.lang}</td>
                 <td>{r.channel}</td>
                 <td title={r.whatsapp_error || ''}><span className={`adm-pill st-${WA_STATUS[r.whatsapp_status] || 'neutral'}`}>{r.whatsapp_status || '–'}</span></td>
+                <td><StatusEdit r={r} task={task} /></td>
                 <td><details><summary>{Object.keys(r.fields || {}).length} fields</summary><pre>{JSON.stringify(r.fields, null, 1)}</pre></details></td>
                 <td><button onClick={() => task.run('Opening…', () => openPdf(`/submissions/${encodeURIComponent(r.id)}/pdf`))}>PDF</button></td>
               </tr>
@@ -327,22 +374,40 @@ function Households() {
   };
   return (
     <>
-      <div className="adm-toolbar"><h2>Households</h2></div>
+      <div className="adm-toolbar"><h2>Citizen profiles</h2></div>
       <form className="adm-card adm-row" onSubmit={load}>
         <input placeholder="Mobile number" value={mobile} onChange={(e) => setMobile(e.target.value)} inputMode="tel" required aria-label="Mobile number" />
         <button className="adm-primary">Open household</button>
         <Status {...task} />
       </form>
-      {!house && <p className="adm-msg">Up to 4 people are saved per mobile number. Their details fill the next form automatically.</p>}
+      {!house && <p className="adm-msg">Up to 4 people are saved per mobile number. Each profile shows their applications and eligibility per service; their details fill the next form automatically, and after a rejection Cheppu tells them what to bring next time.</p>}
       {house && (
         <>
           <p className="adm-msg">{house.mobile}: {house.members.length} of {house.max_members} people saved · {subs.length} forms submitted</p>
-          <div className="adm-grid3">
+          <div className="adm-grid2">
             {house.members.map((m) => (
               <div key={m.id} className="adm-card">
                 <h3>{m.name}</h3>
-                <dl className="adm-dl">{Object.entries(m.details).map(([k, v]) => <div key={k}><dt>{k.replace(/_/g, ' ')}</dt><dd>{String(v)}</dd></div>)}</dl>
-                <small className="adm-msg">{subs.filter((s) => s.member_id === m.id).length} forms</small>
+                <h4>Eligibility by service</h4>
+                {!m.eligibility.length && <p className="adm-msg">No applications yet.</p>}
+                {m.eligibility.map((e) => (
+                  <div key={e.request_type} className="adm-elig">
+                    <span className={`adm-pill st-${STANDING[e.standing]}`}>{e.standing}</span> <b>{e.title}</b>
+                    <small> · {e.tries} application{e.tries > 1 ? 's' : ''}, last {new Date(e.applied).toLocaleDateString()} · {e.ref}</small>
+                    {e.standing === 'rejected' && (
+                      <p className="adm-msg">{REASONS[e.reason] || 'No reason recorded'}{e.missing_docs.length > 0 && `: needs ${e.missing_docs.join(', ')}`}{e.note && ` (${e.note})`}</p>
+                    )}
+                  </div>
+                ))}
+                <details><summary>Saved details (fill the next form automatically)</summary>
+                  <dl className="adm-dl">{Object.entries(m.details).map(([k, v]) => <div key={k}><dt>{label(k)}</dt><dd>{String(v)}</dd></div>)}</dl>
+                </details>
+                <details><summary>All applications ({m.history.length})</summary>
+                  <table className="adm-table"><tbody>{m.history.map((h) => (
+                    <tr key={h.id}><td>{new Date(h.created_at).toLocaleDateString()}</td><td>{h.ref}</td><td>{h.request_type ? label(h.request_type) : ''}</td>
+                      <td><span className={`adm-pill st-${STANDING[standing(h.status)]}`}>{label(h.status)}</span></td></tr>
+                  ))}</tbody></table>
+                </details>
               </div>
             ))}
             {!house.members.length && <p className="adm-msg">Nobody saved on this number yet.</p>}
@@ -735,10 +800,10 @@ function SignIn({ onDone }) {
 }
 
 const NAV = [
-  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['meetings', 'Meetings', '◷'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
-  ['house', 'Households', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
+  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['meetings', 'Meetings', '◷'], ['calls', 'Calls', '◔'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
+  ['house', 'Citizen profiles', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
 ];
-const PAGES = { overview: Overview, desk: Desk, meetings: Meetings, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
+const PAGES = { overview: Overview, desk: Desk, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
 
 export default function Admin() {
   const [state, setState] = useState('loading');

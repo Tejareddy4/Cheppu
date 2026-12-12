@@ -51,8 +51,19 @@ class Answer(BaseModel):
     answer: str
 
 
-def answer(question: str, lang: str) -> str:
-    """Short spoken answer in the user's language; says it does not know when the documents do not cover it."""
+def answer(question: str, lang: str, channel: str | None = None) -> str:
+    """Short spoken answer in the user's language; says it does not know when the documents do not cover it.
+    With a channel, the (already redacted) question and whether it was answered are logged for /admin Calls."""
+    out = _answer(question, lang)
+    if channel:
+        try:
+            store.log_question(channel, lang, question, out != i18n.ui(lang, "rag_unknown"))
+        except Exception as e:
+            log.warning("question log failed: %s", e)
+    return out
+
+
+def _answer(question: str, lang: str) -> str:
     name = i18n.pack(lang)["name_en"]
     try:
         hits = store.search_chunks(embed(question)) if config.GEMINI_API_KEY else []

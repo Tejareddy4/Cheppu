@@ -1,0 +1,379 @@
+"""Outbound call campaigns: a list of citizens, one Sarvam voice-agent call each, paced and tracked per number.
+
+Placement copies the Instant Outbound API shape used by the sibling CRM: POST apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds
+with X-API-Key; Sarvam answers {attempt_id} and later POSTs the result to the per-call webhook_config.url. Never log numbers or names.
+"""
+import json
+import logging
+import re
+import secrets
+import threading
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from pydantic import BaseModel
+
+from app import config
+from app.services import http, store
+
+log = logging.getLogger("cheppu.campaigns")
+IST = timezone(timedelta(hours=5, minutes=30))  # India has no DST, so no tzdata dependency
+WINDOW = (9, 20)  # calls only 09:00-20:00 IST
+MAX_ATTEMPTS = 2  # no-answer is retried once
+RETRY_SECONDS = 2 * 3600
+STALE_SECONDS = 15 * 60  # a call with no result webhook this long is marked failed
+MAX_LINES = 2000
+SARVAM_URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds"
+LANG_NAME = {"te": "Telugu", "hi": "Hindi", "en": "English", "ta": "Tamil", "kn": "Kannada", "ml": "Malayalam", "mr": "Marathi",
+             "gu": "Gujarati", "bn": "Bengali", "od": "Odia", "pa": "Punjabi"}
+OPT_OUT = {"opt_out", "opted_out", "do_not_call", "dnc"}  # final variable `disposition` values that add the number to the DNC list
+_MOBILE = re.compile(r"[6-9]\d{9}")
+
+
+class CallError(Exception):
+    pass
+
+
+def configured() -> bool:
+    return all((config.SARVAM_AGENT_API_KEY, config.SARVAM_ORG_ID, config.SARVAM_WORKSPACE_ID, config.SARVAM_OUTBOUND_APP_ID,
+                config.SARVAM_OUTBOUND_CONNECTION_ID, config.SARVAM_OUTBOUND_FROM, config.APP_URL))
+
+
+def in_window(now: datetime) -> bool:
+    return WINDOW[0] <= now.astimezone(IST).hour < WINDOW[1]
+
+
+def mask(mobile: str) -> str:
+    return "******" + mobile[-4:]
+
+
+# ---- number parsing --------------------------------------------------------
+
+def normalize(raw: str) -> str | None:
+    """Last-10-digit Indian mobile from '98480 12345', '+91 98480-12345', '09848012345'; None when invalid."""
+    d = re.sub(r"\D", "", raw)
+    if len(d) == 12 and d.startswith("91"):
+        d = d[2:]
+    elif len(d) == 11 and d.startswith("0"):
+        d = d[1:]
+    return d if _MOBILE.fullmatch(d) else None
+
+
+def parse_numbers(text: str, skip: set[str] = frozenset()) -> tuple[list[tuple[str, str]], list[dict]]:
+    """'name,mobile' per line (or 'mobile,name'; comma, semicolon or tab). Returns ([(name, mobile)], [{line, reason}]).
+    A header row and blank lines are ignored; `skip` holds mobiles already in the campaign."""
+    ok, rejected, seen = [], [], set(skip)
+    for n, line in enumerate(text.splitlines()[:MAX_LINES], 1):
+        line = line.strip()
+        if not line or (n == 1 and re.search(r"name|mobile|phone", line, re.I) and not re.search(r"\d{6}", line)):
+            continue
+        parts = [p.strip().strip('"') for p in re.split(r"[,;\t]", line)]
+        i = next((i for i, p in enumerate(parts) if normalize(p)), None)
+        if i is None:
+            rejected.append({"line": n, "reason": "no valid 10-digit mobile"})
+            continue
+        mobile = normalize(parts[i])
+        if mobile in seen:
+            rejected.append({"line": n, "reason": "duplicate"})
+            continue
+        seen.add(mobile)
+        ok.append((" ".join(p for j, p in enumerate(parts) if j != i and p)[:60], mobile))
+    return ok, rejected
+
+
+# ---- campaigns -------------------------------------------------------------
+
+def create(name: str, purpose: str, lang: str, by: str | None) -> str:
+    cid = uuid.uuid4().hex[:12]
+    store._run("INSERT INTO campaigns (id, name, purpose, lang, status, created_at, created_by) VALUES (?,?,?,?,?,?,?)",
+               (cid, name.strip()[:80], purpose.strip()[:1000], lang, "draft", time.time(), by))
+    return cid
+
+
+def add_numbers(cid: str, text: str) -> dict:
+    have = {r[0] for r in store._run("SELECT mobile FROM campaign_calls WHERE campaign_id=?", (cid,), fetch=True)}
+    ok, rejected = parse_numbers(text, have)
+    now = time.time()
+    for name, mobile in ok:
+        store._run("INSERT INTO campaign_calls (id, campaign_id, name, mobile, status, token, updated_at) VALUES (?,?,?,?,?,?,?)",
+                   (f"{time.time_ns():016x}{secrets.token_hex(2)}", cid, name, mobile, "queued", secrets.token_urlsafe(24), now))
+    return {"added": len(ok), "rejected": rejected}
+
+
+def _counts(cid: str | None = None) -> dict[str, dict]:
+    rows = store._run("SELECT campaign_id, status, count(*) FROM campaign_calls" + (" WHERE campaign_id=?" if cid else "") + " GROUP BY campaign_id, status",
+                      (cid,) if cid else (), fetch=True)
+    out: dict[str, dict] = {}
+    for c, s, n in rows:
+        out.setdefault(c, {})[s] = n
+    return out
+
+
+_COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by")
+
+# ---- event details and FAQ: what the agent answers when a citizen asks back ("what time?", "where?") ----
+
+DETAIL_KEYS = ("about", "who", "when", "where", "duration", "bring", "contact")
+_FAQ_FROM = {  # detail -> the questions citizens ask about it
+    "about": "What is this about? What will happen there?",
+    "who": "Who is coming? Who will be there?",
+    "when": "What is the date and time?",
+    "where": "Where is it? What is the place or location?",
+    "duration": "How long will it take?",
+    "bring": "What should I bring?",
+    "contact": "Whom can I contact for more details?",
+}
+MAX_FAQ = 30
+
+
+def draft_faq(details: dict) -> list[dict]:
+    """One question and answer per filled detail; the admin edits or adds more before saving. No LLM, so it never invents facts."""
+    return [{"q": _FAQ_FROM[k], "a": str(details[k]).strip()} for k in DETAIL_KEYS if str(details.get(k) or "").strip()]
+
+
+class _DocFaq(BaseModel):
+    about: str = ""
+    who: str = ""
+    when: str = ""
+    where: str = ""
+    duration: str = ""
+    bring: str = ""
+    contact: str = ""
+    extra: list[dict] = []
+
+
+def faq_from_document(text: str) -> dict:
+    """Event details and extra Q&A read from an uploaded notice or minutes. Details the document does not state come back
+    in `missing`, so the uploader answers them before saving."""
+    from app.services.llm import json_call
+
+    system = (
+        "You read a government notice, circular or meeting minutes for a village. Extract ONLY facts written in the document. "
+        "Fields: about (what it is), who (who will attend or speak), when (date and time), where (place), duration (how long), "
+        "bring (what citizens should bring), contact (whom to contact). Leave a field empty when the document does not say it; never guess. "
+        "extra: up to 8 other questions citizens would ask, as {\"q\": question, \"a\": answer}, answered only from the document. "
+        "Write in simple English."
+    )
+    r = json_call(system, text[:20000], _DocFaq, max_tokens=1500)
+    details = {k: getattr(r, k).strip() for k in DETAIL_KEYS}
+    return {"details": details, "faq": draft_faq(details) + clean_faq(r.extra), "missing": [k for k in DETAIL_KEYS if not details[k]]}
+
+
+def clean_faq(faq: list[dict]) -> list[dict]:
+    out = [{"q": str(x.get("q") or "").strip()[:300], "a": str(x.get("a") or "").strip()[:1000]} for x in faq[:MAX_FAQ]]
+    return [x for x in out if x["q"] and x["a"]]
+
+
+def faq_text(faq: list[dict]) -> str:
+    return "\n".join(f"Q: {x['q']}\nA: {x['a']}" for x in faq)
+
+
+def save_faq(cid: str, details: dict, faq: list[dict]) -> list[dict]:
+    """Store the details and FAQ; also put the FAQ in the knowledge base, so the app and the inbound line can answer it too."""
+    details = {k: str(details.get(k) or "").strip()[:500] for k in DETAIL_KEYS}
+    faq = clean_faq(faq)
+    store._run("UPDATE campaigns SET details=?, faq=? WHERE id=?", (json.dumps(details, ensure_ascii=False), json.dumps(faq, ensure_ascii=False), cid))
+    camp = get(cid, calls=False)
+    if store.PG and config.GEMINI_API_KEY:
+        from app.services import rag
+
+        source = f"campaign: {camp['name']}"
+        try:
+            rag.ingest(source, f"{camp['name']}\n\n{camp['purpose']}\n\n{faq_text(faq)}") if faq else store.kb_delete(source)
+        except Exception as e:
+            log.warning("campaign FAQ not indexed: %s", type(e).__name__)
+    return faq
+
+
+def _row(r) -> dict:
+    d = dict(zip(_COLS, r[:7]))
+    d["details"] = json.loads(r[7]) if r[7] else {}
+    d["faq"] = json.loads(r[8]) if r[8] else []
+    return d
+
+
+def list_all() -> list[dict]:
+    counts = _counts()
+    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns ORDER BY created_at DESC", fetch=True)
+    return [{**_row(r), "counts": counts.get(r[0], {})} for r in rows]
+
+
+def get(cid: str, calls: bool = True) -> dict | None:
+    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns WHERE id=?", (cid,), fetch=True)
+    if not rows:
+        return None
+    c = {**_row(rows[0]), "counts": _counts(cid).get(cid, {})}
+    if calls:
+        c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6]} for r in
+                      store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
+    return c
+
+
+def set_status(cid: str, status: str) -> None:
+    store._run("UPDATE campaigns SET status=? WHERE id=?", (status, cid))
+
+
+# ---- placing calls ---------------------------------------------------------
+
+def _to_number(mobile: str) -> str:
+    """The number we dial: the test override when set, else +91 and the 10 digits."""
+    d = re.sub(r"\D", "", config.VOICE_CALL_TO_OVERRIDE) if config.VOICE_CALL_TO_OVERRIDE else ""
+    return "+" + (d if len(d) > 10 else "91" + d) if d else "+91" + mobile
+
+
+def place_call(call: dict, camp: dict) -> str:
+    """Ask Sarvam to call one citizen; returns Sarvam's attempt id, raises CallError."""
+    short = camp["lang"].split("-")[0]
+    variables = {"call_token": call["token"], "citizen_name": call["name"] or "", "purpose": camp["purpose"], "lang": short, "language_name": LANG_NAME.get(short, ""),
+                 "faq": faq_text(camp.get("faq") or []) or "No extra details were given.",
+                 "followup": call.get("followup") or "None."}
+    url = SARVAM_URL.format(org=config.SARVAM_ORG_ID, ws=config.SARVAM_WORKSPACE_ID)
+
+    def dial(sent: dict):
+        body = {
+            "app_config": {
+                "app_id": config.SARVAM_OUTBOUND_APP_ID,
+                "version_filter": "latest",  # Sarvam defaults to "specific", which then demands app_version (422)
+                "connection_config": {"connection_id": config.SARVAM_OUTBOUND_CONNECTION_ID, "agent_phone_number": config.SARVAM_OUTBOUND_FROM},
+                "agent_variables": sent,
+                **({"app_overrides": {"initial_language_name": LANG_NAME[short]}} if short in LANG_NAME and short != "en" else {}),
+            },
+            "user_config": {"user_phone_number": _to_number(call["mobile"])},
+            "webhook_config": {"url": f"{config.APP_URL}/api/campaigns/webhook/{call['token']}", "metadata": {"campaign_id": camp["id"]}},
+        }
+        return http.post(url, json=body, headers={"X-API-Key": config.SARVAM_AGENT_API_KEY}, timeout=20)
+
+    try:
+        r = dial(variables)
+        if r.status_code == 422:  # the agent does not declare a variable we send: drop exactly those, dial once more
+            m = re.search(r"Agent variables '\{([^}]*)\}' not found", r.text)
+            unknown = re.findall(r"[\w-]+", m.group(1)) if m else []
+            if unknown and "call_token" not in unknown:
+                r = dial({k: v for k, v in variables.items() if k not in unknown})
+        data = r.json() if r.content else {}
+    except Exception as e:  # ponytail: a timeout after Sarvam accepted the call is recorded as failed; the attempt still counts
+        raise CallError(f"request failed: {type(e).__name__}") from e
+    if r.status_code >= 300 or not data.get("attempt_id"):
+        raise CallError(f"Sarvam {r.status_code}")
+    return str(data["attempt_id"])
+
+
+def _finish(call_id: str, status: str, outcome: str | None = None) -> None:
+    store._run("UPDATE campaign_calls SET status=?, outcome=COALESCE(?, outcome), updated_at=? WHERE id=?", (status, outcome, time.time(), call_id))
+
+
+def add_optout(mobile: str) -> None:
+    store._run("INSERT INTO call_optout (mobile, at) VALUES (?,?) ON CONFLICT (mobile) DO NOTHING", (mobile, time.time()))
+
+
+def is_optout(mobile: str) -> bool:
+    return bool(store._run("SELECT 1 FROM call_optout WHERE mobile=?", (mobile,), fetch=True))
+
+
+def tick(now: datetime | None = None) -> int:
+    """One worker pass: expire stale calls, then place queued calls while under the concurrency cap. Returns calls placed.
+    ponytail: single process only (no row locking); run one worker, or add SELECT ... FOR UPDATE SKIP LOCKED for several."""
+    now = now or datetime.now(timezone.utc)
+    t = now.timestamp()
+    store._run("UPDATE campaign_calls SET status='failed', outcome='no result received', updated_at=? WHERE status='calling' AND updated_at<?", (t, t - STALE_SECONDS))
+    placed = 0
+    if in_window(now):
+        busy = store._run("SELECT count(*) FROM campaign_calls WHERE status='calling'", fetch=True)[0][0]
+        rows = store._run(
+            "SELECT c.id, c.name, c.mobile, c.token, c.campaign_id, c.followup FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
+            "WHERE p.status='running' AND c.status='queued' AND (c.next_at IS NULL OR c.next_at<=?) ORDER BY c.id LIMIT 100", (t,), fetch=True)
+        camps: dict[str, dict] = {}
+        for cid, name, mobile, token, camp_id, followup in rows:
+            if is_optout(mobile):
+                _finish(cid, "opted_out", "opted out")
+                continue
+            if busy >= config.SARVAM_MAX_CONCURRENT:
+                break
+            camp = camps.setdefault(camp_id, get(camp_id, calls=False))
+            store._run("UPDATE campaign_calls SET status='calling', attempts=attempts+1, updated_at=? WHERE id=?", (t, cid))
+            busy += 1
+            try:
+                sid = place_call({"id": cid, "name": name, "mobile": mobile, "token": token, "followup": followup}, camp)
+                store._run("UPDATE campaign_calls SET sarvam_id=? WHERE id=?", (sid, cid))
+                placed += 1
+            except CallError as e:
+                log.warning("campaign call not placed: %s", e)
+                _finish(cid, "failed", str(e)[:80])
+                busy -= 1
+    # a running campaign with nothing queued or calling is done
+    for c in store._run("SELECT id FROM campaigns WHERE status='running'", fetch=True):
+        n = store._run("SELECT count(*) FROM campaign_calls WHERE campaign_id=? AND status IN ('queued','calling')", (c[0],), fetch=True)[0][0]
+        if not n:
+            set_status(c[0], "done")
+    return placed
+
+
+# ---- Sarvam's per-call result ---------------------------------------------
+
+def call_by_token(token: str) -> dict | None:
+    rows = store._run("SELECT id, mobile, status, attempts, sarvam_id, token, campaign_id FROM campaign_calls WHERE token=?", (token,), fetch=True)
+    if not rows or not secrets.compare_digest(rows[0][5], token):
+        return None
+    return dict(zip(("id", "mobile", "status", "attempts", "sarvam_id", "token", "campaign_id"), rows[0]))
+
+
+def open_questions(fv: dict) -> list[str]:
+    """The agent's post-call `open_questions`: what the citizen asked that the FAQ could not answer, one per line."""
+    raw = fv.get("open_questions")
+    lines = raw if isinstance(raw, list) else str(raw or "").splitlines()
+    out = [str(x).strip(" -*•\t").strip() for x in lines]
+    return [q[:300] for q in out if q and q.lower() not in ("none", "none.", "no", "n/a", "-")][:10]
+
+
+def follow_up(call_id: str, question: str, answer: str) -> bool:
+    """Queue one more call to the citizen who asked, opening with the answer. False when they opted out or the call is unknown."""
+    rows = store._run("SELECT c.mobile, c.campaign_id FROM campaign_calls c WHERE c.id=?", (call_id,), fetch=True)
+    if not rows or is_optout(rows[0][0]):
+        return False
+    text = f"Last time you asked: {question} The answer is: {answer}"[:1200]
+    store._run("UPDATE campaign_calls SET status='queued', followup=?, next_at=NULL, updated_at=? WHERE id=?", (text, time.time(), call_id))
+    store._run("UPDATE campaigns SET status='running' WHERE id=? AND status='done'", (rows[0][1],))
+    return True
+
+
+def apply_result(call: dict, body: dict, now: float | None = None) -> None:
+    """Sarvam's call-end body: status connected | no_answer | busy | failed, final_agent_variables.disposition. The transcript is never read or stored."""
+    now = now or time.time()
+    if call["status"] not in ("calling", "queued"):
+        return  # redelivered webhook
+    fv = body.get("final_agent_variables") if isinstance(body.get("final_agent_variables"), dict) else {}
+    disposition = str(fv.get("disposition") or "").strip().lower()[:40]
+    camp = get(call["campaign_id"], calls=False) if call.get("campaign_id") else None
+    for q in open_questions(fv):  # shown under Calls -> not answered, so an admin can answer and call back
+        store.log_question("outbound", camp["lang"] if camp else "", q, False, call.get("campaign_id"), call["id"])
+    raw = str(body.get("status") or "").lower()
+    if raw == "connected":
+        store._run("UPDATE campaign_calls SET followup=NULL WHERE id=?", (call["id"],))  # a follow-up answer was delivered
+    if disposition in OPT_OUT:
+        add_optout(call["mobile"])
+        _finish(call["id"], "opted_out", disposition)
+    elif raw == "connected":
+        _finish(call["id"], "completed", disposition or "connected")
+    elif raw in ("no_answer", "busy"):
+        if call["attempts"] < MAX_ATTEMPTS:
+            store._run("UPDATE campaign_calls SET status='queued', outcome=?, next_at=?, updated_at=? WHERE id=?", (raw, now + RETRY_SECONDS, now, call["id"]))
+        else:
+            _finish(call["id"], "no_answer", raw)
+    else:
+        _finish(call["id"], "failed", raw or "failed")
+
+
+# ---- background loop -------------------------------------------------------
+
+def start_worker(every: float = 15) -> None:
+    """ponytail: a daemon thread in the web process; with several workers or instances move this to one scheduler."""
+    def loop():
+        while True:
+            try:
+                tick()
+            except Exception as e:
+                log.warning("campaign tick failed: %s", type(e).__name__)
+            time.sleep(every)
+
+    threading.Thread(target=loop, daemon=True, name="campaigns").start()

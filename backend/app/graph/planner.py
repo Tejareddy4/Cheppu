@@ -324,6 +324,9 @@ def _after_confirm(s: TurnState) -> dict:
                 c.member_id = c.members[int(which)]["id"]
                 _prefill(c)
                 notes = [i18n.ui(c.lang, "member_loaded", name=c.members[int(which)]["name"])]
+                from app.services.profiles import reapply_note  # applied before and was rejected: say what to fix this time
+                if again := reapply_note(c.lang, c.member_id, c.request_type):
+                    notes.append(again)
             else:
                 c.member_id = None
             c.fails = 0

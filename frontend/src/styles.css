@@ -454,3 +454,15 @@ button:not(:disabled):active, .done-action:active, .letter-preview:active { tran
 .home-foot { border-top: .5px solid var(--sep); padding: 22px clamp(16px, 5vw, 48px); color: var(--label-2); font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .home-foot a { color: var(--tint); }
 @media (prefers-reduced-motion: no-preference) { .home-btn:active { transform: scale(.98); } }
+
+/* ---- public /track page: a citizen checks their request by mobile + CH- reference ---- */
+.track { max-width: 28rem; margin: 2rem auto; padding: 0 1rem; font-family: inherit; }
+.track h1 { font-size: 1.4rem; } .track h1 small { display: block; font-size: 1rem; opacity: .7; }
+.track form { display: grid; gap: .8rem; }
+.track label { display: grid; gap: .3rem; font-size: .95rem; }
+.track input, .track button { font: inherit; padding: .7rem .8rem; border-radius: .6rem; border: 1px solid #bbb; }
+.track button { background: #0b6e5f; color: #fff; border: 0; cursor: pointer; }
+.track-err { color: #b42318; }
+.track-card { margin-top: 1.2rem; padding: 1rem; border-radius: .8rem; background: #f3f6f5; }
+.track-status { font-size: 1.3rem; font-weight: 700; margin: 0 0 .4rem; }
+.track-note { padding: .6rem; background: #fff; border-radius: .5rem; }

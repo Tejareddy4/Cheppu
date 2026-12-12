@@ -103,6 +103,12 @@ WHATSAPP_TEMPLATE = os.getenv("WHATSAPP_TEMPLATE", "cheppu_letter")
 WHATSAPP_TEMPLATE_LANG = os.getenv("WHATSAPP_TEMPLATE_LANG", "en")
 WHATSAPP_OFFICE_TO = os.getenv("WHATSAPP_OFFICE_TO", "")  # optional office number that gets a copy
 GRAPH_VERSION = os.getenv("GRAPH_VERSION", "v23.0")
+# Self-hosted Evolution API: WhatsApp chat channel and letter delivery. Empty URL or key = off.
+EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "")
+EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "")
+EVOLUTION_INSTANCE = os.getenv("EVOLUTION_INSTANCE", "") or "cheppu"
+WHATSAPP_WEBHOOK_URL = os.getenv("WHATSAPP_WEBHOOK_URL", "")  # public URL Evolution posts to: <backend>/api/whatsapp/webhook
+WHATSAPP_WEBHOOK_SECRET = os.getenv("WHATSAPP_WEBHOOK_SECRET", "")  # Evolution sends it as x-cheppu-webhook-secret
 # Neon Auth (Managed Better Auth) base URL; admin JWTs are verified against its JWKS.
 NEON_AUTH_URL = os.getenv("NEON_AUTH_URL", "").rstrip("/")
 # Comma-separated emails allowed into /admin (must also be verified in Neon Auth).
@@ -114,6 +120,18 @@ if SUPER_ADMIN_EMAIL:
     ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
+# Outbound call campaigns (Sarvam Instant Outbound API). Any empty = campaigns can be built but no call is placed.
+SARVAM_AGENT_API_KEY = os.getenv("SARVAM_AGENT_API_KEY", "")  # workspace key for the agents API (not the speech key above)
+SARVAM_ORG_ID = os.getenv("SARVAM_ORG_ID", "")
+SARVAM_WORKSPACE_ID = os.getenv("SARVAM_WORKSPACE_ID", "")
+SARVAM_OUTBOUND_APP_ID = os.getenv("SARVAM_OUTBOUND_APP_ID", "")  # the Sarvam agent that makes the calls
+SARVAM_OUTBOUND_CONNECTION_ID = os.getenv("SARVAM_OUTBOUND_CONNECTION_ID", "")  # telephony connection it dials through
+SARVAM_OUTBOUND_FROM = os.getenv("SARVAM_OUTBOUND_FROM", "")  # caller-id number, e.g. +917965863004
+SARVAM_MAX_CONCURRENT = max(1, min(4, int(os.getenv("SARVAM_MAX_CONCURRENT", "") or 2)))  # simultaneous calls, capped at 4
+VOICE_CALL_TO_OVERRIDE = os.getenv("VOICE_CALL_TO_OVERRIDE", "")  # test mode: every call goes to this one number
+APP_URL = os.getenv("APP_URL", "").rstrip("/")  # public base URL; Sarvam posts each call result to <APP_URL>/api/campaigns/webhook/<token>
+# Optional spoken text for callers who ask for a person, e.g. "040 1234 5678, Monday to Friday 10 to 5". Empty = promise a callback.
+OFFICE_HELPLINE = os.getenv("OFFICE_HELPLINE", "")
 # LiveKit Cloud project (wss://<project>.livekit.cloud) for the desk's talking avatar. Empty = avatar off.
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")

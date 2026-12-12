@@ -40,7 +40,7 @@ class Conv(BaseModel):
     fails: int = 0
     silences: int = 0
     paused: bool = False
-    channel: str = "web"  # "web" | "phone"
+    channel: str = "web"  # "web" | "phone" | "whatsapp"
     members: list[dict] = Field(default_factory=list)  # people saved on this mobile number: [{"id", "name", "details"}]
     member_id: str | None = None  # the saved person this form is for; None = a new person
     age_band: str | None = None  # "young" | "adult" | "senior", guessed from the voice; sets speaking pace
