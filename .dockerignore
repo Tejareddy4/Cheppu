@@ -7,3 +7,6 @@
 **/letters
 **/.env
 **/.pytest_cache
+.git
+**/.env.*
+!**/.env.example

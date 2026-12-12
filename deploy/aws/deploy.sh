@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd /opt/cheppu
+exec 9>/var/lock/cheppu-deploy.lock
+flock -n 9 || { echo 'Another deployment is running'; exit 1; }
+: "${APP_IMAGE:?}" "${APP_URL:?}" "${APP_ENV_PARAMETER:?}" "${AWS_REGION:?}"
+
+# Keep WhatsApp pairing and credentials stable across app releases and server stops.
+if [[ ! -f runtime.env ]]; then
+  for key in EVOLUTION_API_KEY WHATSAPP_WEBHOOK_SECRET POSTGRES_PASSWORD; do
+    printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
+  done > runtime.env
+fi
+set -a
+source runtime.env
+set +a
+
+aws ssm get-parameter --name "$APP_ENV_PARAMETER" --with-decryption \
+  --region "$AWS_REGION" --query Parameter.Value --output text > app.env.next
+test -s app.env.next
+docker run --rm --entrypoint cat "$APP_IMAGE" /opt/cheppu-deploy/compose.yaml > compose.yaml.next
+docker run --rm --entrypoint cat "$APP_IMAGE" /opt/cheppu-deploy/Caddyfile > Caddyfile.next
+
+if [[ -f release.env ]]; then
+  cp release.env release.env.previous
+  cp compose.yaml compose.yaml.previous
+  cp app.env app.env.previous
+  cp Caddyfile Caddyfile.previous
+fi
+mv app.env.next app.env
+mv compose.yaml.next compose.yaml
+mv Caddyfile.next Caddyfile
+printf 'APP_IMAGE=%s\nAPP_URL=%s\n' "$APP_IMAGE" "$APP_URL" > release.env
+compose=(docker compose --env-file runtime.env --env-file release.env -f compose.yaml)
+
+if "${compose[@]}" up -d --wait --wait-timeout 300; then
+  curl --fail --silent --show-error http://127.0.0.1:8741/api/health
+  echo
+  echo 'Deployment healthy; persistent volumes preserved.'
+else
+  echo 'Deployment failed health checks.'
+  "${compose[@]}" ps || true
+  if [[ -f release.env.previous ]]; then
+    cp release.env.previous release.env
+    cp compose.yaml.previous compose.yaml
+    cp app.env.previous app.env
+    cp Caddyfile.previous Caddyfile
+    # Compose must read the prior image instead of exported values from this deployment.
+    unset APP_IMAGE APP_URL
+    "${compose[@]}" up -d --wait --wait-timeout 300
+    echo 'Restored the previous app release.'
+  fi
+  exit 1
+fi

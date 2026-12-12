@@ -464,6 +464,29 @@ function AiModels() {
   );
 }
 
+function WhatsApp() {
+  const [connection, setConnection] = useState(null);
+  const { busy, err, run } = useTask();
+  const refresh = () => run('Checking connection...', async () => {
+    setConnection(await api('/api/whatsapp/connection'));
+  });
+  const link = () => run('Getting QR code...', async () => {
+    setConnection(await api('/api/whatsapp/connection/link', { method: 'POST' }));
+  });
+  useEffect(() => { refresh(); }, []);
+  return <section className="adm-card">
+    <h1>WhatsApp connection</h1>
+    <p role="status">{connection?.state === 'open' ? 'Connected' : `State: ${connection?.state || 'checking'}`}</p>
+    <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below, then refresh the status.</p>
+    <button disabled={!!busy} onClick={refresh}>Refresh status</button>
+    {connection?.state !== 'open' && <button disabled={!!busy} onClick={link}>Show QR code</button>}
+    <Status busy={busy} err={err} />
+    {connection?.qr && <img src={connection.qr} alt="WhatsApp device linking QR code" width="280" height="280" style={{ maxWidth: '100%', height: 'auto' }} />}
+    {connection?.pairing_code && <p>Pairing code: <strong>{connection.pairing_code}</strong></p>}
+    {connection && connection.state !== 'open' && !connection.qr && !busy && <p>If the QR code has not appeared or has expired, select Show QR code again.</p>}
+  </section>;
+}
+
 /* ---------- sign-in and shell ---------- */
 
 function SignIn({ onDone }) {
@@ -520,9 +543,9 @@ function SignIn({ onDone }) {
 const NAV = [
   ['Every day', ['overview', 'Overview'], ['desk', 'Front desk'], ['submissions', 'Grievances'], ['citizens', 'Citizens']],
   ['What people are told', ['services', 'Services'], ['forms', 'Forms'], ['notices', 'Notices and orders'], ['meetings', 'Meetings'], ['knowledge', 'Knowledge base']],
-  ['Phone and AI', ['calls', 'Calls'], ['campaigns', 'Campaigns'], ['ai', 'AI models'], ['settings', 'Settings']],
+  ['Phone and AI', ['whatsapp', 'WhatsApp'], ['calls', 'Calls'], ['campaigns', 'Campaigns'], ['ai', 'AI models'], ['settings', 'Settings']],
 ];
-const PAGES = { overview: Overview, desk: Desk, services: Services, notices: Notices, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, submissions: Cases, citizens: Citizens, knowledge: KnowledgeBase, ai: AiModels, settings: Settings };
+const PAGES = { overview: Overview, desk: Desk, services: Services, notices: Notices, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, submissions: Cases, citizens: Citizens, knowledge: KnowledgeBase, ai: AiModels, settings: Settings, whatsapp: WhatsApp };
 const OLD = { subs: 'submissions', house: 'citizens', kb: 'knowledge' }; // bookmarks from when pages were /admin#subs
 
 export default function Admin() {
