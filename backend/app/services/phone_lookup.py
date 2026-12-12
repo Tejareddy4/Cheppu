@@ -1,0 +1,144 @@
+"""What the phone agent looks up when it does not know: services, forms, notices and orders, meetings, then the knowledge base,
+and a caller's own application or grievance status. Everything here is plain Python over the store, so it answers without
+any AI model; only the last step (knowledge base) may call one, and the caller of this module puts a time limit on it."""
+import re
+import time
+
+from app import config
+from app.graph.classifier import classify_rules
+from app.services import form_agent, i18n, rag, store
+
+# Words that say which kind of thing the caller is asking about (English, Telugu, Hindi; the agent may also pass English).
+_KIND_WORDS = {
+    "meeting": ["meeting", "meetings", "sabha", "gram sabha", "సమావేశ", "మీటింగ్", "సభ", "बैठक", "मीटिंग", "सभा"],
+    "order": ["order", "orders", "g.o", "go ", "government order", "ఉత్తర్వు", "జీవో", "आदेश", "जीओ"],
+    "notice": ["notice", "notices", "notification", "note", "notes", "news", "announcement", "నోటీసు", "ప్రకటన", "సమాచారం",
+               "सूचना", "नोटिस", "अधिसूचना"],
+    "form": ["form", "forms", "application form", "ఫారం", "ఫారమ్", "దరఖాస్తు", "फॉर्म", "फार्म", "आवेदन"],
+    "status": ["status", "track", "where is my", "my application", "my request", "my complaint", "my grievance", "reference",
+               "స్థితి", "స్టేటస్", "నా దరఖాస్తు", "నా ఫిర్యాదు", "स्थिति", "स्टेटस", "मेरा आवेदन", "मेरी शिकायत"],
+}
+
+_SAY = {
+    "none": {"te-IN": "ఆ వివరం ఇప్పుడు నా దగ్గర లేదు. కార్యాలయం వారు నిర్ధారిస్తారు.",
+             "hi-IN": "यह जानकारी अभी मेरे पास नहीं है। कार्यालय पुष्टि करेगा।",
+             "en-IN": "I do not have that detail right now. The office will confirm it."},
+    "no_meeting": {"te-IN": "ప్రస్తుతం రాబోయే సమావేశాలు ఏవీ నమోదు కాలేదు.", "hi-IN": "अभी कोई आने वाली बैठक दर्ज नहीं है।",
+                   "en-IN": "No upcoming meetings are listed right now."},
+    "meeting": {"te-IN": "రాబోయే సమావేశం: {name}, {date} న {time} కు.", "hi-IN": "अगली बैठक: {name}, {date} को {time} बजे।",
+                "en-IN": "Next meeting: {name}, on {date} at {time}."},
+    "forms": {"te-IN": "ఈ ఫారాలు అందుబాటులో ఉన్నాయి: {names}.", "hi-IN": "ये फॉर्म उपलब्ध हैं: {names}।",
+              "en-IN": "These forms are available: {names}."},
+    "status": {"te-IN": "మీ దరఖాస్తు {title}, నంబరు {ref}. ప్రస్తుత స్థితి: {status}.{note}",
+               "hi-IN": "आपका आवेदन {title}, नंबर {ref}. अभी की स्थिति: {status}.{note}",
+               "en-IN": "Your request {title}, reference {ref}. Current status: {status}.{note}"},
+    "no_status": {"te-IN": "ఈ నంబరుతో దరఖాస్తు ఏదీ దొరకలేదు. మీ సీ హెచ్ రిఫరెన్స్ నంబరు చెప్తారా?",
+                  "hi-IN": "इस नंबर पर कोई आवेदन नहीं मिला। क्या आप अपना सी एच रेफरेंस नंबर बताएंगे?",
+                  "en-IN": "I could not find a request on this number. Can you tell me your C H reference number?"},
+}
+_STATUS_WORDS = {
+    "received": {"te-IN": "అందింది", "hi-IN": "प्राप्त हुआ", "en-IN": "received"},
+    "in_progress": {"te-IN": "పరిశీలనలో ఉంది", "hi-IN": "जांच में है", "en-IN": "being processed"},
+    "approved": {"te-IN": "ఆమోదించబడింది", "hi-IN": "स्वीकृत", "en-IN": "approved"},
+    "rejected": {"te-IN": "తిరస్కరించబడింది", "hi-IN": "अस्वीकृत", "en-IN": "rejected"},
+    "closed": {"te-IN": "ముగిసింది", "hi-IN": "बंद हो गया", "en-IN": "closed"},
+}
+
+
+def say(key: str, lang: str, **kw) -> str:
+    return (_SAY[key].get(lang) or _SAY[key]["en-IN"]).format(**kw)
+
+
+_STOP = {"the", "and", "for", "who", "what", "when", "where", "which", "how", "why", "are", "was", "were", "this", "that", "there",
+         "any", "about", "with", "from", "have", "has", "had", "you", "your", "can", "will", "please", "tell", "know", "want", "need",
+         "yesterday", "today", "now", "get", "give", "all", "our", "they", "them", "their", "not", "does", "did", "office", "government"}
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.split(r"[^\w\u0900-\u0DFF]+", text.lower()) if len(w) >= 3 and w not in _STOP}
+
+
+def kinds(text: str) -> set[str]:
+    low = f" {text.lower()} "
+    return {k for k, ws in _KIND_WORDS.items() if any(w in low for w in ws)}
+
+
+def _score(q: set[str], *texts: str) -> int:
+    return len(q & _words(" ".join(t for t in texts if t)))
+
+
+def _plain(x: str) -> str:
+    return re.sub(r"\s*\(SAMPLE[^)]*\)", "", x or "")
+
+
+def _first(text: str, n: int = 2) -> str:
+    parts = re.split(r"(?<=[.!?।])\s+", (text or "").strip())
+    return " ".join(parts[:n])
+
+
+def meetings(lang: str) -> str:
+    now = time.strftime("%Y-%m-%d %H:%M")
+    up = sorted((m for m in store.list_meetings() if f"{m['date']} {m['time']}" >= now), key=lambda m: f"{m['date']} {m['time']}")
+    if not up:
+        return say("no_meeting", lang)
+    m = up[0]
+    return say("meeting", lang, name=m["name"], date=m["date"], time=m["time"]) + (f" {_first(m['description'], 1)}" if m["description"] else "")
+
+
+def _notice_text(n: dict, lang: str) -> str:
+    te = lang == "te-IN" and n.get("title_te")
+    return f"{n.get('title_te') if te else n['title']}. {_first(n.get('body_te') if te and n.get('body_te') else n['body'])}"
+
+
+def search(question: str, lang: str) -> dict:
+    """The best plain answer to a free question, or state NOT_FOUND. Never raises for missing data."""
+    q, ks = _words(question), kinds(question)
+    if "status" in ks:
+        return {"state": "NEED_STATUS", "source": "status", "speech": ""}
+    if "meeting" in ks:
+        return {"state": "ANSWERED", "source": "meetings", "speech": meetings(lang)}
+    service = next(iter(classify_rules(question).types), None)
+    if service and service in config.REQUEST_TYPES and not ks & {"order", "notice"}:
+        t = i18n.rtype(lang, service)
+        docs = [_plain(d) for d in t["documents"]][:4]
+        return {"state": "ANSWERED", "source": "services", "service": service,
+                "speech": ". ".join([t["title"], _plain(t["office"]), *docs]) + "."}
+    notices = store.list_notices()
+    if "order" in ks:
+        notices = [n for n in notices if n.get("kind") == "order"] or notices
+    best = max(notices, key=lambda n: _score(q, n["title"], n.get("title_te", ""), n["body"], n.get("body_te", "")), default=None)
+    if best and (_score(q, best["title"], best.get("title_te", ""), best["body"], best.get("body_te", "")) >= 2 or (ks & {"order", "notice"} and notices)):
+        return {"state": "ANSWERED", "source": "notices", "speech": _notice_text(best, lang)}
+    forms = form_agent.list_forms()
+    hit = max(forms, key=lambda f: _score(q, f["title"], f["office"], " ".join(f["keywords"])), default=None)
+    if hit and _score(q, hit["title"], hit["office"], " ".join(hit["keywords"])) >= 2:
+        docs = [_plain(d) for d in hit["documents"]][:3]
+        return {"state": "ANSWERED", "source": "forms", "speech": ". ".join([hit["title"], hit["office"], *docs]) + "."}
+    if "form" in ks and forms:
+        return {"state": "ANSWERED", "source": "forms", "speech": say("forms", lang, names=", ".join(f["title"] for f in forms[:5]))}
+    ans = rag.answer(question, lang, "phone")  # may call an AI model: the tool dispatcher limits the time
+    if ans and ans != i18n.ui(lang, "rag_unknown"):
+        return {"state": "ANSWERED", "source": "knowledge_base", "speech": ans}
+    return {"state": "NOT_FOUND", "source": "", "speech": say("none", lang)}
+
+
+def status(mobile: str, ref: str, lang: str) -> dict:
+    """A caller's application or grievance status, by the number they call from and/or the CH- reference they say."""
+    ref = re.sub(r"[^A-Z0-9]", "", (ref or "").upper())
+    ref = f"CH-{ref[2:]}" if ref.startswith("CH") and len(ref) > 2 else (f"CH-{ref}" if len(ref) == 6 else "")
+    subs = store.list_submissions(mobile, limit=20) if mobile else []
+    hit = next((s for s in subs if s["ref"] == ref), None) if ref else (subs[0] if subs else None)
+    if not hit:
+        return {"state": "NOT_FOUND", "speech": say("no_status", lang), "found": False}
+    try:
+        title = i18n.rtype(lang, hit["request_type"])["title"]
+    except KeyError:
+        title = config.REQUEST_TYPES.get(hit["request_type"], {}).get("title_en", hit["request_type"])
+    st = hit["status"] or "received"
+    word = (_STATUS_WORDS.get(st) or {}).get(lang) or (_STATUS_WORDS.get(st) or {}).get("en-IN") or st.replace("_", " ")
+    note = f" {hit['status_note']}." if hit.get("status_note") else ""
+    if st == "rejected" and hit.get("missing_docs"):
+        note += " " + ", ".join(hit["missing_docs"]) + "."
+    spoken_ref = " ".join(hit["ref"].replace("-", ""))  # one character at a time
+    return {"state": "ANSWERED", "speech": say("status", lang, title=title, ref=spoken_ref, status=word, note=note), "found": True,
+            "ref": hit["ref"], "status": st, "title": title, "office": _plain(hit["office"])}

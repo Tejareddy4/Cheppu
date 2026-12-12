@@ -120,6 +120,7 @@ if SUPER_ADMIN_EMAIL:
     ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
+PHONE_TOOL_TIMEOUT = float(os.getenv("PHONE_TOOL_TIMEOUT", "8"))  # seconds a phone tool may take before the agent gets a fallback line
 # Outbound call campaigns (Sarvam Instant Outbound API). Any empty = campaigns can be built but no call is placed.
 SARVAM_AGENT_API_KEY = os.getenv("SARVAM_AGENT_API_KEY", "")  # workspace key for the agents API (not the speech key above)
 SARVAM_ORG_ID = os.getenv("SARVAM_ORG_ID", "")

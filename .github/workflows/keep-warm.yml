@@ -1,0 +1,26 @@
+# Keeps the Render free-tier instance awake so the Sarvam phone line never waits ~30 s for a cold start.
+# Render sleeps a free web service after 15 minutes without requests; this pings it every 10 minutes.
+# GitHub runs scheduled workflows from the default branch only, and may delay them at busy times,
+# so also keep an external uptime monitor (e.g. UptimeRobot, 5-minute interval) on /api/health during demos.
+# Set the repository variable CHEPPU_URL to change the address.
+name: keep-warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the backend
+        env:
+          URL: ${{ vars.CHEPPU_URL || 'https://cheppu.onrender.com' }}
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 60 "$URL/api/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "backend did not answer"; exit 1
