@@ -56,3 +56,28 @@ def test_reply_comes_first_and_voice_follows(client, monkeypatch):
     assert client.get(f"/api/session/{r['session_id']}/speech").json() == {"audio": "QUJD", "audio_mime": "audio/wav"}
     assert client.get("/api/session/nope/speech").status_code == 404
     client.delete(f"/api/session/{r['session_id']}")
+
+
+def test_speech_tries_sarvam_first_then_gemini(monkeypatch):
+    from app import config
+    from app.services import stt, tts
+
+    monkeypatch.setattr(config, "speech_order", lambda: ["sarvam", "gemini"])
+    tried = []
+
+    def sarvam_down(*a, **k):
+        tried.append("sarvam")
+        raise RuntimeError("sarvam down")
+
+    monkeypatch.setattr(stt, "_sarvam", sarvam_down)
+    monkeypatch.setattr(stt, "_gemini", lambda *a, **k: (tried.append("gemini"), ("namaste", "te-IN", None))[1])
+    assert stt.transcribe(b"x") == ("namaste", "te-IN", None)
+    assert tried == ["sarvam", "gemini"]
+
+    tried.clear()
+    monkeypatch.setattr(config, "speech_available", lambda: True)
+    monkeypatch.setattr(tts, "_one", sarvam_down)
+    monkeypatch.setattr(tts, "_gemini_one", lambda text, age=None: (tried.append("gemini"), b"WAV")[1])
+    monkeypatch.setattr(tts, "_join_wavs", lambda wavs: wavs[0])
+    assert tts.speak("fallback test line", "te-IN") == "V0FW"
+    assert tried == ["sarvam", "gemini"]

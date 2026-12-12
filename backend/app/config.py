@@ -46,8 +46,8 @@ _mock = os.getenv("MOCK_MODE", "").strip().lower()
 def refresh() -> None:
     """Recompute the provider switches from the keys; called again when the admin changes keys."""
     global SPEECH_PROVIDER, LLM_PROVIDER, MOCK_MODE, USE_LLM, USE_SARVAM
-    # Speech in/out: Gemini when its key is set (user choice), else Sarvam.
-    SPEECH_PROVIDER = "gemini" if GEMINI_API_KEY else ("sarvam" if SARVAM_API_KEY else "")
+    # Speech in/out: Sarvam first when its key is set, Gemini as fallback (see speech_order).
+    SPEECH_PROVIDER = "sarvam" if SARVAM_API_KEY else ("gemini" if GEMINI_API_KEY else "")
     # Gemini when its key is set, else Claude.
     LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
     # Empty MOCK_MODE: mock when keys are missing.
@@ -62,8 +62,20 @@ sarvam_ok = True
 gemini_speech_cooldown_until = 0.0
 
 
+def speech_order() -> list[str]:
+    """Speech providers to try, in order: Sarvam first, then Gemini. Drops one that is out of credits or cooling down."""
+    if not USE_SARVAM:
+        return []
+    order = []
+    if SARVAM_API_KEY and sarvam_ok:
+        order.append("sarvam")
+    if GEMINI_API_KEY and time.monotonic() >= gemini_speech_cooldown_until:
+        order.append("gemini")
+    return order
+
+
 def speech_available() -> bool:
-    return USE_SARVAM and sarvam_ok and time.monotonic() >= gemini_speech_cooldown_until
+    return bool(speech_order())
 
 
 def gemini_speech_exhausted() -> None:

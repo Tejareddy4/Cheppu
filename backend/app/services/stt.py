@@ -53,9 +53,19 @@ def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None
 
 def transcribe(audio: bytes, filename: str = "audio.webm", mime: str = "audio/webm", question: str = "", lang: str | None = None) -> tuple[str, str | None, str | None]:
     """Returns (transcript, detected language code, age band guess). question/lang bias recognition of short answers."""
-    if config.SPEECH_PROVIDER == "gemini":
-        return _gemini(audio, mime, question, lang)
-    return _sarvam(audio, filename, mime)
+    from app.services.llm import GeminiQuotaError
+
+    err: Exception = RuntimeError("no speech provider")
+    for provider in config.speech_order():  # Sarvam first, Gemini if Sarvam fails
+        try:
+            if provider == "sarvam":
+                return _sarvam(audio, filename, mime)
+            return _gemini(audio, mime, question, lang)
+        except Exception as e:
+            if isinstance(e, GeminiQuotaError):
+                config.gemini_speech_exhausted()
+            err = e
+    raise err
 
 
 def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None, str | None]:

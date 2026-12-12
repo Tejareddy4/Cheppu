@@ -123,16 +123,18 @@ def speak(text: str, lang: str = "te-IN", age_band: str | None = None) -> str | 
     key = (text, lang, age_band)
     if key in _cache:
         return _cache[key]
-    try:
-        one = (lambda chunk: _gemini_one(chunk, age_band)) if config.SPEECH_PROVIDER == "gemini" else (lambda chunk: _one(chunk, lang, age_band))
-        audio = base64.b64encode(_join_wavs(_synth_all(one, _plan(text)))).decode()
-        if len(_cache) > 300:
-            _cache.clear()
-        _cache[key] = audio
-        return audio
-    except Exception as e:
-        from app.services.llm import GeminiQuotaError
-        if isinstance(e, GeminiQuotaError) and config.SPEECH_PROVIDER == "gemini":
-            config.gemini_speech_exhausted()
-        log.warning("TTS failed, browser will speak: %s", e)
-        return None
+    from app.services.llm import GeminiQuotaError
+
+    for provider in config.speech_order():  # Sarvam first, Gemini if Sarvam fails
+        try:
+            one = (lambda chunk: _one(chunk, lang, age_band)) if provider == "sarvam" else (lambda chunk: _gemini_one(chunk, age_band))
+            audio = base64.b64encode(_join_wavs(_synth_all(one, _plan(text)))).decode()
+            if len(_cache) > 300:
+                _cache.clear()
+            _cache[key] = audio
+            return audio
+        except Exception as e:
+            if isinstance(e, GeminiQuotaError):
+                config.gemini_speech_exhausted()
+            log.warning("TTS via %s failed: %s", provider, e)
+    return None  # browser speaks instead

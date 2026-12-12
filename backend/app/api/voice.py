@@ -6,7 +6,6 @@ from app import config
 from app.api.session import load_conv, respond, turn
 from app.services import i18n, stt
 from app.services.privacy import redact
-from app.services.llm import GeminiQuotaError
 
 log = logging.getLogger("cheppu.voice")
 
@@ -29,8 +28,6 @@ def post_audio(sid: str, file: UploadFile = File(...), speak: str = Query(defaul
         transcript = redact(transcript, keep_mobile=c.current_field == "mobile")
     except Exception as e:
         log.warning("STT failed: %s", e)
-        if isinstance(e, GeminiQuotaError) and config.SPEECH_PROVIDER == "gemini":
-            config.gemini_speech_exhausted()
         # Keep every confirmed answer; repeat the same question. If Sarvam is out of credits, mock=true makes the browser listen.
         return respond(c, i18n.ui(c.lang, "not_heard") + " " + c.last_reply, c.last_choices, None, error=None if not config.speech_available() else "stt_failed", speak=say)
     finally:
