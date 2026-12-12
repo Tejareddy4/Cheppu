@@ -37,7 +37,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open <http://localhost:8741>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
+Open <http://localhost:8741> for the public homepage: an intro, the office's government forms grouped by office, and upcoming/past meetings. The voice-first assistant lives at <http://localhost:8741/kiosk>. `SARVAM_API_KEY` and `ANTHROPIC_API_KEY` are optional. Set `MOCK_MODE=true` to force mock mode.
 
 ### Shared demo device
 
@@ -64,7 +64,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5741>. The Vite server proxies `/api` to `http://localhost:8741`; set `VITE_API_TARGET` to change it. Add `?debug=1` to show the debug panel. Add `?live=0` to disable Gemini Live and use HTTP voice.
+Open <http://localhost:5741> for the homepage; the voice assistant is at <http://localhost:5741/kiosk>. The Vite server proxies `/api` to `http://localhost:8741`; set `VITE_API_TARGET` to change it. Add `?debug=1` to show the debug panel. Add `?live=0` to disable Gemini Live and use HTTP voice.
 
 ## Tests
 
@@ -140,9 +140,10 @@ Open `http://localhost:8741/admin`. Sign-in uses Neon Auth: set `NEON_AUTH_URL` 
 3. **Preview filled** shows the PDF filled with each field's example. This lets you check where values land.
 4. **Save and go live.** The questions are translated into all 11 languages. Citizens can then ask for the form by voice. At the end, the printed or WhatsApp PDF is the uploaded form, filled in.
 
-The admin has six pages:
+The admin has eight pages:
 
 - **Overview:** forms submitted, households, live forms, knowledge-base size, AI calls and AI cost for the last 7, 30 or 90 days. Charts show forms per day, AI calls per day, and breakdowns by form, language, channel, WhatsApp delivery and household size. A table shows usage per AI model: calls, failures, average time, tokens and cost.
+- **Meetings:** add a meeting (name, description, date, time) with numbered agenda rows, and view or remove it. Each meeting is also indexed into the knowledge base as a notice, so citizens can ask about it by voice; removing it removes the document.
 - **Forms:** upload and edit PDF form templates (above).
 - **Submissions:** every completed form with its PDF, filterable by mobile number.
 - **Households:** the up to 4 people saved on a mobile number, with their details and their forms.
@@ -160,6 +161,37 @@ curl -X POST http://localhost:8741/api/agent/kb/search -H "X-API-Key: <key>" -H 
   -d '{"query": "documents for old age pension", "k": 4, "answer": true, "lang": "en-IN"}'
 # {"hits": [{"source": "...", "text": "...", "score": 0.82}], "answer": "..."}
 ```
+
+## Form agent: the `formate` folder
+
+Drop government PDF forms (any language) into `backend/formate/`. The form agent reads each new PDF once with
+Gemini — field names, where each blank sits on the page, and keywords in all 11 languages — and keeps it in the
+same store the admin templates use (`fmt_<file-hash>` ids, also registered as voice request types). The page at
+`http://localhost:8741/forms` walks a citizen through it:
+
+1. **Describe the problem** in any language → Gemini picks the best-matching form (keyword fallback when no key).
+2. **Fill the listed fields** — labels show in the chosen language with English hints.
+3. **Fill the PDF & download** — each answer lands in its exact blank (fillable-PDF boxes or drawn overlay, so
+   Indic script shapes correctly); fields left empty stay blank for hand-filling at the office.
+
+Indexing also runs at startup (`FORMS_AUTOSCAN`, set `FORMS_DIR` to move the folder). Re-scans are cheap: a PDF
+is only re-read when its contents change. **Admin-uploaded templates** (in `/admin` → Forms) land in the same
+catalog: once the admin reviews the fields and switches the form on, citizens can reach it from `/forms` too.
+
+```bash
+curl -X POST localhost:8741/api/forms/scan                                  # index new PDFs in formate/
+curl -X POST localhost:8741/api/forms/match -H "Content-Type: application/json" \
+  -d '{"problem": "అమ్మకు పెన్షన్ రావడం లేదు", "lang": "te-IN"}'            # problem -> form + fields
+# store the problem + answers as a JSON record (submissions table, channel "forms")
+curl -X POST localhost:8741/api/forms/save -H "Content-Type: application/json" \
+  -d '{"problem": "అమ్మకు పెన్షన్ రావడం లేదు", "form_id": "fmt_…", "values": {"applicant_name": "రాము"}}'
+# fill the PDF FROM the saved record (edited values update the same record)
+curl -X POST localhost:8741/api/forms/fill -H "Content-Type: application/json" \
+  -d '{"record_id": "frm_…"}' -o filled.pdf
+curl localhost:8741/api/forms/records                                       # saved requests, newest first
+curl localhost:8741/api/forms/records/frm_…/pdf -o filled.pdf               # the stored filled PDF
+```
+
 
 Only a hash of the key is stored. `X-Agent-Token: AGENT_TOKEN` also works. Every Gemini and Claude call is logged in `ai_calls` for the usage analytics; each Gemini Live session counts as one call.
 

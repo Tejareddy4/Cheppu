@@ -8,8 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import admin, agent, avatar, desk, letter, live, session, voice
-from app.services import ai, auth, templates
+from app.api import admin, agent, avatar, desk, forms, letter, live, public, session, voice
+from app.services import ai, auth, form_agent, templates
 
 logging.basicConfig(level=logging.INFO)
 
@@ -24,8 +24,12 @@ app.include_router(admin.router)
 app.include_router(desk.router)
 ai.load()  # admin model/key overrides from the DB
 templates.load_all()  # admin-uploaded forms become voice request types
+app.include_router(forms.router)
+app.include_router(public.router)  # homepage: public meetings, no sign-in
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()
 app.include_router(avatar.router)
+if config.FORMS_AUTOSCAN:
+    threading.Thread(target=form_agent.scan_folder, daemon=True).start()  # index backend/formate once per new PDF
 
 
 @app.get("/api/health")
@@ -86,8 +90,17 @@ _dist = Path(os.getenv("FRONTEND_DIST", str(Path(__file__).resolve().parents[2] 
 if _dist.exists():
     from fastapi.responses import FileResponse
 
+    # Every SPA page needs index.html; the homepage itself comes from the StaticFiles mount below.
     @app.get("/admin", include_in_schema=False)
     def admin_page():
+        return FileResponse(_dist / "index.html")
+
+    @app.get("/forms", include_in_schema=False)
+    def forms_page():
+        return FileResponse(_dist / "index.html")
+
+    @app.get("/kiosk", include_in_schema=False)
+    def kiosk_page():
         return FileResponse(_dist / "index.html")
 
     app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")

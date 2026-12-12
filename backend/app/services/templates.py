@@ -12,7 +12,7 @@ import re
 from datetime import date
 
 from jinja2 import Template
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from app import config
 from app.graph.state import Letter
@@ -70,13 +70,21 @@ def _acro_fields(pdf: bytes) -> list[dict]:
 class _Field(BaseModel):
     key: str
     kind: str
-    label_en: str
-    question_en: str
+    label_en: str = ""
+    question_en: str = ""
     example: str = ""
     personal: bool = False
     page: int = 0
     box_2d: list[float] | None = None  # [ymin, xmin, ymax, xmax], 0-1000, where the VALUE is written
     acro_name: str | None = None
+    label: str = ""  # ponytail: some models answer label/question instead of the _en names
+    question: str = ""
+
+    @model_validator(mode="after")
+    def _names(self) -> "_Field":
+        self.label_en = self.label_en or self.label or self.question_en or self.question or self.key
+        self.question_en = self.question_en or self.question or self.label_en
+        return self
 
 
 class _Analysis(BaseModel):
@@ -90,13 +98,20 @@ class _Analysis(BaseModel):
 def _gemini_json(parts: list[dict], schema: type[BaseModel], timeout: float = 90) -> BaseModel:
     from app.services.llm import gemini_generate
 
+    # Tell the model the exact schema (like llm.json_call does): responseMimeType alone is not
+    # enough, models drift to their own key names otherwise.
+    schema_hint = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    parts = list(parts)
+    parts[0] = {**parts[0], "text": parts[0].get("text", "") + f"\n\nReply with ONLY one JSON object matching this JSON schema, no prose:\n{schema_hint}"}
     body = {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
     }
     out = gemini_generate(config.GEMINI_DRAFT_MODELS, body, timeout=timeout)
     text = "".join(p.get("text", "") for p in out if not p.get("thought"))
-    return schema.model_validate(json.loads(re.search(r"\{.*\}", text, re.S).group(0)))
+    m = re.search(r"\{", text)  # raw_decode ignores prose or extra objects around the JSON
+    obj = json.JSONDecoder().raw_decode(text[m.start():])[0] if m else json.loads(text)
+    return schema.model_validate(obj)
 
 
 def analyze(pdf: bytes, title_hint: str = "") -> dict:
@@ -335,10 +350,11 @@ def fill(tid: str, values: dict, pdf: bytes | None = None, data: dict | None = N
             browser.close()
     over = PdfReader(io.BytesIO(overlay))
     writer = PdfWriter()
-    for i, base in enumerate(reader.pages):
-        if i < len(over.pages):
-            base.merge_page(over.pages[i])
+    for base in reader.pages:
         writer.add_page(base)
+    for i, page in enumerate(writer.pages):  # pypdf 7: merge onto the writer's pages, not the reader's
+        if i < len(over.pages):
+            page.merge_page(over.pages[i])
     out = io.BytesIO()
     writer.write(out)
     return out.getvalue()

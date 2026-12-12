@@ -1,10 +1,17 @@
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.jsx';
+import Home from './Home.jsx';
 import './styles.css';
 
-// Admin loads on its own so citizens never download the auth SDK.
+// Each page loads on its own chunk: visitors on the homepage never download the kiosk, forms or admin code.
+const Kiosk = lazy(() => import('./App.jsx'));
+const Forms = lazy(() => import('./Forms.jsx'));
 const Admin = lazy(() => import('./Admin.jsx'));
+const path = location.pathname;
+
 createRoot(document.getElementById('root')).render(
-  location.pathname.startsWith('/admin') ? <Suspense fallback={null}><Admin /></Suspense> : <App />,
+  path.startsWith('/kiosk') ? <Suspense fallback={null}><Kiosk /></Suspense>
+    : path.startsWith('/forms') ? <Suspense fallback={null}><Forms /></Suspense>
+    : path.startsWith('/admin') ? <Suspense fallback={null}><Admin /></Suspense>
+    : <Home />,
 );
