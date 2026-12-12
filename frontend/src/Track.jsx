@@ -8,6 +8,12 @@ const STATUS = {
   received: ['Received', 'అందింది'], in_progress: ['In progress', 'పరిశీలనలో ఉంది'], approved: ['Approved', 'ఆమోదించబడింది'],
   rejected: ['Rejected', 'తిరస్కరించబడింది'], closed: ['Closed', 'ముగిసింది'],
 };
+// Each step on its own: a letter is not a filed complaint, and the office closing a case is not the problem being fixed.
+const STAGE = {
+  letter: ['Letter ready', 'లేఖ సిద్ధం'], sent: ['Sent to the office', 'కార్యాలయానికి పంపబడింది'],
+  acknowledged: ['Office acknowledged', 'కార్యాలయం స్వీకరించింది'], office_done: ['Office answered', 'కార్యాలయం సమాధానం ఇచ్చింది'],
+  citizen_fixed: ['You confirmed it is fixed', 'పరిష్కారమైందని మీరు చెప్పారు'],
+};
 // A spoken reference arrives as "c h 1 a 2 b 3 c": keep the six characters after CH.
 const toRef = (s) => { const x = s.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^CH/, ''); return x ? `CH-${x.slice(0, 6)}` : ''; };
 
@@ -21,6 +27,16 @@ export default function Track() {
   const date = (d) => new Date(d).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
   const say = (s) => t(...(STATUS[s] || [s, s]));
   const sentence = (r) => (r.requests ? r.requests.map((x) => `${date(x.submitted_at)}: ${say(x.status)}`).join('. ') : [r.title, say(r.status), r.note].filter(Boolean).join('. '));
+  const fixed = async (yes) => {
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/track/fixed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile, ref: toRef(ref), fixed: yes }) });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.detail || t('Something went wrong', 'పొరపాటు జరిగింది'));
+      setRes(body);
+      speak(yes ? t('Thank you. We noted that it is fixed.', 'ధన్యవాదాలు. పరిష్కారమైందని నమోదు చేశాం.') : t('We told the office it is not fixed yet.', 'ఇంకా పరిష్కారం కాలేదని కార్యాలయానికి తెలిపాం.'), lang);
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
   const check = async (e) => {
     e.preventDefault();
     setBusy(true); setErr(''); setRes(null);
@@ -58,6 +74,24 @@ export default function Track() {
             <p>{t('Submitted', 'ఇచ్చిన తేదీ')}: {date(res.submitted_at)}{res.updated_at && `. ${t('Updated', 'మార్పు')}: ${date(res.updated_at * 1000)}`}</p>
             {res.due_at && <p>{res.department}. {t('Answer due by', 'సమాధానం రావలసిన తేదీ')}: {date(res.due_at * 1000)}</p>}
             {res.note && <p>{res.note}</p>}
+            {res.stages && (
+              <ol className="stages" aria-label={t('Where it is', 'ఎక్కడ ఉంది')}>
+                {res.stages.filter((s) => s.key !== 'citizen_fixed' || s.answer).map((s) => (
+                  <li key={s.key} className={s.done ? 'done' : s.answer === 'no' ? 'no' : ''}>
+                    {s.done ? '✓ ' : s.answer === 'no' ? '✗ ' : '○ '}
+                    {s.key === 'citizen_fixed' && s.answer === 'no' ? t('You said it is not fixed: the office has been told', 'పరిష్కారం కాలేదని మీరు చెప్పారు: కార్యాలయానికి తెలిపాం') : t(...STAGE[s.key])}
+                    {s.ref && `: ${s.ref}`}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {res.can_confirm && res.citizen_fixed !== 'yes' && (
+              <div className="fixed-ask">
+                <p><b>{t('Is the problem really fixed?', 'సమస్య నిజంగా పరిష్కారమైందా?')}</b></p>
+                <button className="btn" type="button" disabled={busy} onClick={() => fixed(true)}>{t('Yes, fixed', 'అవును, అయింది')}</button>{' '}
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => fixed(false)}>{t('No, not fixed', 'లేదు, కాలేదు')}</button>
+              </div>
+            )}
             <SpeakButton text={sentence(res)} lang={lang} label={t('Hear', 'వినండి')} />
           </section>
         )}

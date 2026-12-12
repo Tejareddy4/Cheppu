@@ -218,6 +218,26 @@ def track(mobile: str, ref: str = ""):
     return cases.public_status(hit)
 
 
+class FixedIn(BaseModel):
+    mobile: str = Field(max_length=20)
+    ref: str = Field(max_length=20)
+    fixed: bool
+
+
+@public.post("/track/fixed")
+def track_fixed(body: FixedIn):
+    """Public: once the office has answered, the citizen says whether the problem is really fixed. Needs mobile and reference,
+    like the full status. Kept apart from the office's own status: an office closing a case is not the problem being fixed."""
+    digits, want = store.mobile10(body.mobile), cases.clean_ref(body.ref)
+    hit = next((r for r in store.list_submissions(digits) if r["ref"] == want), None) if digits and want else None
+    if not hit:
+        raise HTTPException(404, "no request found for this mobile and reference")
+    if hit["status"] not in cases.DONE:
+        raise HTTPException(409, "The office has not answered this request yet")
+    cases.citizen_says(hit, body.fixed)
+    return cases.public_status(store.get_submission(hit["id"]))
+
+
 # ---- grievance office: cases, departments, settings ---------------------------
 
 class CaseIn(BaseModel):
@@ -226,6 +246,7 @@ class CaseIn(BaseModel):
     priority: str | None = None
     due_at: float | None = Field(default=None, gt=0, lt=4102444800, allow_inf_nan=False)  # Unix seconds, before 2100
     note: str = Field(default="", max_length=500)  # office only: the citizen never sees it
+    office_ref: str | None = Field(default=None, max_length=60)  # the acknowledgement number the receiving office or portal gave
 
 
 @router.put("/submissions/{key}/case")

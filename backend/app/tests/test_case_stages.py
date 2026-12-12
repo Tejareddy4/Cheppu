@@ -1,0 +1,60 @@
+"""A letter is not a filed complaint, and an office closing a case is not the problem fixed: each is its own stage. No network."""
+import pytest
+
+from app.main import app
+from app.services import auth, store
+
+
+@pytest.fixture
+def admin(client):
+    app.dependency_overrides[auth.require_admin] = lambda: {"email": "admin@example.com"}
+    yield client
+    app.dependency_overrides.pop(auth.require_admin, None)
+
+
+def _stages(r):
+    return {s["key"]: s for s in r["stages"]}
+
+
+def test_stages_acknowledgement_and_citizen_fixed(admin):
+    key = "stages-sess:water_or_streetlight_complaint"
+    store.add_submission(key, "en-IN", "water_or_streetlight_complaint", "9000077777", {"description": "Drain blocked near school"}, {}, "MPDO", "phone")
+    ref = store.ref(key)
+    track = lambda: admin.get(f"/api/track?mobile=9000077777&ref={ref}").json()
+
+    r = track()
+    s = _stages(r)
+    assert s["letter"]["done"] and s["sent"]["done"] and not s["acknowledged"]["done"] and not s["office_done"]["done"]
+    assert r["office_ref"] is None and r["citizen_fixed"] is None and not r["can_confirm"]
+    # Before the office answers, the citizen cannot mark it fixed.
+    assert admin.post("/api/track/fixed", json={"mobile": "9000077777", "ref": ref, "fixed": True}).status_code == 409
+
+    # The office records the acknowledgement number it gave: acknowledged, with that number, and logged.
+    assert admin.put(f"/api/admin/submissions/{key}/case", json={"office_ref": " PGRS-2026-118 "}).status_code == 200
+    r = track()
+    assert _stages(r)["acknowledged"] == {"key": "acknowledged", "done": True, "ref": "PGRS-2026-118"} and r["office_ref"] == "PGRS-2026-118"
+    events = admin.get(f"/api/admin/submissions/{key}/events").json()["events"]
+    assert events[-1]["kind"] == "acknowledged" and events[-1]["detail"]["office_ref"] == "PGRS-2026-118"
+
+    # The office closes it; the citizen says it is not fixed. Office status stays closed, the citizen's answer is kept apart.
+    assert admin.put(f"/api/admin/submissions/{key}/status", json={"status": "closed", "note": "Drain cleaned"}).status_code == 200
+    assert admin.post("/api/track/fixed", json={"mobile": "9000099999", "ref": ref, "fixed": False}).status_code == 404  # wrong mobile
+    r = admin.post("/api/track/fixed", json={"mobile": "90000 77777", "ref": ref.lower(), "fixed": False}).json()
+    s = _stages(r)
+    assert r["status"] == "closed" and s["office_done"]["done"] and r["citizen_fixed"] == "no" and not s["citizen_fixed"]["done"]
+    row = next(x for x in admin.get("/api/admin/submissions").json() if x["ref"] == ref)
+    assert row["citizen_fixed"] == "no" and any(not c["ok"] and "not fixed" in c["text"] for c in row["checks"])
+    last = admin.get(f"/api/admin/submissions/{key}/events").json()["events"][-1]
+    assert last["kind"] == "citizen" and last["detail"] == {"fixed": False}
+
+    # Later the citizen confirms it is fixed.
+    r = admin.post("/api/track/fixed", json={"mobile": "9000077777", "ref": ref, "fixed": True}).json()
+    assert r["citizen_fixed"] == "yes" and _stages(r)["citizen_fixed"]["done"]
+
+
+def test_assigning_an_officer_counts_as_acknowledged(admin):
+    key = "stages-ack:grievance"
+    store.add_submission(key, "te-IN", "grievance", "9000066666", {"description": "Road broken after pipe work"}, {}, "MPDO", "web")
+    assert admin.put(f"/api/admin/submissions/{key}/case", json={"assignee": "Panchayat Secretary"}).status_code == 200
+    r = admin.get(f"/api/track?mobile=9000066666&ref={store.ref(key)}").json()
+    assert _stages(r)["acknowledged"]["done"] and r["office_ref"] is None

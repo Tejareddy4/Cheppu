@@ -92,7 +92,8 @@ _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{b
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
                 ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT"), ("submissions", "eligibility", "TEXT"),
                 ("submissions", "department", "TEXT"), ("submissions", "assignee", "TEXT"), ("submissions", "priority", "TEXT"), ("submissions", "due_at", "{real}"),
-                ("submissions", "campaign_id", "TEXT"), ("campaigns", "source", "TEXT")]
+                ("submissions", "campaign_id", "TEXT"), ("campaigns", "source", "TEXT"),
+                ("submissions", "office_ref", "TEXT"), ("submissions", "citizen_fixed", "TEXT"), ("submissions", "citizen_fixed_at", "{real}")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
 REASONS = ("missing_documents", "not_eligible", "wrong_details", "duplicate", "other")  # why a request was rejected
 
@@ -338,7 +339,8 @@ def whatsapp_messages(peer: str, limit: int = 50, before: str | None = None) -> 
 
 
 _SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
-             "status", "status_note", "status_at", "reason", "missing_docs", "eligibility", "department", "assignee", "priority", "due_at", "fields")
+             "status", "status_note", "status_at", "reason", "missing_docs", "eligibility", "department", "assignee", "priority", "due_at", "fields",
+             "office_ref", "citizen_fixed", "citizen_fixed_at")
 
 
 def ref(key: str) -> str:
@@ -386,6 +388,11 @@ def set_status(key: str, status: str, note: str | None, reason: str | None = Non
 def set_case(key: str, **cols) -> None:
     """cols: department, assignee, priority, due_at."""
     _run(f"UPDATE submissions SET {', '.join(f'{k}=?' for k in cols)} WHERE session_id=?", (*cols.values(), key))
+
+
+def set_citizen_fixed(key: str, fixed: bool) -> None:
+    """The citizen's own answer to "is it fixed?", kept apart from the office's status."""
+    _run("UPDATE submissions SET citizen_fixed=?, citizen_fixed_at=? WHERE session_id=?", ("yes" if fixed else "no", time.time(), key))
 
 
 def add_event(key: str, kind: str, by: str, detail: dict) -> None:
