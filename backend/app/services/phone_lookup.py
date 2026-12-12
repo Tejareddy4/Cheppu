@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import config
 from app.graph.classifier import classify_rules
-from app.services import form_agent, i18n, rag, store
+from app.services import eligibility, form_agent, i18n, rag, store
 
 # Words that say which kind of thing the caller is asking about (English, Telugu, Hindi; the agent may also pass English).
 _KIND_WORDS = {
@@ -61,9 +61,17 @@ def _words(text: str) -> set[str]:
     return {w for w in re.split(r"[^\w\u0900-\u0DFF]+", text.lower()) if len(w) >= 3 and w not in _STOP}
 
 
+# "I applied, what happened to it?" asks for a status without using the word.
+_FILED = ("application", "request", "complaint", "అప్లికేషన్", "దరఖాస్తు", "ఫిర్యాదు", "కంప్లైంట్", "आवेदन", "एप्लीकेशन", "शिकायत")
+_WHAT_HAPPENED = ("what happened", "ఏమైంది", "ఏమయింది", "ఏమయ్యింది", "क्या हुआ")
+
+
 def kinds(text: str) -> set[str]:
     low = f" {text.lower()} "
-    return {k for k, ws in _KIND_WORDS.items() if any(w in low for w in ws)}
+    found = {k for k, ws in _KIND_WORDS.items() if any(w in low for w in ws)}
+    if any(w in low for w in _FILED) and any(w in low for w in _WHAT_HAPPENED):
+        found.add("status")
+    return found
 
 
 def _score(q: set[str], *texts: str) -> int:
@@ -96,20 +104,25 @@ def _notice_text(n: dict, lang: str) -> str:
 def search(question: str, lang: str) -> dict:
     """The best plain answer to a free question, or state NOT_FOUND. Never raises for missing data."""
     q, ks = _words(question), kinds(question)
-    if "status" in ks:
+    if "status" in ks and "meeting" not in ks:  # "what is the status of tomorrow's meeting" is about the meeting
         return {"state": "NEED_STATUS", "source": "status", "speech": ""}
     low = question.lower()
+    service = next(iter(classify_rules(question).types), None)
+    if service and any(w in low for w in ("eligib", "అర్హ", "ఎలిజిబిలిటీ", "पात्र", "एलिजिबिलिटी")):
+        rules = eligibility.about(eligibility.service_of(service), lang) if eligibility.service_of(service) in config.REQUEST_TYPES else ""
+        if rules:
+            return {"state": "ANSWERED", "source": "services", "service": service, "speech": f"{i18n.rtype(lang, service)['title']}. {rules}"}
     # Specific questions need the actual record, not a generic checklist or the next meeting's date.
     detail = bool(re.search(r"\b(?:fees?|cost|deadline|eligible|eligibility|agenda|venue|yesterday|last|previous|why|cancel\w*|reschedul\w*)\b", low)) or any(word in low for word in (
-        "రుసుము", "ఖర్చు", "గడువు", "అర్హ", "వయసు", "ఆదాయం", "అజెండా", "నిన్న", "గత ", "రద్దు",
-        "शुल्क", "लागत", "अंतिम तिथि", "पात्र", "उम्र", "आय ", "एजेंडा", "पिछली", "रद्द",
-    ))
+        "రుసుము", "ఖర్చు", "గడువు", "అర్హ", "ఎలిజిబిలిటీ", "వయసు", "అజెండా", "నిన్న", "గత ", "రద్దు",
+        "शुल्क", "लागत", "अंतिम तिथि", "पात्र", "एलिजिबिलिटी", "उम्र", "एजेंडा", "पिछली", "रद्द",
+    )) or (service != "income_certificate" and any(word in low for word in ("ఆదాయం", "आय ")))  # there, income is the service's name
     documents = any(word in low for word in ("document", "paper", "checklist", "పత్ర", "కాగిత", "दस्तावेज", "कागज"))
-    schedule = any(word in low for word in ("when", "next", "upcoming", "time", "ఎప్పుడు", "సమయం", "తదుపరి", "कब", "अगली", "समय"))
+    apply = any(word in low for word in ("where", "apply", "ఎక్కడ", "అప్లై", "कहाँ", "कहां", "अप्लाई"))
+    schedule = any(word in low for word in ("when", "next", "upcoming", "time", "tomorrow", "status", "రేపు", "స్టేటస్", "స్థితి", "स्टेटस", "ఎప్పుడు", "సమయం", "తదుపరి", "कब", "अगली", "समय"))
     if "meeting" in ks and schedule and not detail and not any(word in low for word in ("where", "who", "ఎక్కడ", "ఎవరు", "कहाँ", "कौन")):
         return {"state": "ANSWERED", "source": "meetings", "speech": meetings(lang)}
-    service = next(iter(classify_rules(question).types), None)
-    if service and service in config.REQUEST_TYPES and documents and not detail and not ks & {"order", "notice"}:
+    if service and service in config.REQUEST_TYPES and (documents or apply) and not detail and not ks & {"order", "notice"}:
         t = i18n.rtype(lang, service)
         docs = [_plain(d) for d in t["documents"]][:4]
         warning = " " + say("sample", lang) if any("SAMPLE" in x for x in [t["office"], *t["documents"]]) else ""

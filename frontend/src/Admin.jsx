@@ -13,6 +13,7 @@ import { Settings } from './AdminSettings.jsx';
 import { Forms } from './AdminForms.jsx';
 import { Citizens } from './AdminCitizens.jsx';
 import { KnowledgeBase } from './AdminKnowledge.jsx';
+import WhatsAppHistory from './AdminWhatsAppHistory.jsx';
 import { navigate, usePath } from './router.js';
 import { Dictate } from './voice.jsx';
 import AdminChat from './components/AdminChat.jsx';
@@ -36,7 +37,7 @@ export async function api(path, opts = {}) {
   }
   if (!res.ok) {
     const { detail } = await res.json().catch(() => ({}));
-    throw new Error((Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail) || `${res.status} ${res.statusText}`);
+    throw Object.assign(new Error((Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : detail) || `${res.status} ${res.statusText}`), { status: res.status });
   }
   return res.headers.get('content-type')?.includes('json') ? res.json() : res.blob();
 }
@@ -489,17 +490,17 @@ function WhatsApp() {
     timer = setTimeout(poll, 10000);
     return () => { stopped = true; clearTimeout(timer); };
   }, [connection?.state]);
-  return <section className="adm-card">
+  return <><section className={`adm-card ${connection?.state === 'open' ? 'wa-connected' : ''}`}>
     <h1>WhatsApp connection</h1>
     <p role="status">{connection?.state === 'open' ? 'Connected' : `State: ${connection?.state || 'checking'}`}</p>
-    <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below. The code and connection status refresh automatically.</p>
+    {connection?.state !== 'open' && <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below. The code and connection status refresh automatically.</p>}
     <button disabled={!!busy} onClick={refresh}>Refresh status</button>
     {connection?.state !== 'open' && <button disabled={!!busy} onClick={link}>Show QR code</button>}
     <Status busy={busy} err={err} />
     {connection?.qr && <img src={connection.qr} alt="WhatsApp device linking QR code" width="280" height="280" style={{ maxWidth: '100%', height: 'auto' }} />}
     {connection?.pairing_code && <p>Pairing code: <strong>{connection.pairing_code}</strong></p>}
     {connection && connection.state !== 'open' && !connection.qr && !busy && <p>If the QR code has not appeared or has expired, select Show QR code again.</p>}
-  </section>;
+  </section><WhatsAppHistory /></>;
 }
 
 /* ---------- sign-in and shell ---------- */

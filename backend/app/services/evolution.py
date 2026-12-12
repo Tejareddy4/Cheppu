@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from app import config
-from app.services.whatsapp import _to_e164
+from app.services import whatsapp_history
 
 SECRET_HEADER = "x-cheppu-webhook-secret"
 _WRAPPERS = ("ephemeralMessage", "viewOnceMessage", "viewOnceMessageV2", "documentWithCaptionMessage")
@@ -64,14 +64,27 @@ def logout() -> None:
     _ok(_call("DELETE", f"/instance/logout/{config.EVOLUTION_INSTANCE}"))
 
 
-def send_text(number: str, text: str) -> None:
-    _ok(_call("POST", f"/message/sendText/{config.EVOLUTION_INSTANCE}", {"number": _to_e164(number), "text": text}))
+def _send(number: str, route: str, body: dict, summary: str, timeout: int = 30, log_history: bool = True) -> None:
+    try:
+        _ok(_call("POST", f"/message/{route}/{config.EVOLUTION_INSTANCE}", body, timeout=timeout))
+    except Exception as exc:
+        error = f"HTTP {exc.response.status_code}" if isinstance(exc, httpx.HTTPStatusError) else "timeout" if isinstance(exc, httpx.TimeoutException) else "delivery_failed"
+        if log_history:
+            whatsapp_history.record(number, "outbound", summary, "failed", error=error)
+        raise
+    if log_history:
+        whatsapp_history.record(number, "outbound", summary, "sent")
+
+
+def send_text(number: str, text: str, *, log_history: bool = True) -> None:
+    _send(number, "sendText", {"number": whatsapp_history.normalize_phone(number), "text": text}, text, log_history=log_history)
 
 
 def send_document(number: str, pdf: Path, filename: str, caption: str = "") -> None:
-    _ok(_call("POST", f"/message/sendMedia/{config.EVOLUTION_INSTANCE}", {
-        "number": _to_e164(number), "mediatype": "document", "mimetype": "application/pdf",
-        "media": base64.b64encode(pdf.read_bytes()).decode(), "fileName": filename, "caption": caption}, timeout=60))
+    _send(number, "sendMedia", {
+        "number": whatsapp_history.normalize_phone(number), "mediatype": "document", "mimetype": "application/pdf",
+        "media": base64.b64encode(pdf.read_bytes()).decode(), "fileName": filename, "caption": caption},
+        f"[PDF document] {caption}", timeout=60)
 
 
 def audio_bytes(key: dict) -> tuple[bytes, str]:
@@ -88,6 +101,7 @@ class Inbound:
     key: dict
     message_id: str
     unsupported: bool = False
+    name: str = ""
 
 
 def parse_inbound(payload: dict) -> Inbound | None:
@@ -125,4 +139,5 @@ def parse_inbound(payload: dict) -> Inbound | None:
     unsupported = any(kind in msg for kind in ("imageMessage", "videoMessage", "documentMessage", "stickerMessage", "locationMessage", "contactMessage", "contactsArrayMessage"))
     if not (audio or text or unsupported):
         return None
-    return Inbound(phone, text, audio, key, str(key.get("id") or ""), unsupported)
+    name = data.get("pushName")
+    return Inbound(phone, text, audio, key, str(key.get("id") or ""), unsupported, name[:120] if isinstance(name, str) else "")

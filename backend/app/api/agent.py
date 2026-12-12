@@ -258,8 +258,8 @@ def _t_lookup(a: dict, lang: str) -> dict:
     if not question:
         return _out(phone_lookup.say("none", lang), "NOT_FOUND", "Ask the caller what they want to know, then call lookup again.")
     r = phone_lookup.search(redact(question), lang)
-    if r["state"] == "NEED_STATUS":
-        return _t_status(a, lang)
+    if r["state"] == "NEED_STATUS":  # lookup is public, a caller's status is not
+        return _t_status(a, lang) if a.get("_authed") else _fallback("application_status", lang, "no_access")
     store.log_question("phone", lang, redact(question), r["state"] == "ANSWERED")
     if r["state"] == "ANSWERED":
         return _out(r["speech"], "ANSWERED", "Say this faithfully in the caller's language. Never add documents, offices, dates or rules it did not say.",
@@ -304,10 +304,11 @@ def agent_tool(tool: str, body: dict = Body(default_factory=dict), x_agent_token
     if tool not in _TOOLS:
         return _fail("unknown_tool", 404)
     lang = _lang(body)
-    if tool not in _PUBLIC and not _authed(_token(x_agent_token, authorization, key)):
+    authed = _authed(_token(x_agent_token, authorization, key))
+    if tool not in _PUBLIC and not authed:
         log.warning("agent tool %s refused: missing or wrong agent token", tool)
         return _fallback(tool, lang, "no_access")
-    job = _pool.submit(_TOOLS[tool], body, lang)
+    job = _pool.submit(_TOOLS[tool], {**body, "_authed": authed}, lang)
     try:
         return job.result(timeout=config.PHONE_TOOL_TIMEOUT)
     except ToolTimeout:

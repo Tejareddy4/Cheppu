@@ -46,6 +46,13 @@ _SCHEMA = [
     # Citizens' free questions (redacted) and whether Cheppu could answer: the FAQ / gaps view in /admin Calls.
     "CREATE TABLE IF NOT EXISTS questions (at {real} NOT NULL, channel TEXT, lang TEXT, question TEXT NOT NULL, answered INTEGER NOT NULL)",
     "CREATE INDEX IF NOT EXISTS questions_at ON questions (at)",
+    "CREATE TABLE IF NOT EXISTS whatsapp_activity (id TEXT PRIMARY KEY, at {real} NOT NULL, peer_key TEXT NOT NULL, "
+    "phone_last4 TEXT NOT NULL, direction TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, error TEXT NOT NULL, message_key TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS whatsapp_activity_at ON whatsapp_activity (at)",
+    "CREATE INDEX IF NOT EXISTS whatsapp_activity_peer ON whatsapp_activity (peer_key)",
+    "CREATE INDEX IF NOT EXISTS whatsapp_activity_peer_order ON whatsapp_activity (peer_key, at, id)",
+    "CREATE TABLE IF NOT EXISTS whatsapp_contacts (peer_key TEXT PRIMARY KEY, phone TEXT NOT NULL, name TEXT NOT NULL, "
+    "mode TEXT NOT NULL DEFAULT 'bot', updated {real} NOT NULL)",
     "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
     # What people want to know from government: notifications, orders (G.O.s), eligibility, grievance routes, guides.
@@ -65,6 +72,7 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE TABLE IF NOT EXISTS doc_texts (source TEXT PRIMARY KEY, content TEXT NOT NULL, updated DOUBLE PRECISION NOT NULL)",
 ]
 _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
+                ("whatsapp_activity", "actor", "TEXT DEFAULT ''"), ("whatsapp_activity", "request_hash", "TEXT"),
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
@@ -191,6 +199,9 @@ def delete(sid: str, submissions: bool = False) -> None:
     if submissions:
         _run("DELETE FROM submissions WHERE session_id LIKE ?", (sid + ":%",))
         _run("DELETE FROM case_events WHERE submission_key LIKE ?", (sid + ":%",))
+        if sid.startswith("wa_"):
+            _run("DELETE FROM whatsapp_activity WHERE peer_key=?", (sid[3:],))
+            _run("DELETE FROM whatsapp_contacts WHERE peer_key=?", (sid[3:],))
     for p in PDF_DIR.glob(f"{sid}*.pdf"):
         p.unlink(missing_ok=True)
 
@@ -216,6 +227,96 @@ def set_submission_member(key: str, member_id: str) -> None:
 
 def set_whatsapp(sid: str, status: str, error: str | None = None) -> None:
     _run("UPDATE submissions SET whatsapp_status=?, whatsapp_error=? WHERE session_id=?", (status, error, sid))
+
+
+def add_whatsapp_activity(event_id: str, peer_key: str, last4: str, direction: str, body: str, status: str, error: str, message_key: str, actor: str = "") -> None:
+    _run("INSERT INTO whatsapp_activity (id, at, peer_key, phone_last4, direction, body, status, error, message_key, actor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+         (event_id, time.time(), peer_key, last4, direction, body, status, error, message_key, actor or ("citizen" if direction == "inbound" else "bot")))
+
+
+def update_whatsapp_activity(event_id: str, status: str, error: str, body: str | None = None) -> None:
+    _run("UPDATE whatsapp_activity SET status=?, error=?, body=COALESCE(?, body) WHERE id=?", (status, error, body, event_id))
+
+
+def whatsapp_activity(limit: int = 25, offset: int = 0, status: str = "", direction: str = "") -> dict:
+    limit, offset = min(100, max(1, limit)), max(0, offset)
+    conditions, args = [], []
+    for field, value in (("status", status), ("direction", direction)):
+        if value:
+            conditions.append(f"{field}=?")
+            args.append(value)
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+    total = _run("SELECT count(*) FROM whatsapp_activity" + where, tuple(args), fetch=True)[0][0]
+    rows = _run("SELECT id, at, phone_last4, direction, body, status, error FROM whatsapp_activity" + where + " ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",
+                (*args, limit, offset), fetch=True)
+    items = [dict(zip(("id", "at", "phone", "direction", "body", "status", "error"), row)) for row in rows]
+    for item in items:
+        item["phone"] = "******" + item["phone"] if item["phone"] else "Unknown"
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def save_whatsapp_contact(peer: str, phone: str, name: str = "") -> None:
+    _run("INSERT INTO whatsapp_contacts (peer_key, phone, name, updated) VALUES (?,?,?,?) ON CONFLICT (peer_key) DO UPDATE SET "
+         "phone=excluded.phone, name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE whatsapp_contacts.name END, updated=excluded.updated",
+         (peer, phone, name, time.time()))
+
+
+def whatsapp_contact(peer: str) -> dict | None:
+    rows = _run("SELECT phone, name, mode FROM whatsapp_contacts WHERE peer_key=?", (peer,), fetch=True)
+    return dict(zip(("phone", "name", "mode"), rows[0])) if rows else None
+
+
+def set_whatsapp_mode(peer: str, mode: str) -> None:
+    _run("UPDATE whatsapp_contacts SET mode=?, updated=? WHERE peer_key=?", (mode, time.time(), peer))
+
+
+_WA_MESSAGE = "id, body, direction, status, at, COALESCE(NULLIF(actor,''), CASE WHEN direction='inbound' THEN 'citizen' ELSE 'bot' END), error"
+
+
+def _whatsapp_message(row) -> dict:
+    return dict(zip(("id", "body", "direction", "status", "at", "actor", "error"), row))
+
+
+def whatsapp_message(peer: str, event_id: str) -> dict | None:
+    rows = _run(f"SELECT {_WA_MESSAGE}, request_hash FROM whatsapp_activity WHERE peer_key=? AND id=?", (peer, event_id), fetch=True)
+    return {**_whatsapp_message(rows[0][:7]), "request_hash": rows[0][7]} if rows else None
+
+
+def reserve_whatsapp_reply(event_id: str, peer: str, last4: str, body: str, actor: str, request_hash: str) -> bool:
+    return bool(_run("INSERT INTO whatsapp_activity (id, at, peer_key, phone_last4, direction, body, status, error, message_key, actor, request_hash) "
+                     "VALUES (?,?,?,?,'outbound',?,'pending','','',?,?) ON CONFLICT (id) DO NOTHING RETURNING id",
+                     (event_id, time.time(), peer, last4, body, actor, request_hash), fetch=True))
+
+
+def whatsapp_conversations(search: str = "", limit: int = 25, offset: int = 0, peer: str = "") -> dict:
+    latest = (" FROM whatsapp_activity a LEFT JOIN whatsapp_contacts c ON c.peer_key=a.peer_key WHERE a.peer_key<>'' AND a.id="
+              "(SELECT id FROM whatsapp_activity latest WHERE latest.peer_key=a.peer_key ORDER BY at DESC, id DESC LIMIT 1)")
+    args = []
+    if peer:
+        latest += " AND a.peer_key=?"
+        args.append(peer)
+    if search:
+        latest += " AND (LOWER(COALESCE(c.name,'')) LIKE ? OR a.phone_last4 LIKE ?)"
+        args += [f"%{search.lower()}%", f"%{search}%"]
+    total = _run("SELECT count(*)" + latest, tuple(args), fetch=True)[0][0]
+    rows = _run("SELECT a.peer_key, COALESCE(c.name,''), a.phone_last4, COALESCE(c.mode,'bot'), c.phone IS NOT NULL, "
+                "a.id, a.body, a.direction, a.status, a.at, COALESCE(NULLIF(a.actor,''),CASE WHEN a.direction='inbound' THEN 'citizen' ELSE 'bot' END), a.error"
+                + latest + " ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?", (*args, limit, offset), fetch=True)
+    items = [{"id": row[0], "name": row[1] or "Citizen", "phone": "******" + row[2], "mode": row[3], "can_reply": bool(row[4]),
+              "last_message": _whatsapp_message(row[5:])} for row in rows]
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def whatsapp_messages(peer: str, limit: int = 50, before: str | None = None) -> dict:
+    where, args = " WHERE peer_key=?", [peer]
+    if before:
+        cursor = whatsapp_message(peer, before)
+        if not cursor:
+            raise ValueError("Message cursor not found")
+        where += " AND (at<? OR (at=? AND id<?))"
+        args += [cursor["at"], cursor["at"], cursor["id"]]
+    rows = _run(f"SELECT {_WA_MESSAGE} FROM whatsapp_activity" + where + " ORDER BY at DESC, id DESC LIMIT ?", (*args, limit + 1), fetch=True)
+    return {"items": [_whatsapp_message(row) for row in reversed(rows[:limit])], "has_more": len(rows) > limit}
 
 
 _SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
