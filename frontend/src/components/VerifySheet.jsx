@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { probeDocument, skipVerification, verifyDocument } from '../api';
+import { skipVerification, verifyDocument } from '../api';
 import Icon from './Icon';
 
 /* The identity verification sheet: eligibility result, a photo of the required ID document
@@ -16,7 +16,6 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   const [err, setErr] = useState('');
   const [camera, setCamera] = useState(false);                  // live camera mode
   const [shot, setShot] = useState(null);                       // captured blob preview
-  const [autoMsg, setAutoMsg] = useState('');                   // the auto-detect status line
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileRef = useRef(null);
@@ -46,8 +45,9 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     }
   };
 
-  // Live capture: freeze the preview into a canvas, then a JPEG blob.
-  const takePhoto = (auto = false) => {
+  // Live capture: freeze the preview into a canvas, then a JPEG blob. Manual: the citizen
+  // places the ID and presses Capture, then confirms with "Verify this photo".
+  const takePhoto = () => {
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
     const canvas = document.createElement('canvas');
@@ -56,87 +56,8 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     canvas.getContext('2d').drawImage(v, 0, 0);
     stopCamera();
     setCamera(false);
-    setAutoMsg('');
-    canvas.toBlob((blob) => {
-      setShot(blob);
-      if (auto) send(blob); // auto: the photo is verified the moment it is taken
-    }, 'image/jpeg', 0.9);
+    canvas.toBlob((blob) => setShot(blob), 'image/jpeg', 0.9);
   };
-
-  // Auto-detect: the camera watches for a card — bright enough, detailed enough (printed text
-  // and borders make the gradients), and not moving much (hand tremor is allowed; big motion
-  // like moving the card in is not). 4 good frames out of ~6 ask the AI one cheap question —
-  // "is this a document, not a human face?" — and only a confirmed document is captured and
-  // verified automatically. The button stays as the manual fallback.
-  useEffect(() => {
-    if (!camera) return undefined;
-    const W = 128, H = 96;
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    let prev = null, timer = null, done = false, probing = false;
-    const hist = [];
-    const probeFrame = () => { // a small frame straight from the live video
-      const v = videoRef.current;
-      if (!v || !v.videoWidth) return Promise.resolve(true);
-      const pc = document.createElement('canvas');
-      pc.width = 320; pc.height = Math.round(320 * (v.videoHeight / v.videoWidth));
-      pc.getContext('2d').drawImage(v, 0, 0, pc.width, pc.height);
-      return new Promise((resolve) => pc.toBlob(async (blob) => {
-        if (!blob) return resolve(true);
-        try { resolve((await probeDocument(sessionId, blob)).is_document); }
-        catch { resolve(true); /* the probe must never block a capture */ }
-      }, 'image/jpeg', 0.6));
-    };
-    const tick = () => {
-      if (!camera || done) return;
-      const v = videoRef.current;
-      if (v?.videoWidth) {
-        ctx.drawImage(v, 0, 0, W, H);
-        const px = ctx.getImageData(0, 0, W, H).data;
-        const gray = new Uint8Array(W * H);
-        let sum = 0;
-        for (let i = 0; i < W * H; i++) { const g = (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 3; gray[i] = g; sum += g; }
-        let diff = 0;
-        if (prev) for (let i = 0; i < W * H; i++) diff += Math.abs(gray[i] - prev[i]);
-        let edges = 0; // gradients = printed text, photo, borders
-        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-          const i = y * W + x;
-          edges += Math.abs(gray[i] - gray[i + 1]) + Math.abs(gray[i] - gray[i + W]);
-        }
-        prev = gray;
-        const bright = sum / (W * H), still = diff / (W * H), detail = edges / (W * H);
-        const good = bright > 40 && bright < 240 && still < 18 && detail > 5;
-        hist.push(good);
-        if (hist.length > 6) hist.shift();
-        const goods = hist.filter(Boolean).length;
-        if (goods >= 4 && !probing) { // held well for about a second: is it a document?
-          probing = true;
-          setAutoMsg(te ? 'పత్రం అని ధృవీకరిస్తున్నాను…' : 'Checking it is a document…');
-          probeFrame().then((isDoc) => {
-            probing = false;
-            if (done || !camera) return;
-            if (isDoc) {
-              done = true;
-              setAutoMsg(te ? 'పట్టుకున్నాను… ఫోటో తీస్తున్నాను' : 'Got it… taking the photo');
-              takePhoto(true);
-            } else {
-              hist.length = 0; // a face/person is not a document: keep watching
-              setAutoMsg(te ? 'ఇది పత్రం కాదు — మీ ID కార్డును చూపించండి' : 'Not a document — show your ID card');
-            }
-          });
-        } else if (!probing) {
-          if (goods >= 2) setAutoMsg(te ? 'కార్డు పట్టుబడింది, పట్టుకుని ఉండండి…' : 'Card detected — hold still…');
-          else if (bright <= 40) setAutoMsg(te ? 'వెలుతురు లేదు — కార్డును వెలుగులో పెట్టండి' : 'Too dark — move into the light');
-          else setAutoMsg(te ? 'మీ ID కార్డును కెమెరా దగ్గరగా పట్టుకోండి' : 'Hold your ID card close to the camera');
-        }
-      }
-      timer = setTimeout(tick, 250);
-    };
-    tick();
-    return () => { clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera]);
 
   const picked = (e) => {
     const f = e.target.files?.[0];
@@ -144,13 +65,12 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     e.target.value = '';
   };
 
-  const send = async (blobArg) => {
-    const b = blobArg || shot;
-    if (!b) return;
+  const send = async () => {
+    if (!shot) return;
     setBusy('sending');
     setErr('');
     try {
-      const out = await verifyDocument(sessionId, b);
+      const out = await verifyDocument(sessionId, shot);
       setDoc(out.doc);
       setShot(null);
     } catch (e) {
@@ -210,12 +130,11 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         {camera && (
           <div className="verify-camera">
             <video ref={videoRef} autoPlay playsInline muted aria-label={T('Camera preview', 'కెమెరా')} />
-            {autoMsg && <p className="verify-auto" role="status" aria-live="polite">{autoMsg}</p>}
             <div className="verify-row">
-              <button type="button" className="verify-btn" onClick={() => takePhoto(false)} autoFocus>{T('📷 Capture now', '📷 ఇప్పుడే ఫోటో తీయండి')}</button>
-              <button type="button" className="verify-btn ghost" onClick={() => { stopCamera(); setCamera(false); setAutoMsg(''); }}>{T('Cancel', 'రద్దు')}</button>
+              <button type="button" className="verify-btn" onClick={takePhoto} autoFocus>{T('📷 Capture', '📷 ఫోటో తీయండి')}</button>
+              <button type="button" className="verify-btn ghost" onClick={() => { stopCamera(); setCamera(false); }}>{T('Cancel', 'రద్దు')}</button>
             </div>
-            <small className="verify-note">{T('The card is detected and captured automatically — hold it steady and fill the frame.', 'కార్డు దానంతట అదే గుర్తించి ఫోటో తీస్తుంది — పట్టుకుని, ఫ్రేమ్ నిండా ఉంచండి.')}</small>
+            <small className="verify-note">{T('Place the card so it fills the frame, then press Capture.', 'కార్డును ఫ్రేమ్ నిండా ఉంచి, Capture నొక్కండి.')}</small>
           </div>
         )}
         {shot && !doc && (
