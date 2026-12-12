@@ -382,6 +382,13 @@ export function useVoiceSession() {
     send(() => api.createSession(l, from));
   }
 
+  // After the verification sheet closes (done or skipped): a resume turn makes the agent
+  // ask the pending question again (the village, or whatever was next when the gate fired).
+  function askPending() {
+    if (!sidRef.current) return;
+    send(() => api.getSession(sidRef.current));
+  }
+
   function switchLang(l) {
     if (!sidRef.current || l === langRef.current) return;
     interrupt();
@@ -415,6 +422,7 @@ export function useVoiceSession() {
     onMic,
     pauseForTyping,
     choose: (value) => sendText(value, 'text'),
+    askPending,
     sendText,
     silence: () => sendText('', 'silence'),
     retry: () => redoRef.current?.(),

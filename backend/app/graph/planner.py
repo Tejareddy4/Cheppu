@@ -185,6 +185,13 @@ def _on_start(s: TurnState) -> dict:
         advance(c)
         return _ask(notes + ([i18n.ui(c.lang, "eligible_ok")] if c.step != "ELIGIBILITY" else []))
     if c.step == "COLLECT":
+        # The verification gate is waiting: 'later' skips it and the pending question follows.
+        if config.VERIFY_DOCS and c.verification.get("stage") == "asked":
+            from app.services import verify
+
+            if verify.is_later(text):
+                verify.later(c)
+                return _ask()
         if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
             return _not_heard(c)
         if c.current_field == "mobile" and set(_SPLIT.split(text.lower())) & no_words(c.lang):  # no mobile: no WhatsApp, no saved profile
@@ -273,9 +280,9 @@ def _intent(d: dict, lang: str) -> dict:
 
 def _after_who(c: Conv, key: str, out: dict) -> dict:
     """The instant 'who the problem is about' is confirmed, the eligibility check runs — long
-    before the letter. The verdict is spoken as a prefix to the next question, and the kiosk
-    opens the photo sheet (action 'verify'). Not eligible: the verdict is shown, the document
-    step is skipped, and the conversation simply continues."""
+    before the letter. The conversation HOLDS here: only the verification ask is spoken (the
+    next field question waits), the kiosk opens the photo sheet, and the pending question is
+    asked again once the check is done or skipped."""
     if not config.VERIFY_DOCS or c.verification.get("stage"):
         return out
     who = "beneficiary_name" if any(f["key"] == "beneficiary_name" for f in c.field_defs()) else "applicant_name"
@@ -284,8 +291,7 @@ def _after_who(c: Conv, key: str, out: dict) -> dict:
     from app.services import verify
 
     line = verify.gate(c)
-    out = {**out, "notes": [line] + (out.get("notes") or []), "action": "verify"}
-    return out
+    return _ask([line], say_only=True, action="verify", choices=[{"label": verify.later_label(c), "value": "__later__"}])
 
 
 def _after_confirm(s: TurnState) -> dict:

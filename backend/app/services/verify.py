@@ -44,9 +44,9 @@ PHRASES = {
         "not_eligible": "You may not be eligible for this.",
         "skipped": "The document check is skipped; you can still complete the form — the office will confirm.",
         "age_bar": "This service needs {age}+ years of age.",
-        "cant_check": "I could not check the eligibility rules.",
-        "ask_doc": "To finish verification, please show your {doc}: tap the Verify button on the screen to take a photo, or say later to skip it.",
-        "ask_any": "To finish verification, please show a photo ID: tap the Verify button on the screen to take a photo, or say later to skip it.",
+        "verify_intro": "Now let's verify your identity.",
+        "ask_doc": "The verification screen is open: take a photo of your {doc}, or upload it. You can also say later to skip it.",
+        "ask_any": "The verification screen is open: take a photo of a photo ID, or upload it. You can also say later to skip it.",
         "not_eligible_continue": "You can still continue if you want — say yes, or no to change your details.",
         "use_screen": "Please use the screen in front of you to take a photo of your {doc}, or say later.",
     },
@@ -55,9 +55,9 @@ PHRASES = {
         "not_eligible": "మీరు ఇందుకు అర్హులు కాకపోవచ్చు.",
         "skipped": "పత్ర తనిఖీ వదిలేస్తున్నాను; మీరు ఫారం పూర్తి చేయవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.",
         "age_bar": "ఈ సేవకు {age} ఏళ్లు పైబడి వయస్సు అవసరం.",
-        "cant_check": "అర్హత నియమాలు తనిఖీ చేయలేకపోయాను.",
-        "ask_doc": "ధృవీకరణ పూర్తి కోసం మీ {doc} చూపించండి: స్క్రీన్ మీద Verify బటన్ నొక్కి ఫోటో తీయండి, లేదా 'తర్వాత' అనండి.",
-        "ask_any": "ధృవీకరణ పూర్తి కోసం ఏదైనా గుర్తింపు కార్డు చూపించండి: స్క్రీన్ మీద Verify బటన్ నొక్కి ఫోటో తీయండి, లేదా 'తర్వాత' అనండి.",
+        "verify_intro": "ఇప్పుడు మీ గుర్తింపు ధృవీకరిద్దాం.",
+        "ask_doc": "ధృవీకరణ స్క్రీన్ తెరిచి ఉంది: మీ {doc} ఫోటో తీయండి లేదా అప్‌లోడ్ చేయండి. వదిలేయాలంటే 'తర్వాత' అనండి.",
+        "ask_any": "ధృవీకరణ స్క్రీన్ తెరిచి ఉంది: ఏదైనా గుర్తింపు కార్డు ఫోటో తీయండి లేదా అప్‌లోడ్ చేయండి. వదిలేయాలంటే 'తర్వాత' అనండి.",
         "not_eligible_continue": "కానీ మీరు కోరుకుంటే కొనసాగవచ్చు — అవును అనండి, లేదా వివరాలు మార్చడానికి కాదు అనండి.",
         "use_screen": "మీ {doc} ఫోటో తీయడానికి ముందు స్క్రీన్ వాడండి, లేదా 'తర్వాత' అనండి.",
     },
@@ -179,7 +179,8 @@ def ask_reply(c) -> str:
     if v.get("eligible") is False:  # shown, and the document step is skipped
         line = _p(c, "not_eligible") + (f" {v.get('reason', '')}" if v.get("reason") else "")
         return f"{line} {_p(c, 'skipped')}"
-    head = _p(c, "eligible") if v.get("eligible") else _p(c, "cant_check")
+    # Unknown eligibility is normal at this point (the document settles it): a neutral intro, never 'failed'.
+    head = _p(c, "eligible") if v.get("eligible") else _p(c, "verify_intro")
     if v.get("min_age"):
         head += f" {_p(c, 'age_bar', age=v['min_age'])}"
     ask = _p(c, "ask_doc", doc=doc) if v.get("required_doc", "any") != "any" else _p(c, "ask_any")

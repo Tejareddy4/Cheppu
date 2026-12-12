@@ -60,16 +60,19 @@ export default function App() {
 
   useEffect(() => { warm(); }, []);
 
-  // The eligibility verdict is SPOKEN the moment 'who the problem is' is known, but the photo
-  // sheet must never block the conversation: it opens at the summary confirm, and mid-conversation
-  // it is only a small floating button (blocking the mic is what made the app 'not hear').
+  // The verification sheet opens the moment the gate fires (right after the name is confirmed):
+  // the camera and upload options show up directly. The small chip stays only as a way back
+  // after closing it, and at the summary the sheet reopens while the check is still pending.
   useEffect(() => {
-    if (step !== 'SUMMARY') return;
-    if (data?.action === 'verify' || data?.verification?.stage === 'asked') setVerifyOpen(true);
+    if (data?.action === 'verify' || (step === 'SUMMARY' && data?.verification?.stage === 'asked')) setVerifyOpen(true);
   }, [data?.action, data?.verification?.stage, step]);
+  // Closing the sheet after a decision (document checked, or 'later'): mid-conversation the
+  // agent re-asks the question that was pending when the gate fired; at the summary the
+  // confirm proceeds to the letter as before.
   const proceedFromSheet = () => {
     setVerifyOpen(false);
     if (step === 'SUMMARY') choose('yes');
+    else s.askPending();
   };
 
   useEffect(() => {
