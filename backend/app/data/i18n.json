@@ -46,7 +46,14 @@
    "which_member": "ఈ నంబర్‌తో ఉన్న వారి వివరాలు నా దగ్గర ఉన్నాయి. ఈ దరఖాస్తు ఎవరి కోసం?",
    "new_member": "కొత్త వ్యక్తి",
    "household_full": "ఈ నంబర్‌పై ఇప్పటికే నలుగురి వివరాలు ఉన్నాయి. వారిలో ఒకరిని ఎంచుకోండి.",
-   "member_loaded": "{name} గారి వివరాలు నింపాను. చివర్లో అన్నీ మళ్లీ చదివి వినిపిస్తాను."
+   "member_loaded": "{name} గారి వివరాలు నింపాను. చివర్లో అన్నీ మళ్లీ చదివి వినిపిస్తాను.",
+   "last_rejected": "గతసారి మీ {title} అర్జీ ఆమోదం కాలేదు. {reason}",
+   "bring_docs": "ఈసారి ఇవి దగ్గర ఉంచుకోండి: {docs}.",
+   "reason_missing_documents": "కొన్ని పత్రాలు లేవు.",
+   "reason_not_eligible": "అప్పుడు మీకు అర్హత లేదు; ఏమైనా మారితే మళ్ళీ దరఖాస్తు చేయవచ్చు.",
+   "reason_wrong_details": "కొన్ని వివరాలు తప్పుగా ఉన్నాయి; జాగ్రత్తగా చూసుకోండి.",
+   "reason_duplicate": "ఇది ఇప్పటికే ఒకసారి దాఖలైంది.",
+   "reason_other": ""
   },
   "letter": {
    "from": "పంపువారు:",
@@ -611,7 +618,14 @@
    "which_member": "इस नंबर से जुड़े लोगों की जानकारी मेरे पास है। यह आवेदन किसके लिए है?",
    "new_member": "नया व्यक्ति",
    "household_full": "इस नंबर पर पहले से चार लोगों की जानकारी है। उनमें से किसी एक को चुनिए।",
-   "member_loaded": "{name} जी की जानकारी भर दी है। आख़िर में सब दोबारा पढ़कर सुनाऊँगी।"
+   "member_loaded": "{name} जी की जानकारी भर दी है। आख़िर में सब दोबारा पढ़कर सुनाऊँगी।",
+   "last_rejected": "पिछली बार आपका {title} आवेदन स्वीकार नहीं हुआ। {reason}",
+   "bring_docs": "इस बार ये साथ रखें: {docs}।",
+   "reason_missing_documents": "कुछ दस्तावेज़ नहीं थे।",
+   "reason_not_eligible": "तब आप पात्र नहीं थे; अगर कुछ बदला है तो फिर से आवेदन कर सकते हैं।",
+   "reason_wrong_details": "कुछ जानकारी गलत थी; ध्यान से जाँच लें।",
+   "reason_duplicate": "यह पहले ही एक बार दर्ज हो चुका है।",
+   "reason_other": ""
   },
   "letter": {
    "from": "प्रेषक:",
@@ -1184,7 +1198,14 @@
    "which_member": "I have details saved for people on this number. Who is this application for?",
    "new_member": "New person",
    "household_full": "This number already has four people saved. Please choose one of them.",
-   "member_loaded": "I have filled in the saved details for {name}. I will read everything back at the end."
+   "member_loaded": "I have filled in the saved details for {name}. I will read everything back at the end.",
+   "last_rejected": "Last time your {title} application was not accepted. {reason}",
+   "bring_docs": "This time please have: {docs}.",
+   "reason_missing_documents": "Some documents were missing.",
+   "reason_not_eligible": "You were not eligible then; if something has changed, you can apply again.",
+   "reason_wrong_details": "Some details were wrong; please check them carefully.",
+   "reason_duplicate": "It was already filed once.",
+   "reason_other": ""
   },
   "letter": {
    "from": "From:",

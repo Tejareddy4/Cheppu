@@ -143,12 +143,16 @@ def _who(mobile: str) -> dict:
         except KeyError:
             pass
     members = [m["name"] for m in store.members(mobile)] if mobile else []
-    return {"known": "yes" if members or last else "no", "members": members, "last_request": title, "language": last["lang"] if last else ""}
+    status = last.get("status", "") if last else ""
+    if status == "rejected" and last.get("reason"):
+        status += f" ({last['reason'].replace('_', ' ')})"
+    return {"known": "yes" if members or last else "no", "members": members, "last_request": title, "last_status": status,
+            "language": last["lang"] if last else ""}
 
 
 def _greet_note(w: dict) -> str:
     who = f" Known on this number: {', '.join(w['members'])}." if w["members"] else ""
-    last = f" Their last request was: {w['last_request']}." if w["last_request"] else ""
+    last = f" Their last request was: {w['last_request']}" + (f", status {w['last_status']}" if w["last_status"] else "") + "." if w["last_request"] else ""
     return "Greet the caller and ask which service they need: documents for a service, or filing a request." + who + last
 
 
