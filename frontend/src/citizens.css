@@ -1,0 +1,8 @@
+/* Citizens page: the name is a real button so a row can be opened from the keyboard; the table scrolls sideways on phones. */
+.cit-table{min-width:720px}
+.cit-table small{display:block}
+.adm .cit-name{padding:0;background:none;color:var(--brand);font-weight:600;text-align:left;white-space:normal;text-decoration:underline;text-underline-offset:.2em}
+.adm .cit-name:hover:not(:disabled){background:none;color:#163a33}
+.cit-key{text-transform:capitalize}
+.cit-key input{text-transform:none}
+.adm-drawer .adm-table{min-width:460px}

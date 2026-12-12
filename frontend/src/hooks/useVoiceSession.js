@@ -11,6 +11,14 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR_NO_SPEECH_MS = 8000;
 const CONFIRM_STEPS = ['CONFIRM_VALUE', 'CONFIRM_TYPE'];
 const LIVE_LANGS = ['te-IN', 'hi-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'en-IN'];
+const LIVE_RETRY = {
+  'en-IN': 'I could not complete that. Please try again, or type your answer.',
+  'te-IN': 'అది పూర్తి చేయలేకపోయాను. దయచేసి మళ్లీ ప్రయత్నించండి లేదా మీ సమాధానం టైప్ చేయండి.',
+  'hi-IN': 'यह पूरा नहीं हो पाया। कृपया फिर कोशिश करें या अपना जवाब लिखें।',
+  'ta-IN': 'அதை முடிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும் அல்லது பதிலை எழுதவும்.',
+  'kn-IN': 'ಅದನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+  'ml-IN': 'അത് പൂർത്തിയാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ ഉത്തരം എഴുതുക.',
+};
 
 // Avatar gesture for a new reply: laugh when the letter is ready, shake when not heard / user said no
 // (same confirm step asked again), nod when a confirmation moved the flow forward.
@@ -102,28 +110,54 @@ export function useVoiceSession() {
   const liveModeRef = useRef(false);
   const liveAllowed = new URLSearchParams(window.location.search).get('live') !== '0';
   const liveToolWait = useRef(null);
+  const liveTurnQueue = useRef(Promise.resolve());
   const live = useLiveVoice({
     speech,
     onStatus: setStatus,
     onLevel: (value) => { rec.level.current = value; },
     onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current) listen(); },
-    onTool: async (call, respond) => {
+    onTool: async (call, respond, current = () => true) => {
       clearTimeout(liveToolWait.current);
-      if (call.name === 'cheppu_ask') {
-        try { respond(await api.ask(sidRef.current, call.args?.question || '')); } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }
-        return;
-      }
+      const sid = sidRef.current;
+      const valid = () => current() && sid === sidRef.current;
+      const failed = () => {
+        if (!valid()) return;
+        setBanner(true);
+        respond({ say: LIVE_RETRY[langRef.current] || LIVE_RETRY['en-IN'], status: 'error' });
+      };
+      const asking = call.name === 'cheppu_ask';
       const utterance = (call.args?.utterance || '').trim();
       // Echo guard: Live sometimes hears its own voice or our "say this" instruction. Never send that as the user's answer.
-      if (!utterance || /say exactly this text/i.test(utterance) || isEcho(utterance, dataRef.current?.reply || '')) {
+      if (!asking && (!utterance || /say exactly this text/i.test(utterance) || isEcho(utterance, dataRef.current?.reply || ''))) {
         respond({ say: '' });
         return;
       }
-      try {
-        const resp = await api.sendText(sidRef.current, utterance, 'text', undefined, false, call.args?.age_band);
-        await apply(resp, ++runRef.current, false);
-        respond({ say: resp.reply, step: resp.step, pace: resp.pace, choices: (resp.choices || []).map((c) => c.label) });
-      } catch (e) { respond({ status: 'error', error: String(e.message || e) }); }
+      // Reads wait for form writes too: a canceled turn can already have changed the pending field.
+      liveTurnQueue.current = liveTurnQueue.current.catch(() => {}).then(async () => {
+        if (!valid()) return;
+        try {
+          if (asking) {
+            const result = await api.ask(sid, call.args?.question || '');
+            if (!valid()) return;
+            if (result.say) applyData({ ...dataRef.current, reply: result.say });
+            respond(result);
+            return;
+          }
+          const run = runRef.current;
+          const resp = await api.sendText(sid, utterance, 'text', undefined, false, call.args?.age_band);
+          if (!valid()) {
+            // Keep saved fields in sync without replaying the canceled answer or reviving an old session.
+            if (sid === sidRef.current && run === runRef.current) {
+              if (resp.deleted) await apply({ ...resp, reply: '', action: null }, ++runRef.current, false);
+              else applyData({ ...resp, reply: dataRef.current?.reply || '' });
+            }
+            return;
+          }
+          await apply(resp, ++runRef.current, false);
+          respond({ say: resp.reply, step: resp.step, pace: resp.pace, choices: (resp.choices || []).map((c) => c.label) });
+        } catch { failed(); }
+      });
+      await liveTurnQueue.current;
     },
   });
   const liveRef = useRef(live);
@@ -313,14 +347,16 @@ export function useVoiceSession() {
     const fallback = async () => {
       if (settled || run !== runRef.current) return;
       settled = true;
+      live.close(); liveModeRef.current = false;
       await apply(resp, run, true); // greet over HTTP TTS, then listen
     };
     const giveUp = setTimeout(fallback, 12000); // Live is unusually slow: do not wait longer
     (async () => {
       try {
         const token = await api.getLive(resp.session_id);
+        if (settled || run !== runRef.current) return;
         if (token.enabled && await live.start(token, resp.reply, resp.session_id)) {
-          if (settled || sidRef.current !== resp.session_id) return; // fallback ran or the visitor restarted
+          if (settled || run !== runRef.current) return; // fallback invalidates a pending start through close()
           settled = true;
           clearTimeout(giveUp);
           stopPlayRef.current?.();
@@ -348,7 +384,7 @@ export function useVoiceSession() {
   function onMic() {
     if (status === 'listening') return liveModeRef.current ? live.pause() : mockRef.current ? srRef.current?.stop() : rec.stop();
     if (status === 'speaking') return liveModeRef.current ? live.interrupt() : stopPlayRef.current?.(); // skip speech, continue loop
-    if (status === 'idle' || status === 'paused') listen();
+    if (status === 'idle' || status === 'paused') return liveModeRef.current ? live.resume() : listen();
   }
 
   function pauseForTyping() {
@@ -362,7 +398,11 @@ export function useVoiceSession() {
       const run = ++runRef.current;
       setStatus('thinking'); setBanner(false);
       const id = sidRef.current;
-      api.sendText(id, text, event).then(async (resp) => {
+      liveTurnQueue.current = liveTurnQueue.current.catch(() => {}).then(() => {
+        if (run !== runRef.current) return null;
+        return api.sendText(id, text, event, undefined, false);
+      }).then(async (resp) => {
+        if (!resp) return;
         if (run !== runRef.current) return;
         await apply(resp, run, false);
         live.say(resp.reply || '');
@@ -386,7 +426,30 @@ export function useVoiceSession() {
   // ask the pending question again (the village, or whatever was next when the gate fired).
   function askPending() {
     if (!sidRef.current) return;
+    if (liveModeRef.current) { // Live stays connected: it speaks the question again directly
+      const run = ++runRef.current;
+      setStatus('thinking'); setBanner(false);
+      api.getSession(sidRef.current).then(async (resp) => {
+        if (run !== runRef.current) return;
+        await apply(resp, run, false); // update the screen only; Live carries the voice
+        live.resume();
+        live.say(resp.reply || '');
+      }).catch(() => { if (run === runRef.current) { setBanner(true); setStatus('idle'); } });
+      return;
+    }
     send(() => api.getSession(sidRef.current));
+  }
+
+  // The verification sheet is open: stop HEARING (recorder, browser recognition, Live's mic)
+  // but never cut the current speech and never tear Gemini Live down — the spoken ask
+  // finishes, then silence until the sheet closes; resume is instant, no reconnect delay.
+  // The run bump makes any turn that is still finishing skip its listen() restart.
+  function hold() {
+    runRef.current++;
+    srRef.current?.abort();
+    rec.cancel();
+    live.hold();
+    setStatus('idle');
   }
 
   function switchLang(l) {
@@ -423,6 +486,7 @@ export function useVoiceSession() {
     pauseForTyping,
     choose: (value) => sendText(value, 'text'),
     askPending,
+    hold,
     sendText,
     silence: () => sendText('', 'silence'),
     retry: () => redoRef.current?.(),

@@ -61,6 +61,8 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE EXTENSION IF NOT EXISTS vector",
     "CREATE TABLE IF NOT EXISTS doc_chunks (id BIGSERIAL PRIMARY KEY, source TEXT NOT NULL, chunk INTEGER NOT NULL, content TEXT NOT NULL, embedding vector(768) NOT NULL)",
     "CREATE INDEX IF NOT EXISTS doc_chunks_embedding ON doc_chunks USING hnsw (embedding vector_cosine_ops)",
+    # The full text of each document: pieces overlap, so they cannot be joined back when the cutting rules change.
+    "CREATE TABLE IF NOT EXISTS doc_texts (source TEXT PRIMARY KEY, content TEXT NOT NULL, updated DOUBLE PRECISION NOT NULL)",
 ]
 _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
@@ -365,6 +367,21 @@ def members(mobile: str) -> list[dict]:
     return [{"id": r[0], "name": r[1], "details": json.loads(r[2])} for r in rows]
 
 
+def get_member(member_id: str) -> dict | None:
+    rows = _run("SELECT id, mobile, name, details FROM members WHERE id=?", (member_id,), fetch=True)
+    return {"id": rows[0][0], "mobile": rows[0][1], "name": rows[0][2], "details": json.loads(rows[0][3])} if rows else None
+
+
+def citizen_rows(mobile: str | None = None) -> tuple[list, list]:
+    """The citizens list in two light queries: every saved person, and every submission as (key, mobile, member_id, type, status,
+    created, fields). Fields are read only where no saved person is linked, to learn the name of someone who applied but was never saved.
+    No letters or PDFs. ponytail: whole tables, grouped in Python (profiles.people); SQL GROUP BY paging once there are ~50k applications."""
+    where, args = ("WHERE mobile=?", (_mobile(mobile),)) if mobile else ("", ())
+    return (_run(f"SELECT id, mobile, name, details, updated FROM members {where}", args, fetch=True),
+            _run("SELECT session_id, mobile, member_id, request_type, status, created_at, CASE WHEN member_id IS NULL THEN fields END "
+                 f"FROM submissions {where}", args, fetch=True))
+
+
 def save_member(mobile: str, member_id: str | None, name: str, details: dict) -> str | None:
     """Update a saved person, or add a new one. None when the number already has MAX_MEMBERS people."""
     mobile = _mobile(mobile) or mobile
@@ -506,34 +523,59 @@ def delete_notice(nid: str) -> bool:
 
 # ---- RAG chunks (Postgres only) -------------------------------------------
 
-def put_chunks(source: str, chunks: list[tuple[str, list[float]]]) -> None:
-    _run("DELETE FROM doc_chunks WHERE source=?", (source,))
-    for i, (text, emb) in enumerate(chunks):
-        _run("INSERT INTO doc_chunks (source, chunk, content, embedding) VALUES (?,?,?,?::vector)", (source, i, text, str(emb)))
+def put_chunks(source: str, chunks: list[tuple[str, list[float]]], text: str) -> None:
+    """Replace the pieces and full text together; a failed write leaves the previous document searchable."""
+    if not chunks:
+        return kb_delete(source)
+    with _db() as c, c.transaction():
+        c.execute(_q("DELETE FROM doc_chunks WHERE source=?"), (source,))
+        c.execute(_q(f"INSERT INTO doc_chunks (source, chunk, content, embedding) VALUES {','.join(['(?,?,?,?::vector)'] * len(chunks))}"),
+                  tuple(v for i, (t, emb) in enumerate(chunks) for v in (source, i, t, str(emb))))
+        c.execute(_q("INSERT INTO doc_texts (source, content, updated) VALUES (?,?,?) ON CONFLICT (source) DO UPDATE SET content=excluded.content, updated=excluded.updated"),
+                  (source, text, time.time()))
 
 
-def search_chunks(emb: list[float], k: int = 4) -> list[tuple[str, str, float]]:
-    """(source, text, similarity 0..1), best first."""
+def search_chunks(emb: list[float], k: int = 4) -> list[tuple[int, str, str, float]]:
+    """(id, source, text, similarity 0..1), best first."""
     if not PG:
         return []
-    return _run("SELECT source, content, 1 - (embedding <=> ?::vector) FROM doc_chunks ORDER BY embedding <=> ?::vector LIMIT ?",
+    return _run("SELECT id, source, content, 1 - (embedding <=> ?::vector) FROM doc_chunks ORDER BY embedding <=> ?::vector LIMIT ?",
                 (str(emb), str(emb), k), fetch=True)
 
 
+def kb_fingerprint() -> tuple | None:
+    """Changes whenever a piece is added or removed: ids only grow, and a removal changes the count."""
+    return _run("SELECT max(id), count(*) FROM doc_chunks", fetch=True)[0] if PG else None
+
+
+def kb_all() -> list[tuple[int, str, str]]:
+    return _run("SELECT id, source, content FROM doc_chunks ORDER BY id", fetch=True) if PG else []
+
+
 def kb_sources() -> list[dict]:
+    """`updated` is None for a document last indexed before full texts were kept."""
     if not PG:
         return []
-    rows = _run("SELECT source, count(*), sum(length(content)) FROM doc_chunks GROUP BY source ORDER BY source", fetch=True)
-    return [{"source": r[0], "chunks": r[1], "chars": int(r[2] or 0)} for r in rows]
+    rows = _run("SELECT c.source, count(*), coalesce(max(length(t.content)), sum(length(c.content))), max(t.updated) "
+                "FROM doc_chunks c LEFT JOIN doc_texts t ON t.source=c.source GROUP BY c.source ORDER BY c.source", fetch=True)
+    return [{"source": r[0], "chunks": r[1], "chars": int(r[2] or 0), "updated": r[3]} for r in rows]
 
 
 def kb_chunks(source: str) -> list[str]:
     return [r[0] for r in _run("SELECT content FROM doc_chunks WHERE source=? ORDER BY chunk", (source,), fetch=True)] if PG else []
 
 
+def kb_text(source: str) -> str:
+    """The full text. Documents from before it was kept were cut at blank lines with no overlap, so joining gives it back."""
+    rows = _run("SELECT content FROM doc_texts WHERE source=?", (source,), fetch=True) if PG else []
+    return rows[0][0] if rows else "\n\n".join(kb_chunks(source))
+
+
 def kb_delete(source: str) -> None:
     if PG:
-        _run("DELETE FROM doc_chunks WHERE source=?", (source,))
+        with _db() as c, c.transaction():
+            c.execute(_q("DELETE FROM doc_chunks WHERE source=?"), (source,))
+            c.execute(_q("DELETE FROM doc_texts WHERE source=?"), (source,))
 
 
 # ---- phone calls -----------------------------------------------------------

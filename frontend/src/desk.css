@@ -1,0 +1,40 @@
+/* Front desk: one screen for the counter. Two columns on a desk monitor, one column on a phone (now serving, queue, then the rest). */
+.desk-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.desk-main,.desk-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media(max-width:1000px){.desk-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* the strip: five numbers, always visible */
+.adm .desk-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.adm .desk-strip .adm-tile{padding:8px 12px;gap:0}
+.adm .desk-strip .adm-tile b{font-size:26px}
+@media(max-width:760px){.adm .desk-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* now serving: the token is read across the counter, so it is very large */
+.desk-now{border-left:8px solid #8f2d1b;gap:12px}
+.desk-now h3{font-size:13px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+.desk-now-body{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px}
+.desk-token{font-family:'Anek Telugu','Hind Guntur',sans-serif;font-stretch:80%;font-weight:800;font-size:clamp(64px,11vw,112px);line-height:1;color:#8f2d1b;font-variant-numeric:tabular-nums}
+.desk-who{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 200px}
+.desk-who b{font-size:24px;line-height:1.2;overflow-wrap:anywhere}
+.adm .desk-next{font-size:20px;padding:16px 28px;min-height:60px;width:100%}
+.adm .desk-now select{width:auto}
+
+/* queue */
+.desk-filters{display:flex;flex-wrap:wrap;gap:8px}
+.desk-filters .adm-search{flex:1 1 220px}
+.adm .desk-filters select{width:auto}
+.adm .desk-person{padding:0;background:none;font-weight:600;text-align:left;color:var(--brand);text-decoration:underline;text-underline-offset:.2em;white-space:normal}
+.desk-long td:first-child{box-shadow:inset 4px 0 #8f2d1b}
+.desk-act{display:flex;flex-wrap:wrap;gap:6px}
+.desk-act{flex-wrap:nowrap}.adm .desk-act button{padding:8px 10px}.adm .desk-act select{width:104px;padding:6px 8px}
+
+/* a new token, read out to the citizen */
+.desk-new{margin:0;font-size:18px}.desk-new b{font-family:'Anek Telugu',sans-serif;font-size:36px;color:#8f2d1b;vertical-align:middle}
+
+/* avatar call: a bar until a call starts */
+.desk-video{width:100%;max-width:360px;background:#000}
+.desk-face{height:220px}
+
+.desk-alert{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.desk-alert:last-child{border-bottom:0}
+.desk-banner{margin:0;padding:8px 12px;background:#fbe6e4;border-left:4px solid var(--critical);color:#7d1c13}

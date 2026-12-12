@@ -5,7 +5,7 @@ FROM node:22-slim AS frontend
 WORKDIR /src
 COPY frontend/ ./
 RUN npm ci
-RUN npm run build
+RUN npm test && npm run build
 
 # Stage 2: backend runtime (Python + Chromium for PDF rendering)
 FROM mcr.microsoft.com/playwright/python:v1.55.0-jammy

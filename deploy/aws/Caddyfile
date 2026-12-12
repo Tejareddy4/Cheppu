@@ -1,3 +1,8 @@
+{
+	# IP clients omit SNI; the public IP differs from the container's local address.
+	default_sni {$APP_HOST}
+}
+
 {$APP_URL} {
 	tls {
 		issuer acme {
