@@ -72,7 +72,7 @@ def test_lookup_answers_services_meetings_notices_and_forms(client, request):
     mid = store.save_meeting("Gram Sabha", "Roads and water.", "2999-01-05", "10:00", [])
     request.addfinalizer(lambda: store.delete_meeting(mid))
     r = tool(client, "lookup", {"question": "when is the next gram sabha meeting", "lang": "en"}).json()
-    assert r["state"] == "ANSWERED" and r["source"] == "meetings" and "Gram Sabha" in r["speech"] and "2999-01-05" in r["speech"]
+    assert r["state"] == "ANSWERED" and r["source"] == "meetings" and "Gram Sabha" in r["speech"] and "5 January" in r["speech"]
     r = tool(client, "lookup", {"question": "సమావేశం ఎప్పుడు", "lang": "te-IN"}).json()
     assert r["source"] == "meetings"
     store.save_notice({"kind": "order", "title": "Ration card renewal deadline extended", "date": "2026-12-01",

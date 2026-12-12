@@ -13,6 +13,7 @@ from app.services import eligibility, form_agent, i18n, rag, store
 
 log = logging.getLogger("cheppu.phone_lookup")
 KB_HEADROOM = 2.0  # seconds left for the words-only answer and the network after a slow knowledge base answer
+REF_SCAN = 1000  # recent submissions searched for a CH- reference when no caller number came with the call
 
 # Words that say which kind of thing the caller is asking about (English, Telugu, Hindi; the agent may also pass English).
 _KIND_WORDS = {
@@ -31,7 +32,7 @@ _SAY = {
              "en-IN": "I do not have that detail right now. The office will confirm it."},
     "no_meeting": {"te-IN": "ప్రస్తుతం రాబోయే సమావేశాలు ఏవీ నమోదు కాలేదు.", "hi-IN": "अभी कोई आने वाली बैठक दर्ज नहीं है।",
                    "en-IN": "No upcoming meetings are listed right now."},
-    "meeting": {"te-IN": "రాబోయే సమావేశం: {name}, {date} న {time} కు.", "hi-IN": "अगली बैठक: {name}, {date} को {time} बजे।",
+    "meeting": {"te-IN": "రాబోయే సమావేశం: {name}, {date} న {time}.", "hi-IN": "अगली बैठक: {name}, {date} को {time}।",
                 "en-IN": "Next meeting: {name}, on {date} at {time}."},
     "forms": {"te-IN": "ఈ ఫారాలు అందుబాటులో ఉన్నాయి: {names}.", "hi-IN": "ये फॉर्म उपलब्ध हैं: {names}।",
               "en-IN": "These forms are available: {names}."},
@@ -93,13 +94,44 @@ def _first(text: str, n: int = 2) -> str:
     return " ".join(parts[:n])
 
 
+_MONTHS = {"te-IN": ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"],
+           "hi-IN": ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
+           "en-IN": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]}
+
+
+def spoken_date(date: str, lang: str) -> str:
+    """'2026-12-13' as '13 December': text-to-speech reads an ISO date digit by digit."""
+    m = re.fullmatch(r"\s*\d{4}-(\d{2})-(\d{2})\s*", str(date or ""))
+    if not m or not 1 <= int(m.group(1)) <= 12:
+        return str(date)
+    return f"{int(m.group(2))} {_MONTHS.get(lang, _MONTHS['en-IN'])[int(m.group(1)) - 1]}"
+
+
+def spoken_time(clock: str, lang: str) -> str:
+    """'12:00' as 'మధ్యాహ్నం 12 గంటలకు' / 'दोपहर 12 बजे' / '12 PM'. Text-to-speech turned '12:00 కు' into 'గంటలకు గంటలకు'."""
+    m = re.fullmatch(r"\s*(\d{1,2})[:.](\d{2})\s*", str(clock or ""))
+    if not m:
+        return str(clock)
+    h, mi = int(m.group(1)), int(m.group(2))
+    if h > 23 or mi > 59:
+        return str(clock)
+    h12 = h % 12 or 12
+    if lang == "te-IN":
+        part = "ఉదయం" if h < 12 else "మధ్యాహ్నం" if h < 16 else "సాయంత్రం" if h < 20 else "రాత్రి"
+        return f"{part} {h12} గంటలకు" if not mi else f"{part} {h12} గంటల {mi} నిమిషాలకు"
+    if lang == "hi-IN":
+        part = "सुबह" if h < 12 else "दोपहर" if h < 16 else "शाम" if h < 20 else "रात"
+        return f"{part} {h12} बजे" if not mi else f"{part} {h12} बजकर {mi} मिनट पर"
+    return f"{h12}{f':{mi:02d}' if mi else ''} {'AM' if h < 12 else 'PM'}"
+
+
 def meetings(lang: str) -> str:
     now = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
     up = sorted((m for m in store.list_meetings() if f"{m['date']} {m['time']}" >= now), key=lambda m: f"{m['date']} {m['time']}")
     if not up:
         return say("no_meeting", lang)
     m = up[0]
-    return say("meeting", lang, name=m["name"], date=m["date"], time=m["time"]) + (f" {_first(m['description'], 1)}" if m["description"] else "")
+    return say("meeting", lang, name=m["name"], date=spoken_date(m["date"], lang), time=spoken_time(m["time"], lang)) + (f" {_first(m['description'], 1)}" if m["description"] else "")
 
 
 def _notice_text(n: dict, lang: str) -> str:
@@ -177,6 +209,10 @@ def status(mobile: str, ref: str, lang: str) -> dict:
     ref = f"CH-{ref[2:]}" if ref.startswith("CH") and len(ref) > 2 else (f"CH-{ref}" if len(ref) == 6 else "")
     subs = store.list_submissions(mobile, limit=20) if mobile else []
     hit = next((s for s in subs if s["ref"] == ref), None) if ref else (subs[0] if subs else None)
+    if not hit and ref and not mobile:
+        # No caller number reached us (the phone platform did not pass it): the CH- reference alone works like a tracking
+        # number. The tool still needs the agent token, and the reply never reads out personal details.
+        hit = next((s for s in store.list_submissions(None, limit=REF_SCAN) if s["ref"] == ref), None)
     if not hit:
         return {"state": "NOT_FOUND", "speech": say("no_status", lang), "found": False}
     try:
