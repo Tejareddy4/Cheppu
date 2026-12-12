@@ -7,7 +7,7 @@ from pathlib import Path
 from app import config
 from app.config import PDF_DIR
 from app.graph.state import Conv
-from app.services import eligibility, evolution, i18n, store, whatsapp
+from app.services import cases, eligibility, evolution, i18n, store, whatsapp
 
 log = logging.getLogger("cheppu.submit")
 PERSONAL = {"applicant_name", "village", "mandal", "district"}  # built-in forms; uploaded forms mark fields "personal"
@@ -51,6 +51,7 @@ def submit(c: Conv) -> str:
     if not store.add_submission(key, c.lang, c.request_type, mobile, c.fields, c.letter.model_dump(), rt["office"], c.channel,
                                 member_id=c.member_id, pdf=src.read_bytes() if src.exists() else None, eligibility=eligibility.record(c)):
         return "already"
+    cases.open_case(key, c.request_type, c.fields, c.channel)
     if mobile:  # first time only, so repeats and "print" never add the same person twice
         mid = _save_member(c, mobile)
         if mid and mid != c.member_id:
@@ -63,5 +64,5 @@ def submit(c: Conv) -> str:
     # Copy the PDF now: a second letter in the same session overwrites <sid>.pdf.
     pdf = PDF_DIR / f"{c.id}-{c.request_type}.pdf"
     shutil.copyfile(src, pdf)
-    threading.Thread(target=_send, args=(key, mobile, pdf, rt["title"]), daemon=True).start()
+    threading.Thread(target=_send, args=(key, mobile, pdf, f"{rt['title']} · {store.ref(key)}"), daemon=True).start()
     return "sending"

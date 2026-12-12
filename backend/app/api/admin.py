@@ -7,10 +7,10 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import config
-from app.services import ai, auth, eligibility, notices, rag, store, templates
+from app.services import ai, auth, cases, eligibility, notices, office, rag, service_forms, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
@@ -143,10 +143,11 @@ def preview(tid: str, _: dict = Depends(auth.require_admin)):
 def submissions(mobile: str | None = None, _: dict = Depends(auth.require_admin)):
     from app.services.profiles import documents
 
-    rows = store.list_submissions(mobile.strip() if mobile else None)
-    titles = {k: v.get("title_en", k) for k, v in config.REQUEST_TYPES.items()}
+    """The newest requests, and every one still open however old it is (those are the overdue ones)."""
+    mobile = (mobile or "").strip() or None
+    rows = {r["id"]: r for r in [*store.list_submissions(mobile), *store.list_submissions(mobile, limit=1000, open_only=True)]}
+    rows = cases.view(sorted(rows.values(), key=lambda r: r["created_at"], reverse=True))
     for r in rows:
-        r["title"] = titles.get(r["request_type"], r["request_type"])
         r["documents"] = documents("en-IN", r["request_type"])  # the checklist to tick missing documents from
     return rows
 
@@ -167,30 +168,108 @@ class StatusIn(BaseModel):
 
 
 @router.put("/submissions/{key}/status")
-def submission_status(key: str, body: StatusIn, _: dict = Depends(auth.require_admin)):
+def submission_status(key: str, body: StatusIn, user: dict = Depends(auth.require_admin)):
     if body.status not in store.STATUSES:
         raise HTTPException(400, f"status must be one of {', '.join(store.STATUSES)}")
     if body.reason and body.reason not in store.REASONS:
         raise HTTPException(400, f"reason must be one of {', '.join(store.REASONS)}")
+    if body.status == "rejected" and not body.reason:
+        raise HTTPException(400, "Choose why it is rejected: the citizen is told the reason")
+    if body.status == "closed" and not body.note.strip():
+        raise HTTPException(400, "Write what was done before closing: the citizen sees this note")
     docs = [d.strip()[:200] for d in body.missing_docs if d.strip()][:20]
-    if not store.set_status(key, body.status, body.note.strip()[:300] or None, body.reason, docs):
+    if not cases.set_status(key, body.status, body.note.strip()[:300] or None, user.get("email") or "", body.reason, docs):
         raise HTTPException(404, "submission not found")
     return {"status": body.status, "note": body.note.strip()[:300], "reason": body.reason if body.status == "rejected" else None}
 
 
 @public.get("/track")
-def track(mobile: str, ref: str):
-    """Public: a citizen checks a request with their mobile and its CH- reference. Only status and form, no personal details."""
-    digits = "".join(ch for ch in mobile if ch.isdigit())[-10:]
-    ref = ref.strip().upper()
-    if len(digits) != 10 or not ref:
-        raise HTTPException(400, "mobile (10 digits) and reference are required")
-    hit = next((r for r in store.list_submissions(digits) if r["ref"] == ref), None)
+def track(mobile: str, ref: str = ""):
+    """Public: with mobile and CH- reference, the progress of that request. With the mobile alone, only how many requests there
+    are, when they were given and their status: anyone can type a number, so it never says what was asked for."""
+    digits, want = store.mobile10(mobile), cases.clean_ref(ref)
+    if not digits:
+        raise HTTPException(400, "Enter a 10-digit mobile number")
+    rows = store.list_submissions(digits)
+    if not want:
+        if not rows:
+            raise HTTPException(404, "no request found for this mobile")
+        return {"requests": [{"submitted_at": r["created_at"], "status": r["status"], "updated_at": r["status_at"]} for r in rows[:20]]}
+    hit = next((r for r in rows if r["ref"] == want), None)
     if not hit:
         raise HTTPException(404, "no request found for this mobile and reference")
-    title = config.REQUEST_TYPES.get(hit["request_type"], {}).get("title_en", hit["request_type"])
-    return {"ref": ref, "title": title, "office": hit["office"], "submitted_at": hit["created_at"], "status": hit["status"],
-            "note": hit["status_note"], "updated_at": hit["status_at"], "lang": hit["lang"]}
+    return cases.public_status(hit)
+
+
+# ---- grievance office: cases, departments, settings ---------------------------
+
+class CaseIn(BaseModel):
+    department: str | None = None
+    assignee: str | None = None
+    priority: str | None = None
+    due_at: float | None = Field(default=None, gt=0, lt=4102444800, allow_inf_nan=False)  # Unix seconds, before 2100
+    note: str = Field(default="", max_length=500)  # office only: the citizen never sees it
+
+
+@router.put("/submissions/{key}/case")
+def submission_case(key: str, body: CaseIn, user: dict = Depends(auth.require_admin)):
+    try:
+        cases.update(key, user.get("email") or "", **body.model_dump())
+    except KeyError as e:
+        raise HTTPException(404, "submission not found") from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return cases.view([store.get_submission(key)])[0]
+
+
+@router.get("/submissions/{key}/events")
+def submission_events(key: str, _: dict = Depends(auth.require_admin)):
+    return {"events": store.events(key)}
+
+
+class DepartmentIn(BaseModel):
+    key: str = Field(default="", max_length=60)
+    name: str = Field(max_length=120)
+    officer: str = Field(default="", max_length=120)
+    mobile: str = Field(default="", max_length=20)
+    days: int = Field(ge=1, le=365)
+    keywords: list[str] = Field(default=[], max_length=60)
+
+
+class DepartmentsIn(BaseModel):
+    departments: list[DepartmentIn] = Field(max_length=60)
+
+
+@router.get("/departments")
+def departments_list(_: dict = Depends(auth.require_admin)):
+    return {"departments": cases.departments()}
+
+
+@router.put("/departments")
+def departments_save(body: DepartmentsIn, _: dict = Depends(auth.require_admin)):
+    try:
+        return {"departments": cases.save_departments([d.model_dump() for d in body.departments])}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+class SettingsIn(BaseModel):
+    values: dict[str, str] = {}
+    key: str = Field(default="", max_length=300)
+
+
+@router.get("/settings")
+def settings_view(_: dict = Depends(auth.require_admin)):
+    return office.view()
+
+
+@router.put("/settings")
+def settings_save(body: SettingsIn, _: dict = Depends(auth.require_admin)):
+    try:
+        office.update(body.values, body.key)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return office.view()
 
 
 @router.get("/households/{mobile}")
@@ -404,6 +483,7 @@ def services_list(_: dict = Depends(auth.require_admin)):
         r = eligibility.rules(key) or {}
         out.append({"key": key, "title": rt["title_en"], "office": rt["office_en"], "about": eligibility.about(key, "en-IN"),
                     "limits": [{"key": k, "label": r["limit_labels"].get(k, k), "value": v} for k, v in eligibility.limits(key).items()],
+                    "form": service_forms.view(key),
                     "questions": [eligibility.view(key, q, "en-IN")["question"] for q in r.get("questions", [])],
                     "sources": r.get("sources", []), "verified_on": r.get("verified_on")})
     return {"services": out}
@@ -423,6 +503,42 @@ def service_limits(key: str, body: LimitsIn, _: dict = Depends(auth.require_admi
     out = eligibility.set_limits(key, body.limits)
     rag.sync_later()  # answers to free questions follow the new limits
     return {"limits": out}
+
+
+class ServiceFieldIn(BaseModel):
+    key: str = Field(default="", max_length=60)  # empty for a new question
+    label: str = Field(max_length=120)
+    question: str = Field(max_length=300)
+    kind: str = "free"
+    example: str = Field(default="", max_length=200)
+
+
+class ServiceFormIn(BaseModel):
+    fields: list[ServiceFieldIn] = Field(max_length=50)
+    office: str = Field(max_length=300)
+    documents: list[str] = Field(default=[], max_length=30)
+
+
+def _service(key: str) -> str:
+    if key not in config.REQUEST_TYPES or config.REQUEST_TYPES[key].get("template_id"):
+        raise HTTPException(404, "unknown service")
+    return key
+
+
+@router.put("/services/{key}/form")
+def service_form(key: str, body: ServiceFormIn, _: dict = Depends(auth.require_admin)):
+    """The questions a service asks, in order, with its office and documents."""
+    try:
+        return service_forms.save(_service(key), [f.model_dump() for f in body.fields], body.office, body.documents)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@router.delete("/services/{key}/form")
+def service_form_reset(key: str, _: dict = Depends(auth.require_admin)):
+    return service_forms.reset(_service(key))
 
 
 # ---- notices: notifications, orders, eligibility, grievance routes -----------

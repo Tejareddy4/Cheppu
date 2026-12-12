@@ -113,6 +113,21 @@ body{margin:0;background:#f3ece0}
 .adm-field{display:flex;flex-direction:column;gap:4px;font-weight:500}.adm-field input[type=file]{font-weight:400}
 .adm .adm-warn{background:#fdf1d8;color:#6b4700;margin:0}
 
+/* grievances, form setup and settings */
+.adm-wrap{flex-wrap:wrap}.adm-table code{white-space:nowrap}
+.adm-open>td{background:var(--bg);padding:16px}.adm-table tbody .adm-open:hover{background:none}
+.adm-case{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:24px;align-items:start}
+.adm-case h4{margin:0;font-size:15px}
+.adm-said{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:46ch;color:var(--ink-2)}
+.adm .adm-checks,.adm .adm-history{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.adm-checks li{padding-left:24px;position:relative}
+.adm-checks li::before{content:'✓';position:absolute;left:0;font-weight:700;color:#17663a}
+.adm-checks .no{font-weight:600}.adm-checks .no::before{content:'!';left:5px;color:#9e2a23}
+.adm-history li{border-left:2px solid var(--line);padding-left:12px;overflow-wrap:anywhere}.adm-history small{display:block;color:var(--ink-2)}
+.adm-order{display:flex;gap:2px}.adm .adm-order button{padding:4px 9px}
+.adm-fields input,.adm-fields textarea{min-width:140px;width:100%}.adm-fields textarea{min-width:230px}.adm-fields .adm-short{min-width:70px}.adm-fields select{min-width:130px}
+.adm-qr{background:#fff;padding:8px;border:1px solid var(--line)}
+
 @media(max-width:760px){
   .adm-shell{grid-template-columns:minmax(0,1fr)}
   .adm-side{z-index:30;height:auto;flex-direction:row;align-items:center;gap:0;overflow-x:auto;padding:0}

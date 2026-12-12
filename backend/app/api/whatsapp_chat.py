@@ -7,6 +7,7 @@ from collections import OrderedDict, defaultdict
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from pydantic import BaseModel
 
 from app import config
 from app.api.session import load_conv, turn
@@ -102,9 +103,12 @@ def _handle(msg: evolution.Inbound, sid: str) -> None:
 
 def _evo(fn, *a):
     if not evolution.enabled():
-        raise HTTPException(503, "EVOLUTION_API_URL and EVOLUTION_API_KEY are not configured")
+        raise HTTPException(503, "Enter the Evolution API address and key in /admin Settings first")
     try:
         return fn(*a)
+    except httpx.HTTPStatusError as e:
+        why = {401: "the API key is wrong", 403: "the API key is not allowed", 404: "the instance was not found"}.get(e.response.status_code, f"it answered {e.response.status_code}")
+        raise HTTPException(502, f"Evolution API error: {why}") from e
     except httpx.HTTPError as e:
         raise HTTPException(502, f"Evolution API error: {type(e).__name__}") from e
 
@@ -118,8 +122,21 @@ def connection(_: dict = Depends(auth.require_admin)):
 def link(_: dict = Depends(auth.require_admin)):
     """Create the instance if missing, register the webhook, return the QR (base64) or pairing code to link a phone."""
     if not (config.WHATSAPP_WEBHOOK_URL and config.WHATSAPP_WEBHOOK_SECRET):
-        raise HTTPException(503, "Set WHATSAPP_WEBHOOK_URL and WHATSAPP_WEBHOOK_SECRET first")
+        raise HTTPException(503, "Save the WhatsApp settings first: they set the webhook address")
     return _evo(evolution.link)
+
+
+class TestIn(BaseModel):
+    mobile: str
+
+
+@router.post("/connection/test")
+def test_message(body: TestIn, _: dict = Depends(auth.require_admin)):
+    to = store.mobile10(body.mobile)
+    if not to:
+        raise HTTPException(400, "Enter a 10-digit mobile number")
+    _evo(evolution.send_text, to, "Cheppu: WhatsApp is connected.")
+    return {"sent": True}
 
 
 @router.post("/connection/logout")

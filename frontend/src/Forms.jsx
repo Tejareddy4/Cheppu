@@ -56,6 +56,7 @@ function Fill({ id }) {
   const [form, setForm] = useState(null); // {form, labels} | false when it does not exist
   const [values, setValues] = useState({});
   const [record, setRecord] = useState('');
+  const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
   const [asking, setAsking] = useState(''); // the field being asked aloud, in the hands-free round
@@ -98,6 +99,7 @@ function Fill({ id }) {
     try {
       const r = await fillForm(record ? { record_id: record, values } : { form_id: id, values, lang });
       setRecord(r.record || '');
+      setRef(r.ref || '');
       const u = URL.createObjectURL(r.blob);
       setUrl(u);
       Object.assign(document.createElement('a'), { href: u, download: `${slug(title)}.pdf` }).click();
@@ -122,6 +124,7 @@ function Fill({ id }) {
             <button className="btn" disabled={busy || blank === fields.length}><Icon name="download" size={20} />{busy ? t('Writing the form…', 'ఫారం రాస్తోంది…') : t('Download the filled form', 'నింపిన ఫారం డౌన్‌లోడ్')}</button>
             {blank > 0 && <p>{blank} {t('left blank. Fill them by hand at the office.', 'ఖాళీగా ఉన్నాయి. కార్యాలయంలో చేతితో నింపండి.')}</p>}
           </div>
+          {ref && <p className="note" role="status">{t('Your reference', 'మీ రిఫరెన్స్')}: <b>{ref}</b>. <a href={`/track?ref=${ref}`}>{t('Track a request', 'అర్జీ స్థితి')}</a></p>}
           {url && <iframe className="pdf" src={url} title={t('Filled form', 'నింపిన ఫారం')} />}
         </form>
         <aside className="facts first">

@@ -65,7 +65,9 @@ def draft_template(c: Conv) -> Letter:
     lang = c.letter_lang or c.lang
     rt = i18n.rtype(lang, c.request_type)
     v = _vars(c, lang)
-    return Letter(subject=rt["subject"].format_map(v), body=rt["body"].format_map(v), readback=_readback(c), **_frame(c, lang))
+    # Answers to questions an admin added are not in the letter's text: list them under it.
+    added = [f"{f['label']}: {c.fields[k]}" for k, f in rt["fields"].items() if k.startswith("x_") and c.fields.get(k, "-") != "-"]
+    return Letter(subject=rt["subject"].format_map(v), body="\n\n".join([rt["body"].format_map(v), *(["\n".join(added)] if added else [])]), readback=_readback(c), **_frame(c, lang))
 
 
 class LLMDraft(BaseModel):

@@ -185,18 +185,6 @@ def get_verify(sid: str):
     return verify.safe_view(load_conv(sid).verification)
 
 
-@router.post("/{sid}/verify/probe")
-async def verify_probe(sid: str, file: UploadFile = File(...)):
-    """Auto-capture helper: is the camera seeing a document/card (not a human face)?"""
-    load_conv(sid)  # the session must exist; the probe itself needs no conversation state
-    raw = await file.read(4 * 1024 * 1024 + 1)
-    if len(raw) > 4 * 1024 * 1024:
-        raise HTTPException(413, "Image larger than 4 MB")
-    if not raw:
-        raise HTTPException(400, "No image received")
-    return verify.probe_document(raw)
-
-
 @router.post("/{sid}/verify/document")
 async def verify_document(sid: str, file: UploadFile = File(...)):
     """A photo of the citizen's ID (camera or upload). Verified, never stored; only the result is kept."""
