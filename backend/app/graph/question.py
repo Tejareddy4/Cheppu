@@ -22,7 +22,10 @@ def _numbered(lang: str, items: list[str]) -> str:
 
 
 def _type_choices(lang: str) -> list[dict]:
-    return [{"label": i18n.rtype(lang, key)["title"], "value": key} for key in offered()]
+    """The first screen is a short menu of services. Official PDF forms register as request types
+    too — citizens reach them by describing their problem (the classifier matches their keywords)
+    or through the forms and service pages — so they never crowd the picture cards."""
+    return [{"label": i18n.rtype(lang, key)["title"], "value": key} for key, rt in offered().items() if not rt.get("template_id")]
 
 
 def letter_lang_choices(lang: str) -> list[dict]:
