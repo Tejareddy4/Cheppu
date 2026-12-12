@@ -1,167 +1,112 @@
-import { useEffect, useMemo, useState } from 'react';
-import { listForms, listMeetings } from './api.js';
-import Toasts, { toast } from './components/Toasts.jsx';
+import { useEffect, useState } from 'react';
+import { askOffice, listMeetings, listNotices, listServices } from './api.js';
+import { MicButton, SpeakButton, speak } from './voice.jsx';
+import { MeetingCard, NoticeRow } from './pages.jsx';
+import { useSite } from './Site.jsx';
+import { toast } from './components/Toasts.jsx';
+import Icon from './components/Icon.jsx';
 
-/* Public homepage: everything a citizen needs without signing in — a short intro, upcoming/past
-   meetings and every government form the office has uploaded, grouped by the office that handles it.
-   The voice-first assistant lives at /kiosk; the guided form filler at /forms.
-
-   NOTE: date/time helpers are duplicated here on purpose. Importing them from Admin.jsx would drag
-   the whole admin bundle into the public homepage. */
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const prettyDate = (d) => { try { return new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return d; } };
-const prettyTime = (t) => {
-  const [h, m] = String(t || '').split(':').map(Number);
-  if (!Number.isFinite(h)) return t;
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  return `${h % 12 || 12}:${String(Number.isFinite(m) ? m : 0).padStart(2, '0')} ${ampm}`;
-};
-// "2026-12-15" -> { day: '15', month: 'Dec' } for the calendar badge on a meeting card.
-const badge = (d) => {
-  const dt = new Date(`${d}T00:00:00`);
-  return Number.isNaN(dt) ? { day: '–', month: '' } : { day: dt.getDate(), month: MONTHS[dt.getMonth()] };
-};
-
-function MeetingCard({ m, past }) {
-  const b = badge(m.date);
+// Ask anything, typed or spoken: the answer comes from the office's own documents and is read aloud when the question was spoken.
+function AskBar() {
+  const { lang, t } = useSite();
+  const [q, setQ] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const label = t('Ask about a service, a paper or an office', 'సేవ, పత్రం లేదా కార్యాలయం గురించి అడగండి');
+  const ask = async (text, aloud) => {
+    if (text.trim().length < 2) return;
+    setBusy(true); setAnswer('');
+    try {
+      const r = await askOffice(text.trim(), lang);
+      setAnswer(r.answer);
+      if (aloud) speak(r.answer, lang);
+    } catch (e) { toast.push(e.message); } finally { setBusy(false); }
+  };
   return (
-    <article className={`home-meeting${past ? ' past' : ''}`}>
-      <div className="home-badge" aria-hidden="true"><b>{b.day}</b><span>{b.month}</span></div>
-      <div className="home-meeting-main">
-        <h3>{m.name}</h3>
-        <p className="home-when">{prettyDate(m.date)} · {prettyTime(m.time)}{past ? ' · held' : ' · upcoming'}</p>
-        {m.description && <p className="home-desc">{m.description}</p>}
-        {!!m.agenda?.length && (
-          <details className="home-agenda">
-            <summary>Agenda ({m.agenda.length})</summary>
-            <ol>
-              {m.agenda.map((a, i) => (
-                <li key={i}><b>{a.name}</b>{a.description ? ` — ${a.description}` : ''}</li>
-              ))}
-            </ol>
-          </details>
-        )}
-      </div>
-    </article>
+    <div className="ask">
+      <form onSubmit={(e) => { e.preventDefault(); ask(q, false); }}>
+        <label className="sr-only" htmlFor="ask">{label}</label>
+        <input id="ask" value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} maxLength={600} />
+        <MicButton lang={lang} label={t('Ask by speaking', 'మాట్లాడి అడగండి')} onText={(x) => { setQ(x); ask(x, true); }} />
+        <button className="btn gold" disabled={busy || q.trim().length < 2}>{busy ? t('Looking…', 'వెతుకుతోంది…') : t('Ask', 'అడగండి')}</button>
+      </form>
+      <div aria-live="polite">{answer && <div className="answer"><p>{answer}</p><SpeakButton text={answer} lang={lang} label={t('Hear', 'వినండి')} /></div>}</div>
+    </div>
   );
 }
 
 export default function Home() {
-  const [forms, setForms] = useState(null);   // null = still loading
+  const { lang, t } = useSite();
+  const [services, setServices] = useState([]);
   const [meetings, setMeetings] = useState(null);
-  const [cat, setCat] = useState('All');      // the office filter chip
-
+  const [notices, setNotices] = useState([]);
+  useEffect(() => { document.title = 'చెప్పు · Cheppu'; }, []);
+  useEffect(() => { listServices(lang).then((r) => setServices(r.services)).catch((e) => toast.push(e.message)); }, [lang]);
   useEffect(() => {
-    listForms().then((r) => setForms(r.forms)).catch((e) => { setForms([]); toast.push('Could not load the forms: ' + e.message); });
-    listMeetings().then(setMeetings).catch((e) => { setMeetings({ upcoming: [], past: [] }); toast.push('Could not load the meetings: ' + e.message); });
+    listMeetings().then(setMeetings).catch(() => setMeetings({ upcoming: [], past: [] }));
+    listNotices().then((r) => setNotices(r.notices)).catch(() => {});
   }, []);
 
-  // Group the forms by the office that handles them; that office is the category chip.
-  const categories = useMemo(() => {
-    const counts = new Map();
-    for (const f of forms || []) {
-      const k = (f.office || '').trim() || 'Other offices';
-      counts.set(k, (counts.get(k) || 0) + 1);
-    }
-    return [['All', (forms || []).length], ...[...counts.entries()].sort(([a], [b]) => a.localeCompare(b))];
-  }, [forms]);
-  const shown = (forms || []).filter((f) => cat === 'All' || ((f.office || '').trim() || 'Other offices') === cat);
-
   return (
-    <div className="home">
-      <Toasts />
-      <header className="home-nav">
-        <a className="home-brand" href="/">Cheppu<span>portal</span></a>
-        <nav aria-label="Main">
-          <a className="home-link" href="/forms">Forms</a>
-          <a className="home-link" href="/admin">Admin</a>
-          <a className="home-cta" href="/kiosk">🎙 Speak to Cheppu</a>
-        </nav>
-      </header>
-
-      <main className="home-main">
-        <section className="home-hero">
-          <h1>Government office work,<br />explained in your language.</h1>
-          <p>
-            Speak about your problem in any of 11 Indian languages, answer a few questions and walk out
-            with a filled form or a ready letter. Browse the office's forms and meetings below — no account needed.
-          </p>
-          <div className="home-row">
-            <a className="home-btn" href="/kiosk">🎙 Start the voice assistant</a>
-            <a className="home-btn ghost" href="/forms">Fill a form instead</a>
+    <>
+      <section className="hero">
+        <div className="wrap hero-grid">
+          <div className="hero-panel">
+            <h1>
+              <span className="hero-word" lang="te">చెప్పు</span>
+              <span className="hero-line">{t('Say your problem. Cheppu writes the letter, fills the form and tells you which office to visit.',
+                'మీ సమస్య చెప్పండి. చెప్పు లేఖ రాస్తుంది, ఫారం నింపుతుంది, ఏ కార్యాలయానికి వెళ్లాలో చెబుతుంది.')}</span>
+            </h1>
+            <AskBar />
           </div>
-        </section>
+          <ul className="quick">
+            {[['/kiosk', 'mic', 'Start by speaking, in 11 languages', 'మాట్లాడి ప్రారంభించండి, 11 భాషల్లో'],
+              ['/services', 'check', 'Check if you are eligible', 'మీరు అర్హులో కాదో చూడండి'],
+              ['/forms', 'doc', 'Fill an official form', 'ప్రభుత్వ ఫారం నింపండి'],
+              ['/track', 'restart', 'See where your request is', 'మీ అర్జీ ఎక్కడ ఉందో చూడండి']].map(([href, icon, en, te]) => (
+                <li key={href}><a href={href}><Icon name={icon} size={26} />{t(en, te)}</a></li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
-        <section aria-labelledby="meetings-h">
-          <div className="home-section-head">
-            <h2 id="meetings-h">Meetings</h2>
-            {meetings && <span className="home-chip">{meetings.upcoming.length} upcoming</span>}
+      <section className="playbill section">
+        <div className="wrap">
+          <div className="sec-head"><h2>{t('What do you need?', 'మీకు ఏం కావాలి?')}</h2><a className="more" href="/services">{t('All services', 'అన్ని సేవలు')}</a></div>
+          <ol className="bill">
+            {services.map((s, i) => (
+              <li key={s.key}><a href={`/services/${s.key}`}><span className="bill-no" aria-hidden="true">{i + 1}</span><span><b>{s.title}</b><small>{s.about}</small></span></a></li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap two">
+          <div>
+            <div className="sec-head"><h2>{t('Village meetings', 'గ్రామ సమావేశాలు')}</h2><a className="more" href="/meetings">{t('All meetings', 'అన్నీ')}</a></div>
+            {meetings && !meetings.upcoming.length && <p className="empty">{t('No meeting is planned now.', 'ప్రస్తుతం సమావేశాలు లేవు.')}</p>}
+            <div className="stack">{meetings?.upcoming.slice(0, 3).map((m) => <MeetingCard key={m.id} m={m} />)}</div>
           </div>
-          {!meetings && <p className="home-empty">Loading meetings…</p>}
-          {meetings && (
-            <>
-              {!meetings.upcoming.length && <p className="home-empty">No meetings scheduled right now. Check back soon.</p>}
-              <div className="home-grid">
-                {meetings.upcoming.map((m) => <MeetingCard key={m.id} m={m} />)}
-              </div>
-              {!!meetings.past.length && (
-                <details className="home-past">
-                  <summary>Past meetings ({meetings.past.length})</summary>
-                  <div className="home-grid">
-                    {meetings.past.map((m) => <MeetingCard key={m.id} m={m} past />)}
-                  </div>
-                </details>
-              )}
-            </>
-          )}
-        </section>
-
-        <section aria-labelledby="forms-h">
-          <div className="home-section-head">
-            <h2 id="forms-h">Government forms</h2>
-            {forms && <span className="home-chip">{forms.length} ready to fill</span>}
+          <div>
+            <div className="sec-head"><h2>{t('Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు')}</h2><a className="more" href="/notices">{t('All notices', 'అన్నీ')}</a></div>
+            <div className="rows">{notices.slice(0, 4).map((n) => <NoticeRow key={n.id} n={n} />)}</div>
           </div>
-          {!!forms?.length && (
-            <div className="home-chips" role="tablist" aria-label="Filter forms by office">
-              {categories.map(([name, n]) => (
-                <button key={name} role="tab" aria-selected={cat === name}
-                        className={`home-chip${cat === name ? ' on' : ''}`} onClick={() => setCat(name)}>
-                  {name} ({n})
-                </button>
-              ))}
-            </div>
-          )}
-          {!forms && <p className="home-empty">Loading forms…</p>}
-          {forms && !forms.length && (
-            <p className="home-empty">No forms yet. The office uploads them in the <a href="/admin">admin portal</a>, and they appear here automatically.</p>
-          )}
-          {!!shown.length && (
-            <div className="home-grid">
-              {shown.map((f) => (
-                <article className="home-form" key={f.id}>
-                  <h3>{f.title}</h3>
-                  <p className="home-desc">
-                    {f.office ? `Handled by: ${f.office}. ` : ''}
-                    {f.documents?.length ? `Attach: ${f.documents.join(', ')}. ` : ''}
-                    {f.fields.length} question{f.fields.length === 1 ? '' : 's'} to answer.
-                  </p>
-                  <div className="home-row">
-                    <a className="home-btn small" href="/forms">Fill this form</a>
-                    <span className="home-lang">{f.form_lang || 'en-IN'}</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-          {forms && !!forms.length && !shown.length && <p className="home-empty">No forms in this category.</p>}
-        </section>
-      </main>
+        </div>
+      </section>
 
-      <footer className="home-foot">
-        <p>Cheppu — a voice-first letter writer for rural citizens. Office and document details are samples; verify them before real use.</p>
-        <p><a href="/kiosk">Voice assistant</a> · <a href="/forms">Forms</a> · <a href="/admin">Office admin</a></p>
-      </footer>
-    </div>
+      <section className="helplines">
+        <div className="wrap">
+          <h2>{t('Give a grievance in person at Prajavani', 'ప్రజావాణిలో నేరుగా అర్జీ ఇవ్వండి')}</h2>
+          <ul>
+            <li><b>{t('Monday', 'సోమవారం')}</b><span>{t('Mandal office, MPDO', 'మండల కార్యాలయం, MPDO')}</span></li>
+            <li><b>{t('Monday', 'సోమవారం')}</b><span>{t('Revenue division office, RDO', 'రెవెన్యూ డివిజన్ కార్యాలయం, RDO')}</span></li>
+            <li><b>{t('Monday', 'సోమవారం')}</b><span>{t("District office, Collector", 'జిల్లా కార్యాలయం, కలెక్టర్')}</span></li>
+            <li><b>{t('Tue, Fri', 'మంగళ, శుక్ర')}</b><span>{t('State, Praja Bhavan, Hyderabad', 'రాష్ట్రం, ప్రజా భవన్, హైదరాబాద్')}</span></li>
+          </ul>
+          <p className="row"><a className="btn gold" href="/services/grievance">{t('Write the grievance letter', 'అర్జీ రాయండి')}</a><a className="more" href="https://prajavani.cgg.gov.in/" target="_blank" rel="noreferrer">{t('Check its status on the Prajavani site', 'ప్రజావాణి సైట్‌లో స్థితి చూడండి')}</a></p>
+        </div>
+      </section>
+    </>
   );
 }

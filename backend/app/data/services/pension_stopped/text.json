@@ -1,0 +1,737 @@
+{
+ "te-IN": {
+  "title": "పెన్షన్ ఆగిపోవడం",
+  "about": "ఇప్పటికే పెన్షన్ మంజూరై, డబ్బులు రావడం ఆగిపోయిన వారికి.",
+  "keywords": [
+   "పెన్షన్",
+   "పింఛన్",
+   "పింఛను",
+   "పెన్షను",
+   "pension",
+   "pinchan",
+   "ఆసరా",
+   "aasara",
+   "వృద్ధాప్య",
+   "వితంతు",
+   "వికలాంగ"
+  ],
+  "office": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం (SAMPLE - verify before use)",
+  "documents": [
+   "పెన్షన్ కార్డు / మంజూరు పత్రం ప్రతి (SAMPLE - verify before use)",
+   "పెన్షన్ పొందే వారి గుర్తింపు కార్డు ప్రతి (SAMPLE - verify before use)",
+   "బ్యాంకు / పోస్టాఫీసు పాస్‌బుక్ మొదటి పేజీ ప్రతి (SAMPLE - verify before use)"
+  ],
+  "subject": "{beneficiary_name} గారి పెన్షన్ {since_when} రాకపోవడం గురించి",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {relation_phrase}{beneficiary_name} గారికి {since_when} పెన్షన్ రావడం లేదు.\n\nసమస్య వివరాలు: {description}\n\nకావున, తమరు దయచేసి ఈ విషయం విచారించి, ఆగిపోయిన పెన్షన్‌ను మళ్ళీ అందేలా తగిన చర్యలు తీసుకోవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "beneficiary_name": {
+    "label": "పెన్షన్ పొందే వారి పేరు",
+    "question": "పెన్షన్ ఎవరికి రావాలి? వారి పేరు చెప్పండి.",
+    "example": "లక్ష్మమ్మ"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "మీ ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మీ మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "మీ జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   },
+   "since_when": {
+    "label": "ఎప్పటి నుంచి",
+    "question": "పెన్షన్ ఎప్పటి నుంచి రావడం లేదు?",
+    "example": "రెండు నెలల నుంచి"
+   },
+   "description": {
+    "label": "వివరాలు",
+    "question": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?",
+    "example": "బ్యాంకులో డబ్బులు జమ కావడం లేదు"
+   },
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "पेंशन बंद होना",
+  "about": "जिनकी पेंशन मंज़ूर है पर पैसे आना बंद हो गया है।",
+  "keywords": [
+   "पेंशन",
+   "पेन्शन",
+   "पिंशन",
+   "pension",
+   "penshan",
+   "वृद्धावस्था",
+   "बुढ़ापा",
+   "विधवा",
+   "विकलांग",
+   "दिव्यांग",
+   "budhapa",
+   "vidhwa",
+   "महीने के पैसे"
+  ],
+  "office": "खंड विकास अधिकारी (BDO), खंड विकास कार्यालय (SAMPLE - verify before use)",
+  "documents": [
+   "पेंशन कार्ड / स्वीकृति पत्र की प्रति (SAMPLE - verify before use)",
+   "पेंशन पाने वाले के पहचान पत्र की प्रति (SAMPLE - verify before use)",
+   "बैंक / डाकघर पासबुक के पहले पन्ने की प्रति (SAMPLE - verify before use)"
+  ],
+  "subject": "श्री/श्रीमती {beneficiary_name} की पेंशन {since_when} न मिलने के संबंध में",
+  "body": "मैं {applicant_name}, ग्राम {village}, ब्लॉक {mandal}, ज़िला {district} का/की निवासी हूँ। {relation_phrase}{beneficiary_name} को {since_when} पेंशन नहीं मिल रही है।\n\nसमस्या का विवरण: {description}\n\nअतः आपसे विनम्र निवेदन है कि कृपया इस मामले की जाँच करके रुकी हुई पेंशन दोबारा दिलाने हेतु उचित कार्रवाई करने की कृपा करें।",
+  "fields": {
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "beneficiary_name": {
+    "label": "पेंशन पाने वाले का नाम",
+    "question": "पेंशन किसको मिलनी चाहिए? उनका नाम बताइए।",
+    "example": "कमला देवी"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "अपने गाँव का नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "अपने ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "अपने ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   },
+   "since_when": {
+    "label": "कब से",
+    "question": "पेंशन कब से नहीं मिल रही है?",
+    "example": "दो महीने से"
+   },
+   "description": {
+    "label": "विवरण",
+    "question": "समस्या के बारे में और कुछ बताना चाहते हैं?",
+    "example": "बैंक में पैसे नहीं आ रहे हैं"
+   },
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "Pension stopped",
+  "about": "For people whose pension was sanctioned but the money has stopped coming.",
+  "keywords": [
+   "pension",
+   "pinchan",
+   "old age",
+   "widow",
+   "disability",
+   "aasara",
+   "monthly money",
+   "pension money",
+   "pension stopped",
+   "not getting pension"
+  ],
+  "office": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office (SAMPLE - verify before use)",
+  "documents": [
+   "Copy of pension card / sanction letter (SAMPLE - verify before use)",
+   "Copy of the pensioner's identity card (SAMPLE - verify before use)",
+   "Copy of first page of bank / post office passbook (SAMPLE - verify before use)"
+  ],
+  "subject": "Regarding non-receipt of pension of {beneficiary_name} {since_when}",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. I am writing about {relation_phrase}{beneficiary_name}, who has not received the pension {since_when}.\n\nDetails of the problem: {description}\n\nTherefore, I humbly request you to kindly look into this matter and take suitable action so that the stopped pension is paid again.",
+  "fields": {
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "beneficiary_name": {
+    "label": "Pensioner's name",
+    "question": "Who should get the pension? Tell me their name.",
+    "example": "Lakshmi"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of your village.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of your mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of your district.",
+    "example": "Rangareddy"
+   },
+   "since_when": {
+    "label": "Since when",
+    "question": "Since when has the pension not come?",
+    "example": "for two months"
+   },
+   "description": {
+    "label": "Details",
+    "question": "Do you want to say anything more about the problem?",
+    "example": "Money is not coming into the bank account"
+   },
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "ta-IN": {
+  "title": "பென்ஷன் நின்னுபோனது",
+  "keywords": [
+   "பென்ஷன்",
+   "பென்சன்",
+   "ஓய்வூதியம்",
+   "உதவித்தொகை",
+   "முதியோர்",
+   "விதவை",
+   "மாற்றுத்திறனாளி",
+   "pension",
+   "penshan",
+   "oyvoothiyam",
+   "ஊனமுற்றோர்",
+   "மாச பணம்"
+  ],
+  "office": "வட்டார வளர்ச்சி அலுவலர் (BDO), ஊராட்சி ஒன்றிய அலுவலகம் (SAMPLE - verify before use)",
+  "documents": [
+   "ஓய்வூதிய அட்டை / அனுமதி ஆணை நகல் (SAMPLE - verify before use)",
+   "ஓய்வூதியம் பெறுபவரின் அடையாள அட்டை நகல் (SAMPLE - verify before use)",
+   "வங்கி / அஞ்சலக கணக்குப் புத்தகத்தின் முதல் பக்க நகல் (SAMPLE - verify before use)"
+  ],
+  "subject": "திரு/திருமதி {beneficiary_name} அவர்களுக்கு {since_when} ஓய்வூதியம் வராதது தொடர்பாக",
+  "body": "நான் {applicant_name}, {village} கிராமம், {mandal} வட்டம், {district} மாவட்டத்தில் வசித்து வருகிறேன். {relation_phrase}{beneficiary_name} அவர்களுக்கு {since_when} ஓய்வூதியம் வரவில்லை.\n\nபிரச்சனையின் விவரம்: {description}\n\nஎனவே, தாங்கள் இந்த விஷயத்தை விசாரித்து, நிறுத்தப்பட்ட ஓய்வூதியம் மீண்டும் கிடைக்கத் தக்க நடவடிக்கை எடுக்குமாறு பணிவுடன் கேட்டுக்கொள்கிறேன்.",
+  "fields": {
+   "applicant_name": {
+    "label": "உங்க பேர்",
+    "question": "உங்க முழு பேரை சொல்லுங்க.",
+    "example": "முருகன்"
+   },
+   "beneficiary_name": {
+    "label": "பென்ஷன் வாங்குறவங்க பேர்",
+    "question": "பென்ஷன் யாருக்கு வரணும்? அவங்க பேரை சொல்லுங்க.",
+    "example": "வள்ளியம்மாள்"
+   },
+   "village": {
+    "label": "ஊர்",
+    "question": "உங்க ஊர் பேரை சொல்லுங்க.",
+    "example": "கீழப்பட்டி"
+   },
+   "mandal": {
+    "label": "தாலுகா / ஒன்றியம்",
+    "question": "உங்க தாலுகா பேரை சொல்லுங்க.",
+    "example": "திருமங்கலம்"
+   },
+   "district": {
+    "label": "மாவட்டம்",
+    "question": "உங்க மாவட்டம் பேரை சொல்லுங்க.",
+    "example": "மதுரை"
+   },
+   "since_when": {
+    "label": "எப்போலேர்ந்து",
+    "question": "பென்ஷன் எப்போலேர்ந்து வரல?",
+    "example": "ரெண்டு மாசமா"
+   },
+   "description": {
+    "label": "விவரம்",
+    "question": "பிரச்சனை பத்தி இன்னும் ஏதாவது சொல்லணுமா?",
+    "example": "பேங்க்ல பணம் வரவு ஆகல"
+   },
+   "mobile": {
+    "label": "மொபைல் எண்",
+    "question": "முதலில், உங்கள் பத்து இலக்க மொபைல் எண்ணைச் சொல்லுங்கள். கடிதத்தை வாட்ஸ்அப்பிலும் அனுப்புவோம்.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "kn-IN": {
+  "title": "ಪಿಂಚಣಿ ನಿಂತಿರುವುದು",
+  "keywords": [
+   "ಪಿಂಚಣಿ",
+   "ಪೆನ್ಷನ್",
+   "ಪೆನ್ಶನ್",
+   "pension",
+   "pinchani",
+   "ವೃದ್ಧಾಪ್ಯ",
+   "ವಿಧವಾ",
+   "ಅಂಗವಿಕಲ",
+   "ಸಂಧ್ಯಾ ಸುರಕ್ಷಾ",
+   "ಮಾಸಾಶನ",
+   "masashana"
+  ],
+  "office": "ತಾಲೂಕು ಪಂಚಾಯತ್ ಕಾರ್ಯನಿರ್ವಾಹಕ ಅಧಿಕಾರಿ (EO), ತಾಲೂಕು ಪಂಚಾಯತ್ ಕಚೇರಿ (SAMPLE - verify before use)",
+  "documents": [
+   "ಪಿಂಚಣಿ ಕಾರ್ಡ್ / ಮಂಜೂರಾತಿ ಪತ್ರದ ಪ್ರತಿ (SAMPLE - verify before use)",
+   "ಪಿಂಚಣಿ ಪಡೆಯುವವರ ಗುರುತಿನ ಚೀಟಿಯ ಪ್ರತಿ (SAMPLE - verify before use)",
+   "ಬ್ಯಾಂಕ್ / ಅಂಚೆ ಕಚೇರಿ ಪಾಸ್‌ಬುಕ್ ಮೊದಲ ಪುಟದ ಪ್ರತಿ (SAMPLE - verify before use)"
+  ],
+  "subject": "ಶ್ರೀ/ಶ್ರೀಮತಿ {beneficiary_name} ಅವರಿಗೆ {since_when} ಪಿಂಚಣಿ ಬಾರದಿರುವ ಬಗ್ಗೆ",
+  "body": "ನಾನು {applicant_name}, {village} ಗ್ರಾಮ, {mandal} ತಾಲೂಕು, {district} ಜಿಲ್ಲೆಯ ನಿವಾಸಿ. {relation_phrase}{beneficiary_name} ಅವರಿಗೆ {since_when} ಪಿಂಚಣಿ ಬರುತ್ತಿಲ್ಲ.\n\nಸಮಸ್ಯೆಯ ವಿವರ: {description}\n\nಆದ್ದರಿಂದ, ತಾವು ದಯವಿಟ್ಟು ಈ ವಿಷಯವನ್ನು ಪರಿಶೀಲಿಸಿ, ನಿಂತುಹೋದ ಪಿಂಚಣಿ ಮತ್ತೆ ದೊರೆಯುವಂತೆ ಸೂಕ್ತ ಕ್ರಮ ಕೈಗೊಳ್ಳಬೇಕೆಂದು ವಿನಮ್ರವಾಗಿ ಕೋರುತ್ತೇನೆ.",
+  "fields": {
+   "applicant_name": {
+    "label": "ನಿಮ್ಮ ಹೆಸರು",
+    "question": "ನಿಮ್ಮ ಪೂರ್ತಿ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಬಸವರಾಜ"
+   },
+   "beneficiary_name": {
+    "label": "ಪಿಂಚಣಿ ಪಡೆಯುವವರ ಹೆಸರು",
+    "question": "ಪಿಂಚಣಿ ಯಾರಿಗೆ ಬರಬೇಕು? ಅವರ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಗೌರಮ್ಮ"
+   },
+   "village": {
+    "label": "ಗ್ರಾಮ",
+    "question": "ನಿಮ್ಮ ಊರಿನ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಹೊಸಹಳ್ಳಿ"
+   },
+   "mandal": {
+    "label": "ತಾಲೂಕು",
+    "question": "ನಿಮ್ಮ ತಾಲೂಕಿನ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಚನ್ನಪಟ್ಟಣ"
+   },
+   "district": {
+    "label": "ಜಿಲ್ಲೆ",
+    "question": "ನಿಮ್ಮ ಜಿಲ್ಲೆಯ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ರಾಮನಗರ"
+   },
+   "since_when": {
+    "label": "ಯಾವಾಗಿನಿಂದ",
+    "question": "ಪಿಂಚಣಿ ಯಾವಾಗಿನಿಂದ ಬರುತ್ತಿಲ್ಲ?",
+    "example": "ಎರಡು ತಿಂಗಳಿಂದ"
+   },
+   "description": {
+    "label": "ವಿವರ",
+    "question": "ಸಮಸ್ಯೆ ಬಗ್ಗೆ ಇನ್ನೇನಾದರೂ ಹೇಳಬೇಕಾ?",
+    "example": "ಬ್ಯಾಂಕ್‌ಗೆ ಹಣ ಜಮೆ ಆಗುತ್ತಿಲ್ಲ"
+   },
+   "mobile": {
+    "label": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "question": "ಮೊದಲು, ನಿಮ್ಮ ಹತ್ತು ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಹೇಳಿ. ಪತ್ರವನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲೂ ಕಳುಹಿಸುತ್ತೇವೆ.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "ml-IN": {
+  "title": "പെൻഷൻ നിന്നുപോയത്",
+  "keywords": [
+   "പെൻഷൻ",
+   "ക്ഷേമ പെൻഷൻ",
+   "pension",
+   "penshan",
+   "വാർദ്ധക്യ",
+   "വിധവ",
+   "ഭിന്നശേഷി",
+   "വികലാംഗ",
+   "ക്ഷേമനിധി",
+   "മാസ പണം"
+  ],
+  "office": "ബ്ലോക്ക് ഡെവലപ്മെന്റ് ഓഫീസർ (BDO), ബ്ലോക്ക് പഞ്ചായത്ത് ഓഫീസ് (SAMPLE - verify before use)",
+  "documents": [
+   "പെൻഷൻ കാർഡ് / അനുമതി ഉത്തരവിന്റെ പകർപ്പ് (SAMPLE - verify before use)",
+   "പെൻഷൻ ലഭിക്കേണ്ടയാളുടെ തിരിച്ചറിയൽ കാർഡിന്റെ പകർപ്പ് (SAMPLE - verify before use)",
+   "ബാങ്ക് / പോസ്റ്റ് ഓഫീസ് പാസ്ബുക്കിന്റെ ആദ്യ പേജിന്റെ പകർപ്പ് (SAMPLE - verify before use)"
+  ],
+  "subject": "ശ്രീ/ശ്രീമതി {beneficiary_name} ന് {since_when} പെൻഷൻ ലഭിക്കാത്തത് സംബന്ധിച്ച്",
+  "body": "ഞാൻ {applicant_name}, {village} വില്ലേജ്, {mandal} താലൂക്ക്, {district} ജില്ലയിലെ താമസക്കാരനാണ്/താമസക്കാരിയാണ്. {relation_phrase}{beneficiary_name} ന് {since_when} പെൻഷൻ ലഭിക്കുന്നില്ല.\n\nപ്രശ്നത്തിന്റെ വിവരങ്ങൾ: {description}\n\nആയതിനാൽ, ഈ വിഷയം അന്വേഷിച്ച്, നിർത്തിവെച്ച പെൻഷൻ വീണ്ടും ലഭ്യമാക്കാൻ ഉചിതമായ നടപടി സ്വീകരിക്കണമെന്ന് വിനയപൂർവ്വം അപേക്ഷിക്കുന്നു.",
+  "fields": {
+   "applicant_name": {
+    "label": "നിങ്ങളുടെ പേര്",
+    "question": "നിങ്ങളുടെ മുഴുവൻ പേര് പറയൂ.",
+    "example": "രാജൻ"
+   },
+   "beneficiary_name": {
+    "label": "പെൻഷൻ കിട്ടേണ്ടയാളുടെ പേര്",
+    "question": "പെൻഷൻ ആർക്കാണ് കിട്ടേണ്ടത്? അവരുടെ പേര് പറയൂ.",
+    "example": "കമലാക്ഷി"
+   },
+   "village": {
+    "label": "വില്ലേജ്",
+    "question": "നിങ്ങളുടെ വില്ലേജിന്റെ പേര് പറയൂ.",
+    "example": "പുതുക്കാട്"
+   },
+   "mandal": {
+    "label": "താലൂക്ക്",
+    "question": "നിങ്ങളുടെ താലൂക്കിന്റെ പേര് പറയൂ.",
+    "example": "മുകുന്ദപുരം"
+   },
+   "district": {
+    "label": "ജില്ല",
+    "question": "നിങ്ങളുടെ ജില്ലയുടെ പേര് പറയൂ.",
+    "example": "തൃശ്ശൂർ"
+   },
+   "since_when": {
+    "label": "എപ്പോൾ മുതൽ",
+    "question": "പെൻഷൻ എപ്പോൾ മുതലാണ് കിട്ടാത്തത്?",
+    "example": "രണ്ട് മാസമായി"
+   },
+   "description": {
+    "label": "വിവരങ്ങൾ",
+    "question": "പ്രശ്നത്തെക്കുറിച്ച് ഇനിയും എന്തെങ്കിലും പറയാനുണ്ടോ?",
+    "example": "ബാങ്കിൽ പണം വരുന്നില്ല"
+   },
+   "mobile": {
+    "label": "മൊബൈൽ നമ്പർ",
+    "question": "ആദ്യം, നിങ്ങളുടെ പത്ത് അക്ക മൊബൈൽ നമ്പർ പറയൂ. കത്ത് വാട്സാപ്പിലും അയയ്ക്കാം.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "mr-IN": {
+  "title": "पेन्शन बंद होणे",
+  "keywords": [
+   "पेन्शन",
+   "पेंशन",
+   "निवृत्तीवेतन",
+   "pension",
+   "penshan",
+   "वृद्धापकाळ",
+   "विधवा",
+   "अपंग",
+   "दिव्यांग",
+   "संजय गांधी",
+   "श्रावणबाळ",
+   "निराधार"
+  ],
+  "office": "गटविकास अधिकारी (BDO), पंचायत समिती कार्यालय (SAMPLE - verify before use)",
+  "documents": [
+   "पेन्शन कार्ड / मंजुरी पत्राची प्रत (SAMPLE - verify before use)",
+   "पेन्शन मिळणाऱ्या व्यक्तीच्या ओळखपत्राची प्रत (SAMPLE - verify before use)",
+   "बँक / पोस्ट पासबुकच्या पहिल्या पानाची प्रत (SAMPLE - verify before use)"
+  ],
+  "subject": "श्री/श्रीमती {beneficiary_name} यांना {since_when} पेन्शन न मिळण्याबाबत",
+  "body": "मी {applicant_name}, मु. {village}, ता. {mandal}, जि. {district} येथील रहिवासी आहे. {relation_phrase}{beneficiary_name} यांना {since_when} पेन्शन मिळत नाही.\n\nसमस्येचा तपशील: {description}\n\nतरी, आपण कृपया या प्रकरणाची चौकशी करून बंद झालेली पेन्शन पुन्हा मिळावी यासाठी योग्य ती कार्यवाही करावी, ही नम्र विनंती.",
+  "fields": {
+   "applicant_name": {
+    "label": "तुमचं नाव",
+    "question": "तुमचं पूर्ण नाव सांगा.",
+    "example": "गणपत"
+   },
+   "beneficiary_name": {
+    "label": "पेन्शन मिळणाऱ्याचं नाव",
+    "question": "पेन्शन कोणाला मिळायला हवी? त्यांचं नाव सांगा.",
+    "example": "सखुबाई"
+   },
+   "village": {
+    "label": "गाव",
+    "question": "तुमच्या गावाचं नाव सांगा.",
+    "example": "वडगाव"
+   },
+   "mandal": {
+    "label": "तालुका",
+    "question": "तुमच्या तालुक्याचं नाव सांगा.",
+    "example": "हवेली"
+   },
+   "district": {
+    "label": "जिल्हा",
+    "question": "तुमच्या जिल्ह्याचं नाव सांगा.",
+    "example": "पुणे"
+   },
+   "since_when": {
+    "label": "कधीपासून",
+    "question": "पेन्शन कधीपासून मिळत नाही?",
+    "example": "दोन महिन्यांपासून"
+   },
+   "description": {
+    "label": "तपशील",
+    "question": "अडचणीबद्दल आणखी काही सांगायचं आहे का?",
+    "example": "बँकेत पैसे जमा होत नाहीत"
+   },
+   "mobile": {
+    "label": "मोबाईल नंबर",
+    "question": "आधी, तुमचा दहा अंकी मोबाईल नंबर सांगा. पत्र व्हॉट्सॲपवरही पाठवू.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "gu-IN": {
+  "title": "પેન્શન બંધ થવું",
+  "keywords": [
+   "પેન્શન",
+   "પેંશન",
+   "સહાય",
+   "pension",
+   "penshan",
+   "વૃદ્ધ",
+   "વૃદ્ધાવસ્થા",
+   "વિધવા",
+   "ગંગાસ્વરૂપા",
+   "દિવ્યાંગ",
+   "વિકલાંગ",
+   "મહિનાના પૈસા"
+  ],
+  "office": "તાલુકા વિકાસ અધિકારી (TDO), તાલુકા પંચાયત કચેરી (SAMPLE - verify before use)",
+  "documents": [
+   "પેન્શન કાર્ડ / મંજૂરી પત્રની નકલ (SAMPLE - verify before use)",
+   "પેન્શન મેળવનારના ઓળખપત્રની નકલ (SAMPLE - verify before use)",
+   "બેંક / પોસ્ટ ઓફિસ પાસબુકના પહેલા પાનાની નકલ (SAMPLE - verify before use)"
+  ],
+  "subject": "શ્રી/શ્રીમતી {beneficiary_name} ને {since_when} પેન્શન ન મળવા બાબત",
+  "body": "હું {applicant_name}, મુ. {village}, તા. {mandal}, જિ. {district} નો/ની રહેવાસી છું. {relation_phrase}{beneficiary_name} ને {since_when} પેન્શન મળતું નથી.\n\nસમસ્યાની વિગત: {description}\n\nતો, આપને નમ્ર વિનંતી છે કે આ બાબતની તપાસ કરીને બંધ થયેલું પેન્શન ફરીથી મળે તે માટે યોગ્ય કાર્યવાહી કરવા કૃપા કરશો.",
+  "fields": {
+   "applicant_name": {
+    "label": "તમારું નામ",
+    "question": "તમારું પૂરું નામ કહો.",
+    "example": "રમેશભાઈ"
+   },
+   "beneficiary_name": {
+    "label": "પેન્શન મેળવનારનું નામ",
+    "question": "પેન્શન કોને મળવું જોઈએ? એમનું નામ કહો.",
+    "example": "શાંતાબેન"
+   },
+   "village": {
+    "label": "ગામ",
+    "question": "તમારા ગામનું નામ કહો.",
+    "example": "રામપુરા"
+   },
+   "mandal": {
+    "label": "તાલુકો",
+    "question": "તમારા તાલુકાનું નામ કહો.",
+    "example": "સાણંદ"
+   },
+   "district": {
+    "label": "જિલ્લો",
+    "question": "તમારા જિલ્લાનું નામ કહો.",
+    "example": "અમદાવાદ"
+   },
+   "since_when": {
+    "label": "ક્યારથી",
+    "question": "પેન્શન ક્યારથી નથી મળતું?",
+    "example": "બે મહિનાથી"
+   },
+   "description": {
+    "label": "વિગત",
+    "question": "તકલીફ વિશે બીજું કંઈ કહેવું છે?",
+    "example": "બેંકમાં પૈસા જમા નથી થતા"
+   },
+   "mobile": {
+    "label": "મોબાઇલ નંબર",
+    "question": "પહેલા, તમારો દસ અંકનો મોબાઇલ નંબર કહો. પત્ર વોટ્સએપ પર પણ મોકલીશું.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "bn-IN": {
+  "title": "পেনশন / ভাতা বন্ধ হওয়া",
+  "keywords": [
+   "পেনশন",
+   "পেনসন",
+   "ভাতা",
+   "pension",
+   "bhata",
+   "বার্ধক্য",
+   "বয়স্ক",
+   "বিধবা",
+   "প্রতিবন্ধী",
+   "জয় বাংলা",
+   "মাসের টাকা",
+   "বার্ধক্য ভাতা"
+  ],
+  "office": "সমষ্টি উন্নয়ন আধিকারিক (BDO), ব্লক অফিস (SAMPLE - verify before use)",
+  "documents": [
+   "পেনশন কার্ড / মঞ্জুরি পত্রের প্রতিলিপি (SAMPLE - verify before use)",
+   "পেনশন প্রাপকের পরিচয়পত্রের প্রতিলিপি (SAMPLE - verify before use)",
+   "ব্যাঙ্ক / পোস্ট অফিস পাসবইয়ের প্রথম পাতার প্রতিলিপি (SAMPLE - verify before use)"
+  ],
+  "subject": "শ্রী/শ্রীমতী {beneficiary_name} এর {since_when} পেনশন না পাওয়া প্রসঙ্গে",
+  "body": "আমি {applicant_name}, গ্রাম {village}, ব্লক {mandal}, জেলা {district} এর বাসিন্দা। {relation_phrase}{beneficiary_name} {since_when} পেনশন পাচ্ছেন না।\n\nসমস্যার বিবরণ: {description}\n\nঅতএব, আপনার কাছে বিনীত অনুরোধ, অনুগ্রহ করে বিষয়টি তদন্ত করে বন্ধ হয়ে যাওয়া পেনশন পুনরায় চালু করার জন্য উপযুক্ত ব্যবস্থা গ্রহণ করবেন।",
+  "fields": {
+   "applicant_name": {
+    "label": "আপনার নাম",
+    "question": "আপনার পুরো নাম বলুন।",
+    "example": "গোপাল মণ্ডল"
+   },
+   "beneficiary_name": {
+    "label": "পেনশন প্রাপকের নাম",
+    "question": "পেনশন কার পাওয়ার কথা? ওঁর নাম বলুন।",
+    "example": "সরলা মণ্ডল"
+   },
+   "village": {
+    "label": "গ্রাম",
+    "question": "আপনার গ্রামের নাম বলুন।",
+    "example": "রামনগর"
+   },
+   "mandal": {
+    "label": "ব্লক",
+    "question": "আপনার ব্লকের নাম বলুন।",
+    "example": "শান্তিপুর"
+   },
+   "district": {
+    "label": "জেলা",
+    "question": "আপনার জেলার নাম বলুন।",
+    "example": "নদিয়া"
+   },
+   "since_when": {
+    "label": "কবে থেকে",
+    "question": "পেনশন কবে থেকে আসছে না?",
+    "example": "দুই মাস ধরে"
+   },
+   "description": {
+    "label": "বিবরণ",
+    "question": "সমস্যা নিয়ে আর কিছু বলতে চান?",
+    "example": "ব্যাঙ্কে টাকা ঢুকছে না"
+   },
+   "mobile": {
+    "label": "মোবাইল নম্বর",
+    "question": "প্রথমে, আপনার দশ সংখ্যার মোবাইল নম্বর বলুন। চিঠিটি হোয়াটসঅ্যাপেও পাঠাব।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "od-IN": {
+  "title": "ପେନସନ୍ / ଭତ୍ତା ବନ୍ଦ ହେବା",
+  "keywords": [
+   "ପେନସନ",
+   "ପେନସନ୍",
+   "ପେନ୍‌ସନ୍",
+   "ଭତ୍ତା",
+   "pension",
+   "bhatta",
+   "ବାର୍ଦ୍ଧକ୍ୟ",
+   "ବିଧବା",
+   "ଭିନ୍ନକ୍ଷମ",
+   "ମଧୁବାବୁ",
+   "madhubabu",
+   "ମାସିକ ଟଙ୍କା"
+  ],
+  "office": "ଗୋଷ୍ଠୀ ଉନ୍ନୟନ ଅଧିକାରୀ (BDO), ବ୍ଲକ କାର୍ଯ୍ୟାଳୟ (SAMPLE - verify before use)",
+  "documents": [
+   "ପେନସନ କାର୍ଡ / ମଞ୍ଜୁରୀ ପତ୍ରର ନକଲ (SAMPLE - verify before use)",
+   "ପେନସନ ପାଉଥିବା ବ୍ୟକ୍ତିଙ୍କ ପରିଚୟ ପତ୍ରର ନକଲ (SAMPLE - verify before use)",
+   "ବ୍ୟାଙ୍କ / ଡାକଘର ପାସବୁକ୍ ପ୍ରଥମ ପୃଷ୍ଠାର ନକଲ (SAMPLE - verify before use)"
+  ],
+  "subject": "ଶ୍ରୀ/ଶ୍ରୀମତୀ {beneficiary_name} ଙ୍କୁ {since_when} ପେନସନ ନ ମିଳିବା ସମ୍ପର୍କରେ",
+  "body": "ମୁଁ {applicant_name}, ଗ୍ରାମ {village}, ବ୍ଲକ {mandal}, ଜିଲ୍ଲା {district} ର ବାସିନ୍ଦା। {relation_phrase}{beneficiary_name} ଙ୍କୁ {since_when} ପେନସନ ମିଳୁନାହିଁ।\n\nସମସ୍ୟାର ବିବରଣୀ: {description}\n\nଅତଏବ, ଆପଣଙ୍କୁ ବିନମ୍ର ଅନୁରୋଧ, ଦୟାକରି ଏହି ବିଷୟର ତଦନ୍ତ କରି ବନ୍ଦ ହୋଇଥିବା ପେନସନ ପୁନର୍ବାର ମିଳିବା ପାଇଁ ଉଚିତ ପଦକ୍ଷେପ ନେବେ।",
+  "fields": {
+   "applicant_name": {
+    "label": "ଆପଣଙ୍କ ନାଁ",
+    "question": "ଆପଣଙ୍କ ପୂରା ନାଁ କୁହନ୍ତୁ।",
+    "example": "ରମେଶ ସାହୁ"
+   },
+   "beneficiary_name": {
+    "label": "ପେନସନ ପାଉଥିବା ବ୍ୟକ୍ତିଙ୍କ ନାଁ",
+    "question": "ପେନସନ କାହାକୁ ମିଳିବା କଥା? ତାଙ୍କ ନାଁ କୁହନ୍ତୁ।",
+    "example": "ସୁମିତ୍ରା ସାହୁ"
+   },
+   "village": {
+    "label": "ଗାଁ",
+    "question": "ଆପଣଙ୍କ ଗାଁର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ରାମପୁର"
+   },
+   "mandal": {
+    "label": "ବ୍ଲକ",
+    "question": "ଆପଣଙ୍କ ବ୍ଲକର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ବାଲିପାଟଣା"
+   },
+   "district": {
+    "label": "ଜିଲ୍ଲା",
+    "question": "ଆପଣଙ୍କ ଜିଲ୍ଲାର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ଖୋର୍ଦ୍ଧା"
+   },
+   "since_when": {
+    "label": "କେବେଠୁ",
+    "question": "ପେନସନ କେବେଠୁ ମିଳୁନି?",
+    "example": "ଦୁଇ ମାସ ହେଲା"
+   },
+   "description": {
+    "label": "ବିବରଣୀ",
+    "question": "ସମସ୍ୟା ବିଷୟରେ ଆଉ କିଛି କହିବାକୁ ଚାହାଁନ୍ତି କି?",
+    "example": "ବ୍ୟାଙ୍କରେ ଟଙ୍କା ଜମା ହେଉନି"
+   },
+   "mobile": {
+    "label": "ମୋବାଇଲ୍ ନମ୍ବର",
+    "question": "ପ୍ରଥମେ, ଆପଣଙ୍କ ଦଶ ଅଙ୍କର ମୋବାଇଲ୍ ନମ୍ବର କୁହନ୍ତୁ। ଚିଠିଟି ହ୍ୱାଟସଆପରେ ମଧ୍ୟ ପଠାଇବୁ।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "pa-IN": {
+  "title": "ਪੈਨਸ਼ਨ ਬੰਦ ਹੋਣਾ",
+  "keywords": [
+   "ਪੈਨਸ਼ਨ",
+   "ਪੈਂਸ਼ਨ",
+   "ਪਿਨਸ਼ਨ",
+   "pension",
+   "painshan",
+   "ਬੁਢਾਪਾ",
+   "ਬੁਢਾਪਾ ਪੈਨਸ਼ਨ",
+   "ਵਿਧਵਾ",
+   "ਅੰਗਹੀਣ",
+   "ਅਪਾਹਜ",
+   "budhapa",
+   "ਮਹੀਨੇ ਦੇ ਪੈਸੇ"
+  ],
+  "office": "ਬਲਾਕ ਵਿਕਾਸ ਅਤੇ ਪੰਚਾਇਤ ਅਫ਼ਸਰ (BDPO), ਬਲਾਕ ਦਫ਼ਤਰ (SAMPLE - verify before use)",
+  "documents": [
+   "ਪੈਨਸ਼ਨ ਕਾਰਡ / ਮਨਜ਼ੂਰੀ ਪੱਤਰ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)",
+   "ਪੈਨਸ਼ਨ ਲੈਣ ਵਾਲੇ ਦੇ ਪਛਾਣ ਪੱਤਰ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)",
+   "ਬੈਂਕ / ਡਾਕਖ਼ਾਨੇ ਦੀ ਪਾਸਬੁੱਕ ਦੇ ਪਹਿਲੇ ਪੰਨੇ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)"
+  ],
+  "subject": "ਸ੍ਰੀ/ਸ੍ਰੀਮਤੀ {beneficiary_name} ਨੂੰ {since_when} ਪੈਨਸ਼ਨ ਨਾ ਮਿਲਣ ਸਬੰਧੀ",
+  "body": "ਮੈਂ {applicant_name}, ਪਿੰਡ {village}, ਬਲਾਕ {mandal}, ਜ਼ਿਲ੍ਹਾ {district} ਦਾ/ਦੀ ਵਸਨੀਕ ਹਾਂ। {relation_phrase}{beneficiary_name} ਨੂੰ {since_when} ਪੈਨਸ਼ਨ ਨਹੀਂ ਮਿਲ ਰਹੀ।\n\nਸਮੱਸਿਆ ਦਾ ਵੇਰਵਾ: {description}\n\nਇਸ ਲਈ ਆਪ ਜੀ ਅੱਗੇ ਨਿਮਰਤਾ ਸਹਿਤ ਬੇਨਤੀ ਹੈ ਕਿ ਕਿਰਪਾ ਕਰਕੇ ਇਸ ਮਾਮਲੇ ਦੀ ਜਾਂਚ ਕਰਕੇ ਰੁਕੀ ਹੋਈ ਪੈਨਸ਼ਨ ਦੁਬਾਰਾ ਚਾਲੂ ਕਰਵਾਉਣ ਲਈ ਯੋਗ ਕਾਰਵਾਈ ਕੀਤੀ ਜਾਵੇ।",
+  "fields": {
+   "applicant_name": {
+    "label": "ਤੁਹਾਡਾ ਨਾਂ",
+    "question": "ਆਪਣਾ ਪੂਰਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਗੁਰਮੀਤ ਸਿੰਘ"
+   },
+   "beneficiary_name": {
+    "label": "ਪੈਨਸ਼ਨ ਲੈਣ ਵਾਲੇ ਦਾ ਨਾਂ",
+    "question": "ਪੈਨਸ਼ਨ ਕਿਸ ਨੂੰ ਮਿਲਣੀ ਚਾਹੀਦੀ ਹੈ? ਉਹਨਾਂ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਸੁਰਜੀਤ ਕੌਰ"
+   },
+   "village": {
+    "label": "ਪਿੰਡ",
+    "question": "ਆਪਣੇ ਪਿੰਡ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਰਾਮਪੁਰਾ"
+   },
+   "mandal": {
+    "label": "ਬਲਾਕ / ਤਹਿਸੀਲ",
+    "question": "ਆਪਣੇ ਬਲਾਕ ਜਾਂ ਤਹਿਸੀਲ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਸਮਰਾਲਾ"
+   },
+   "district": {
+    "label": "ਜ਼ਿਲ੍ਹਾ",
+    "question": "ਆਪਣੇ ਜ਼ਿਲ੍ਹੇ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਲੁਧਿਆਣਾ"
+   },
+   "since_when": {
+    "label": "ਕਦੋਂ ਤੋਂ",
+    "question": "ਪੈਨਸ਼ਨ ਕਦੋਂ ਤੋਂ ਨਹੀਂ ਮਿਲ ਰਹੀ?",
+    "example": "ਦੋ ਮਹੀਨਿਆਂ ਤੋਂ"
+   },
+   "description": {
+    "label": "ਵੇਰਵਾ",
+    "question": "ਸਮੱਸਿਆ ਬਾਰੇ ਹੋਰ ਕੁਝ ਦੱਸਣਾ ਚਾਹੁੰਦੇ ਹੋ?",
+    "example": "ਬੈਂਕ ਵਿੱਚ ਪੈਸੇ ਨਹੀਂ ਆ ਰਹੇ"
+   },
+   "mobile": {
+    "label": "ਮੋਬਾਈਲ ਨੰਬਰ",
+    "question": "ਪਹਿਲਾਂ, ਆਪਣਾ ਦਸ ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ ਦੱਸੋ। ਚਿੱਠੀ ਵਟਸਐਪ 'ਤੇ ਵੀ ਭੇਜਾਂਗੇ।",
+    "example": "98480 12345"
+   }
+  }
+ }
+}

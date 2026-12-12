@@ -11,7 +11,7 @@ from app.graph.drafter import drafter_node
 from app.graph.extractor import extractor_node
 from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
-from app.services import i18n, store
+from app.services import eligibility, i18n, store
 
 _SPLIT = re.compile(r"[\s,.!?;:।]+")
 _COMMON = ("applicant_name", "village", "mandal", "district", "mobile")
@@ -42,7 +42,10 @@ def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
 
 
 def advance(c: Conv) -> None:
-    """Move to the next missing field (confirming heard candidates) or to SUMMARY."""
+    """Eligibility questions first, then the next missing field (confirming heard candidates), then SUMMARY."""
+    if key := eligibility.next_key(c):
+        c.current_field, c.step = key, "ELIGIBILITY"
+        return
     if c.extras.get("self") and not c.extras.get("relation") and not c.extras.get("relation_present") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
         c.fields.setdefault("beneficiary_name", c.fields["applicant_name"])
     for key in c.missing():
@@ -92,7 +95,7 @@ def _not_heard(c: Conv) -> dict:
 
 
 def _set_type(c: Conv, rtype: str, pending: list[str] | None = None) -> None:
-    c.request_type, c.pending_types, c.fails = rtype, pending or [], 0
+    c.request_type, c.pending_types, c.fails, c.eligibility = rtype, pending or [], 0, {}
 
 
 def _label(c: Conv, key: str) -> str:
@@ -171,6 +174,16 @@ def _on_start(s: TurnState) -> dict:
             advance(c)
             return _ask(notes)
         return {"next": "confirmer" if c.last_choices else "classifier", "notes": notes}
+    if c.step == "ELIGIBILITY":
+        outcome = eligibility.answer(c, text)
+        if outcome is None:
+            return _not_heard(c)
+        c.fails = 0
+        if outcome == "fail":
+            c.step = "NOT_ELIGIBLE"
+            return _ask(notes)
+        advance(c)
+        return _ask(notes + ([i18n.ui(c.lang, "eligible_ok")] if c.step != "ELIGIBILITY" else []))
     if c.step == "COLLECT":
         if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
             return _not_heard(c)
@@ -306,6 +319,16 @@ def _after_confirm(s: TurnState) -> dict:
             return {"next": "classifier"}
         return _not_heard(c)
 
+    if step == "NOT_ELIGIBLE":
+        if it == "yes":  # the office decides, so the person may still apply; the admin sees what did not match
+            c.eligibility["result"], c.fails = "override", 0
+            advance(c)
+            return _ask()
+        if it == "no":
+            c.request_type, c.candidates, c.extras, c.eligibility, c.current_field, c.step, c.fails = None, {}, {}, {}, None, "DESCRIBE", 0
+            return _ask([i18n.ui(c.lang, "ok")])
+        return _not_heard(c)
+
     if step == "CONFIRM_VALUE":
         key = c.current_field
         if it == "yes":
@@ -400,7 +423,7 @@ def _after_confirm(s: TurnState) -> dict:
         if c.pending_types and it == "yes":
             nxt = c.pending_types.pop(0)
             keep = {k: v for k, v in c.fields.items() if k in _COMMON}
-            c.request_type, c.fields, c.candidates, c.letter, c.letter_lang = nxt, keep, {}, None, None
+            c.request_type, c.fields, c.candidates, c.letter, c.letter_lang, c.eligibility = nxt, keep, {}, None, None, {}
             orig = c.extras.get("original", "")
             c.extras = {"original": orig}
             _prefill(c)

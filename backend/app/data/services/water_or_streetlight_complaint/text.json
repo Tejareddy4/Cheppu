@@ -1,0 +1,812 @@
+{
+ "te-IN": {
+  "title": "నీటి సరఫరా / వీధి దీపం ఫిర్యాదు",
+  "about": "గ్రామంలో నీరు రాకపోతే లేదా వీధి దీపాలు వెలగకపోతే ఎవరైనా ఇవ్వవచ్చు.",
+  "keywords": [
+   "నీళ్ళు",
+   "నీళ్లు",
+   "నీరు",
+   "నల్లా",
+   "నల్ల",
+   "బోరు",
+   "బోర్",
+   "మంచినీళ్ళు",
+   "పైప్",
+   "water",
+   "pani",
+   "పానీ",
+   "tap",
+   "వీధి దీపం",
+   "వీధిదీపం",
+   "దీపాలు",
+   "లైట్",
+   "లైట్లు",
+   "light",
+   "lights",
+   "streetlight",
+   "బత్తి",
+   "batti",
+   "కరెంట్ స్తంభం"
+  ],
+  "office": "గ్రామ పంచాయతీ కార్యదర్శి గారు, గ్రామ పంచాయతీ కార్యాలయం (SAMPLE - verify before use)",
+  "documents": [
+   "సమస్య ఉన్న ప్రదేశం ఫోటో, ఉంటే (SAMPLE - verify before use)",
+   "దరఖాస్తుదారు చిరునామా రుజువు ప్రతి (SAMPLE - verify before use)"
+  ],
+  "subject": "{village} గ్రామంలో {issue_phrase} గురించి ఫిర్యాదు",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. మా గ్రామంలోని {location_detail} వద్ద {since_when} {issue_phrase} ఉంది.\n\nసమస్య వివరాలు: {description}\n\nకావున, తమరు దయచేసి ఈ సమస్యను పరిశీలించి, త్వరగా పరిష్కరించవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "మీ ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మీ మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "మీ జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   },
+   "location_detail": {
+    "label": "ఏ వీధి / ప్రాంతం",
+    "question": "సమస్య ఏ వీధిలో లేదా ఏ ప్రాంతంలో ఉంది?",
+    "example": "గుడి దగ్గర వీధి"
+   },
+   "since_when": {
+    "label": "ఎప్పటి నుంచి",
+    "question": "ఈ సమస్య ఎప్పటి నుంచి ఉంది?",
+    "example": "పది రోజుల నుంచి"
+   },
+   "description": {
+    "label": "వివరాలు",
+    "question": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?",
+    "example": "నల్లాలో నీళ్ళు రావడం లేదు"
+   },
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "पानी की सप्लाई / स्ट्रीट लाइट की शिकायत",
+  "about": "गाँव में पानी न आए या स्ट्रीट लाइट न जले तो कोई भी शिकायत दे सकता है।",
+  "keywords": [
+   "पानी",
+   "पीने का पानी",
+   "नल",
+   "हैंडपंप",
+   "बोरिंग",
+   "पाइप",
+   "टंकी",
+   "pani",
+   "paani",
+   "water",
+   "nal",
+   "tap",
+   "लाइट",
+   "बत्ती",
+   "स्ट्रीट लाइट",
+   "खंभा",
+   "light",
+   "batti",
+   "streetlight"
+  ],
+  "office": "ग्राम पंचायत सचिव, ग्राम पंचायत कार्यालय (SAMPLE - verify before use)",
+  "documents": [
+   "समस्या वाली जगह की फ़ोटो, अगर हो (SAMPLE - verify before use)",
+   "आवेदक के पते के प्रमाण की प्रति (SAMPLE - verify before use)"
+  ],
+  "subject": "ग्राम {village} में {issue_phrase} के संबंध में शिकायत",
+  "body": "मैं {applicant_name}, ग्राम {village}, ब्लॉक {mandal}, ज़िला {district} का/की निवासी हूँ। हमारे गाँव में {location_detail} के पास {since_when} {issue_phrase} बनी हुई है।\n\nसमस्या का विवरण: {description}\n\nअतः आपसे विनम्र निवेदन है कि कृपया इस समस्या का निरीक्षण करके इसका शीघ्र समाधान करने की कृपा करें।",
+  "fields": {
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "अपने गाँव का नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "अपने ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "अपने ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   },
+   "location_detail": {
+    "label": "कौन सी गली / इलाका",
+    "question": "समस्या किस गली या किस इलाके में है?",
+    "example": "मंदिर के पास वाली गली"
+   },
+   "since_when": {
+    "label": "कब से",
+    "question": "यह समस्या कब से है?",
+    "example": "दस दिन से"
+   },
+   "description": {
+    "label": "विवरण",
+    "question": "समस्या के बारे में और कुछ बताना चाहते हैं?",
+    "example": "नल में पानी नहीं आ रहा है"
+   },
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "Water supply or streetlight complaint",
+  "about": "Anyone can complain when water does not come or the streetlights do not work.",
+  "keywords": [
+   "water",
+   "drinking water",
+   "tap",
+   "pipe",
+   "borewell",
+   "bore",
+   "pani",
+   "nalla",
+   "light",
+   "lights",
+   "streetlight",
+   "street light",
+   "lamp",
+   "batti",
+   "pole",
+   "current pole"
+  ],
+  "office": "Gram Panchayat Secretary, Gram Panchayat Office (SAMPLE - verify before use)",
+  "documents": [
+   "Photo of the problem place, if you have one (SAMPLE - verify before use)",
+   "Copy of applicant's address proof (SAMPLE - verify before use)"
+  ],
+  "subject": "Complaint regarding {issue_phrase} in {village} village",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. There has been a {issue_phrase} near {location_detail} in our village {since_when}.\n\nDetails of the problem: {description}\n\nTherefore, I humbly request you to kindly inspect this problem and solve it at the earliest.",
+  "fields": {
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of your village.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of your mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of your district.",
+    "example": "Rangareddy"
+   },
+   "location_detail": {
+    "label": "Street or area",
+    "question": "In which street or area is the problem?",
+    "example": "the street near the temple"
+   },
+   "since_when": {
+    "label": "Since when",
+    "question": "Since when is this problem there?",
+    "example": "for ten days"
+   },
+   "description": {
+    "label": "Details",
+    "question": "Do you want to say anything more about the problem?",
+    "example": "No water is coming in the tap"
+   },
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "ta-IN": {
+  "title": "தண்ணீர் / தெருவிளக்கு புகார்",
+  "keywords": [
+   "தண்ணீ",
+   "தண்ணி",
+   "குடிநீர்",
+   "குழாய்",
+   "பைப்",
+   "போர்",
+   "அடிபம்பு",
+   "தொட்டி",
+   "thanni",
+   "water",
+   "tap",
+   "pipe",
+   "தெருவிளக்கு",
+   "தெரு விளக்கு",
+   "விளக்கு",
+   "லைட்",
+   "light",
+   "streetlight",
+   "கம்பம்"
+  ],
+  "office": "ஊராட்சி செயலர், கிராம ஊராட்சி அலுவலகம் (SAMPLE - verify before use)",
+  "documents": [
+   "பிரச்சனை உள்ள இடத்தின் புகைப்படம், இருந்தால் (SAMPLE - verify before use)",
+   "விண்ணப்பதாரரின் முகவரிச் சான்று நகல் (SAMPLE - verify before use)"
+  ],
+  "subject": "{village} கிராமத்தில் {issue_phrase} குறித்த புகார்",
+  "body": "நான் {applicant_name}, {village} கிராமம், {mandal} வட்டம், {district} மாவட்டத்தில் வசித்து வருகிறேன். எங்கள் கிராமத்தில் {location_detail} அருகே {since_when} {issue_phrase} உள்ளது.\n\nபிரச்சனையின் விவரம்: {description}\n\nஎனவே, தாங்கள் இந்தப் பிரச்சனையை ஆய்வு செய்து, விரைவில் தீர்வு காணுமாறு பணிவுடன் கேட்டுக்கொள்கிறேன்.",
+  "fields": {
+   "applicant_name": {
+    "label": "உங்க பேர்",
+    "question": "உங்க முழு பேரை சொல்லுங்க.",
+    "example": "முருகன்"
+   },
+   "village": {
+    "label": "ஊர்",
+    "question": "உங்க ஊர் பேரை சொல்லுங்க.",
+    "example": "கீழப்பட்டி"
+   },
+   "mandal": {
+    "label": "தாலுகா / ஒன்றியம்",
+    "question": "உங்க தாலுகா பேரை சொல்லுங்க.",
+    "example": "திருமங்கலம்"
+   },
+   "district": {
+    "label": "மாவட்டம்",
+    "question": "உங்க மாவட்டம் பேரை சொல்லுங்க.",
+    "example": "மதுரை"
+   },
+   "location_detail": {
+    "label": "எந்த தெரு / பகுதி",
+    "question": "பிரச்சனை எந்த தெருவுல அல்லது எந்த பகுதியில இருக்கு?",
+    "example": "கோயில் பக்கத்து தெரு"
+   },
+   "since_when": {
+    "label": "எப்போலேர்ந்து",
+    "question": "இந்த பிரச்சனை எப்போலேர்ந்து இருக்கு?",
+    "example": "பத்து நாளா"
+   },
+   "description": {
+    "label": "விவரம்",
+    "question": "பிரச்சனை பத்தி இன்னும் ஏதாவது சொல்லணுமா?",
+    "example": "குழாய்ல தண்ணி வரல"
+   },
+   "mobile": {
+    "label": "மொபைல் எண்",
+    "question": "முதலில், உங்கள் பத்து இலக்க மொபைல் எண்ணைச் சொல்லுங்கள். கடிதத்தை வாட்ஸ்அப்பிலும் அனுப்புவோம்.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "kn-IN": {
+  "title": "ನೀರು ಪೂರೈಕೆ / ಬೀದಿ ದೀಪದ ದೂರು",
+  "keywords": [
+   "ನೀರು",
+   "ನೀರಿನ",
+   "ಕುಡಿಯುವ ನೀರು",
+   "ನಲ್ಲಿ",
+   "ಬೋರ್‌ವೆಲ್",
+   "ಬೋರ್",
+   "ಪೈಪ್",
+   "ಟ್ಯಾಂಕ್",
+   "neeru",
+   "water",
+   "tap",
+   "ಬೀದಿ ದೀಪ",
+   "ದೀಪ",
+   "ಲೈಟ್",
+   "ಲೈಟು",
+   "light",
+   "streetlight",
+   "ಕಂಬ"
+  ],
+  "office": "ಗ್ರಾಮ ಪಂಚಾಯತ್ ಅಭಿವೃದ್ಧಿ ಅಧಿಕಾರಿ (PDO), ಗ್ರಾಮ ಪಂಚಾಯತ್ ಕಚೇರಿ (SAMPLE - verify before use)",
+  "documents": [
+   "ಸಮಸ್ಯೆ ಇರುವ ಜಾಗದ ಫೋಟೋ, ಇದ್ದರೆ (SAMPLE - verify before use)",
+   "ಅರ್ಜಿದಾರರ ವಿಳಾಸ ದೃಢೀಕರಣದ ಪ್ರತಿ (SAMPLE - verify before use)"
+  ],
+  "subject": "{village} ಗ್ರಾಮದಲ್ಲಿ {issue_phrase} ಬಗ್ಗೆ ದೂರು",
+  "body": "ನಾನು {applicant_name}, {village} ಗ್ರಾಮ, {mandal} ತಾಲೂಕು, {district} ಜಿಲ್ಲೆಯ ನಿವಾಸಿ. ನಮ್ಮ ಗ್ರಾಮದ {location_detail} ಬಳಿ {since_when} {issue_phrase} ಇದೆ.\n\nಸಮಸ್ಯೆಯ ವಿವರ: {description}\n\nಆದ್ದರಿಂದ, ತಾವು ದಯವಿಟ್ಟು ಈ ಸಮಸ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ, ಶೀಘ್ರವಾಗಿ ಪರಿಹರಿಸಬೇಕೆಂದು ವಿನಮ್ರವಾಗಿ ಕೋರುತ್ತೇನೆ.",
+  "fields": {
+   "applicant_name": {
+    "label": "ನಿಮ್ಮ ಹೆಸರು",
+    "question": "ನಿಮ್ಮ ಪೂರ್ತಿ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಬಸವರಾಜ"
+   },
+   "village": {
+    "label": "ಗ್ರಾಮ",
+    "question": "ನಿಮ್ಮ ಊರಿನ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಹೊಸಹಳ್ಳಿ"
+   },
+   "mandal": {
+    "label": "ತಾಲೂಕು",
+    "question": "ನಿಮ್ಮ ತಾಲೂಕಿನ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ಚನ್ನಪಟ್ಟಣ"
+   },
+   "district": {
+    "label": "ಜಿಲ್ಲೆ",
+    "question": "ನಿಮ್ಮ ಜಿಲ್ಲೆಯ ಹೆಸರು ಹೇಳಿ.",
+    "example": "ರಾಮನಗರ"
+   },
+   "location_detail": {
+    "label": "ಯಾವ ಬೀದಿ / ಪ್ರದೇಶ",
+    "question": "ಸಮಸ್ಯೆ ಯಾವ ಬೀದಿಯಲ್ಲಿ ಅಥವಾ ಯಾವ ಪ್ರದೇಶದಲ್ಲಿ ಇದೆ?",
+    "example": "ದೇವಸ್ಥಾನದ ಹತ್ತಿರದ ಬೀದಿ"
+   },
+   "since_when": {
+    "label": "ಯಾವಾಗಿನಿಂದ",
+    "question": "ಈ ಸಮಸ್ಯೆ ಯಾವಾಗಿನಿಂದ ಇದೆ?",
+    "example": "ಹತ್ತು ದಿನಗಳಿಂದ"
+   },
+   "description": {
+    "label": "ವಿವರ",
+    "question": "ಸಮಸ್ಯೆ ಬಗ್ಗೆ ಇನ್ನೇನಾದರೂ ಹೇಳಬೇಕಾ?",
+    "example": "ನಲ್ಲಿಯಲ್ಲಿ ನೀರು ಬರುತ್ತಿಲ್ಲ"
+   },
+   "mobile": {
+    "label": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "question": "ಮೊದಲು, ನಿಮ್ಮ ಹತ್ತು ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಹೇಳಿ. ಪತ್ರವನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲೂ ಕಳುಹಿಸುತ್ತೇವೆ.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "ml-IN": {
+  "title": "കുടിവെള്ള വിതരണം / തെരുവുവിളക്ക് പരാതി",
+  "keywords": [
+   "വെള്ളം",
+   "വെള്ളമില്ല",
+   "കുടിവെള്ളം",
+   "പൈപ്പ്",
+   "ടാപ്പ്",
+   "കുഴൽക്കിണർ",
+   "കിണർ",
+   "ടാങ്ക്",
+   "vellam",
+   "water",
+   "tap",
+   "pipe",
+   "തെരുവുവിളക്ക്",
+   "തെരുവ് വിളക്ക്",
+   "വിളക്ക്",
+   "ലൈറ്റ്",
+   "light",
+   "streetlight",
+   "പോസ്റ്റ്"
+  ],
+  "office": "ഗ്രാമപഞ്ചായത്ത് സെക്രട്ടറി, ഗ്രാമപഞ്ചായത്ത് ഓഫീസ് (SAMPLE - verify before use)",
+  "documents": [
+   "പ്രശ്നമുള്ള സ്ഥലത്തിന്റെ ഫോട്ടോ, ഉണ്ടെങ്കിൽ (SAMPLE - verify before use)",
+   "അപേക്ഷകന്റെ വിലാസ തെളിവിന്റെ പകർപ്പ് (SAMPLE - verify before use)"
+  ],
+  "subject": "{village} വില്ലേജിലെ {issue_phrase} സംബന്ധിച്ച പരാതി",
+  "body": "ഞാൻ {applicant_name}, {village} വില്ലേജ്, {mandal} താലൂക്ക്, {district} ജില്ലയിലെ താമസക്കാരനാണ്/താമസക്കാരിയാണ്. ഞങ്ങളുടെ പ്രദേശത്തെ {location_detail} ന് സമീപം {since_when} {issue_phrase} നിലനിൽക്കുന്നു.\n\nപ്രശ്നത്തിന്റെ വിവരങ്ങൾ: {description}\n\nആയതിനാൽ, ഈ പ്രശ്നം പരിശോധിച്ച് എത്രയും വേഗം പരിഹരിക്കണമെന്ന് വിനയപൂർവ്വം അപേക്ഷിക്കുന്നു.",
+  "fields": {
+   "applicant_name": {
+    "label": "നിങ്ങളുടെ പേര്",
+    "question": "നിങ്ങളുടെ മുഴുവൻ പേര് പറയൂ.",
+    "example": "രാജൻ"
+   },
+   "village": {
+    "label": "വില്ലേജ്",
+    "question": "നിങ്ങളുടെ വില്ലേജിന്റെ പേര് പറയൂ.",
+    "example": "പുതുക്കാട്"
+   },
+   "mandal": {
+    "label": "താലൂക്ക്",
+    "question": "നിങ്ങളുടെ താലൂക്കിന്റെ പേര് പറയൂ.",
+    "example": "മുകുന്ദപുരം"
+   },
+   "district": {
+    "label": "ജില്ല",
+    "question": "നിങ്ങളുടെ ജില്ലയുടെ പേര് പറയൂ.",
+    "example": "തൃശ്ശൂർ"
+   },
+   "location_detail": {
+    "label": "ഏത് തെരുവ് / സ്ഥലം",
+    "question": "പ്രശ്നം ഏത് തെരുവിലാണ്, അല്ലെങ്കിൽ ഏത് ഭാഗത്താണ്?",
+    "example": "അമ്പലത്തിന് അടുത്തുള്ള റോഡ്"
+   },
+   "since_when": {
+    "label": "എപ്പോൾ മുതൽ",
+    "question": "ഈ പ്രശ്നം എപ്പോൾ മുതലുണ്ട്?",
+    "example": "പത്ത് ദിവസമായി"
+   },
+   "description": {
+    "label": "വിവരങ്ങൾ",
+    "question": "പ്രശ്നത്തെക്കുറിച്ച് ഇനിയും എന്തെങ്കിലും പറയാനുണ്ടോ?",
+    "example": "പൈപ്പിൽ വെള്ളം വരുന്നില്ല"
+   },
+   "mobile": {
+    "label": "മൊബൈൽ നമ്പർ",
+    "question": "ആദ്യം, നിങ്ങളുടെ പത്ത് അക്ക മൊബൈൽ നമ്പർ പറയൂ. കത്ത് വാട്സാപ്പിലും അയയ്ക്കാം.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "mr-IN": {
+  "title": "पाणीपुरवठा / पथदिवा तक्रार",
+  "keywords": [
+   "पाणी",
+   "पिण्याचं पाणी",
+   "नळ",
+   "बोअर",
+   "बोरवेल",
+   "पाईप",
+   "टाकी",
+   "हातपंप",
+   "paani",
+   "pani",
+   "water",
+   "nal",
+   "tap",
+   "पथदिवा",
+   "पथदिवे",
+   "दिवा",
+   "दिवे",
+   "लाईट",
+   "light",
+   "streetlight",
+   "खांब"
+  ],
+  "office": "ग्रामपंचायत अधिकारी / ग्रामसेवक, ग्रामपंचायत कार्यालय (SAMPLE - verify before use)",
+  "documents": [
+   "अडचण असलेल्या जागेचा फोटो, असल्यास (SAMPLE - verify before use)",
+   "अर्जदाराच्या पत्त्याच्या पुराव्याची प्रत (SAMPLE - verify before use)"
+  ],
+  "subject": "मौजे {village} येथील {issue_phrase} बाबत तक्रार",
+  "body": "मी {applicant_name}, मु. {village}, ता. {mandal}, जि. {district} येथील रहिवासी आहे. आमच्या गावातील {location_detail} जवळ {since_when} {issue_phrase} आहे.\n\nसमस्येचा तपशील: {description}\n\nतरी, आपण कृपया या समस्येची पाहणी करून ती लवकरात लवकर सोडवावी, ही नम्र विनंती.",
+  "fields": {
+   "applicant_name": {
+    "label": "तुमचं नाव",
+    "question": "तुमचं पूर्ण नाव सांगा.",
+    "example": "गणपत"
+   },
+   "village": {
+    "label": "गाव",
+    "question": "तुमच्या गावाचं नाव सांगा.",
+    "example": "वडगाव"
+   },
+   "mandal": {
+    "label": "तालुका",
+    "question": "तुमच्या तालुक्याचं नाव सांगा.",
+    "example": "हवेली"
+   },
+   "district": {
+    "label": "जिल्हा",
+    "question": "तुमच्या जिल्ह्याचं नाव सांगा.",
+    "example": "पुणे"
+   },
+   "location_detail": {
+    "label": "कोणती गल्ली / भाग",
+    "question": "अडचण कोणत्या गल्लीत किंवा कोणत्या भागात आहे?",
+    "example": "मंदिराजवळची गल्ली"
+   },
+   "since_when": {
+    "label": "कधीपासून",
+    "question": "ही अडचण कधीपासून आहे?",
+    "example": "दहा दिवसांपासून"
+   },
+   "description": {
+    "label": "तपशील",
+    "question": "अडचणीबद्दल आणखी काही सांगायचं आहे का?",
+    "example": "नळाला पाणी येत नाही"
+   },
+   "mobile": {
+    "label": "मोबाईल नंबर",
+    "question": "आधी, तुमचा दहा अंकी मोबाईल नंबर सांगा. पत्र व्हॉट्सॲपवरही पाठवू.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "gu-IN": {
+  "title": "પાણી પુરવઠો / સ્ટ્રીટલાઇટ ફરિયાદ",
+  "keywords": [
+   "પાણી",
+   "પીવાનું પાણી",
+   "નળ",
+   "બોર",
+   "બોરવેલ",
+   "પાઇપ",
+   "ટાંકી",
+   "હેન્ડપંપ",
+   "pani",
+   "paani",
+   "water",
+   "nal",
+   "tap",
+   "લાઇટ",
+   "લાઈટ",
+   "સ્ટ્રીટલાઇટ",
+   "દીવા",
+   "થાંભલો",
+   "light",
+   "streetlight"
+  ],
+  "office": "તલાટી-કમ-મંત્રી, ગ્રામ પંચાયત કચેરી (SAMPLE - verify before use)",
+  "documents": [
+   "તકલીફવાળી જગ્યાનો ફોટો, હોય તો (SAMPLE - verify before use)",
+   "અરજદારના સરનામાના પુરાવાની નકલ (SAMPLE - verify before use)"
+  ],
+  "subject": "મુ. {village} ગામમાં {issue_phrase} બાબત ફરિયાદ",
+  "body": "હું {applicant_name}, મુ. {village}, તા. {mandal}, જિ. {district} નો/ની રહેવાસી છું. અમારા ગામમાં {location_detail} પાસે {since_when} {issue_phrase} છે.\n\nસમસ્યાની વિગત: {description}\n\nતો, આપને નમ્ર વિનંતી છે કે આ સમસ્યાની તપાસ કરીને તેનો વહેલી તકે ઉકેલ લાવવા કૃપા કરશો.",
+  "fields": {
+   "applicant_name": {
+    "label": "તમારું નામ",
+    "question": "તમારું પૂરું નામ કહો.",
+    "example": "રમેશભાઈ"
+   },
+   "village": {
+    "label": "ગામ",
+    "question": "તમારા ગામનું નામ કહો.",
+    "example": "રામપુરા"
+   },
+   "mandal": {
+    "label": "તાલુકો",
+    "question": "તમારા તાલુકાનું નામ કહો.",
+    "example": "સાણંદ"
+   },
+   "district": {
+    "label": "જિલ્લો",
+    "question": "તમારા જિલ્લાનું નામ કહો.",
+    "example": "અમદાવાદ"
+   },
+   "location_detail": {
+    "label": "કઈ શેરી / વિસ્તાર",
+    "question": "તકલીફ કઈ શેરીમાં કે કયા વિસ્તારમાં છે?",
+    "example": "મંદિર પાસેની શેરી"
+   },
+   "since_when": {
+    "label": "ક્યારથી",
+    "question": "આ તકલીફ ક્યારથી છે?",
+    "example": "દસ દિવસથી"
+   },
+   "description": {
+    "label": "વિગત",
+    "question": "તકલીફ વિશે બીજું કંઈ કહેવું છે?",
+    "example": "નળમાં પાણી નથી આવતું"
+   },
+   "mobile": {
+    "label": "મોબાઇલ નંબર",
+    "question": "પહેલા, તમારો દસ અંકનો મોબાઇલ નંબર કહો. પત્ર વોટ્સએપ પર પણ મોકલીશું.",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "bn-IN": {
+  "title": "জল সরবরাহ / রাস্তার আলোর অভিযোগ",
+  "keywords": [
+   "জল",
+   "পানীয় জল",
+   "খাবার জল",
+   "পানি",
+   "কল",
+   "টিউবওয়েল",
+   "নলকূপ",
+   "পাইপ",
+   "jol",
+   "pani",
+   "water",
+   "tap",
+   "আলো",
+   "রাস্তার আলো",
+   "লাইট",
+   "বাতি",
+   "ল্যাম্প",
+   "light",
+   "streetlight",
+   "খুঁটি"
+  ],
+  "office": "গ্রাম পঞ্চায়েত প্রধান / সচিব, গ্রাম পঞ্চায়েত অফিস (SAMPLE - verify before use)",
+  "documents": [
+   "সমস্যার জায়গার ছবি, থাকলে (SAMPLE - verify before use)",
+   "আবেদনকারীর ঠিকানার প্রমাণপত্রের প্রতিলিপি (SAMPLE - verify before use)"
+  ],
+  "subject": "{village} গ্রামে {issue_phrase} সম্পর্কে অভিযোগ",
+  "body": "আমি {applicant_name}, গ্রাম {village}, ব্লক {mandal}, জেলা {district} এর বাসিন্দা। আমাদের গ্রামের {location_detail} এর কাছে {since_when} {issue_phrase} রয়েছে।\n\nসমস্যার বিবরণ: {description}\n\nঅতএব, আপনার কাছে বিনীত অনুরোধ, অনুগ্রহ করে সমস্যাটি পরিদর্শন করে দ্রুত সমাধানের ব্যবস্থা করবেন।",
+  "fields": {
+   "applicant_name": {
+    "label": "আপনার নাম",
+    "question": "আপনার পুরো নাম বলুন।",
+    "example": "গোপাল মণ্ডল"
+   },
+   "village": {
+    "label": "গ্রাম",
+    "question": "আপনার গ্রামের নাম বলুন।",
+    "example": "রামনগর"
+   },
+   "mandal": {
+    "label": "ব্লক",
+    "question": "আপনার ব্লকের নাম বলুন।",
+    "example": "শান্তিপুর"
+   },
+   "district": {
+    "label": "জেলা",
+    "question": "আপনার জেলার নাম বলুন।",
+    "example": "নদিয়া"
+   },
+   "location_detail": {
+    "label": "কোন রাস্তা / পাড়া",
+    "question": "সমস্যাটা কোন রাস্তায় বা কোন পাড়ায়?",
+    "example": "মন্দিরের পাশের রাস্তা"
+   },
+   "since_when": {
+    "label": "কবে থেকে",
+    "question": "এই সমস্যা কবে থেকে আছে?",
+    "example": "দশ দিন ধরে"
+   },
+   "description": {
+    "label": "বিবরণ",
+    "question": "সমস্যা নিয়ে আর কিছু বলতে চান?",
+    "example": "কলে জল আসছে না"
+   },
+   "mobile": {
+    "label": "মোবাইল নম্বর",
+    "question": "প্রথমে, আপনার দশ সংখ্যার মোবাইল নম্বর বলুন। চিঠিটি হোয়াটসঅ্যাপেও পাঠাব।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "od-IN": {
+  "title": "ପାଣି ଯୋଗାଣ / ରାସ୍ତା ଆଲୁଅ ଅଭିଯୋଗ",
+  "keywords": [
+   "ପାଣି",
+   "ପିଇବା ପାଣି",
+   "ପାନୀୟ ଜଳ",
+   "ଟ୍ୟାପ୍",
+   "ନଳକୂଅ",
+   "ଟ୍ୟୁବୱେଲ",
+   "ପାଇପ୍",
+   "pani",
+   "water",
+   "tap",
+   "ଆଲୁଅ",
+   "ରାସ୍ତା ଆଲୁଅ",
+   "ଲାଇଟ୍",
+   "ଲାଇଟ",
+   "ବତୀ",
+   "light",
+   "streetlight",
+   "ଖୁଣ୍ଟ"
+  ],
+  "office": "ପଞ୍ଚାୟତ କାର୍ଯ୍ୟନିର୍ବାହୀ ଅଧିକାରୀ (PEO), ଗ୍ରାମ ପଞ୍ଚାୟତ କାର୍ଯ୍ୟାଳୟ (SAMPLE - verify before use)",
+  "documents": [
+   "ସମସ୍ୟା ଥିବା ସ୍ଥାନର ଫଟୋ, ଥିଲେ (SAMPLE - verify before use)",
+   "ଆବେଦନକାରୀଙ୍କ ଠିକଣା ପ୍ରମାଣ ପତ୍ରର ନକଲ (SAMPLE - verify before use)"
+  ],
+  "subject": "{village} ଗ୍ରାମରେ {issue_phrase} ସମ୍ପର୍କରେ ଅଭିଯୋଗ",
+  "body": "ମୁଁ {applicant_name}, ଗ୍ରାମ {village}, ବ୍ଲକ {mandal}, ଜିଲ୍ଲା {district} ର ବାସିନ୍ଦା। ଆମ ଗ୍ରାମର {location_detail} ନିକଟରେ {since_when} {issue_phrase} ରହିଛି।\n\nସମସ୍ୟାର ବିବରଣୀ: {description}\n\nଅତଏବ, ଆପଣଙ୍କୁ ବିନମ୍ର ଅନୁରୋଧ, ଦୟାକରି ଏହି ସମସ୍ୟାର ଯାଞ୍ଚ କରି ଶୀଘ୍ର ସମାଧାନ କରିବେ।",
+  "fields": {
+   "applicant_name": {
+    "label": "ଆପଣଙ୍କ ନାଁ",
+    "question": "ଆପଣଙ୍କ ପୂରା ନାଁ କୁହନ୍ତୁ।",
+    "example": "ରମେଶ ସାହୁ"
+   },
+   "village": {
+    "label": "ଗାଁ",
+    "question": "ଆପଣଙ୍କ ଗାଁର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ରାମପୁର"
+   },
+   "mandal": {
+    "label": "ବ୍ଲକ",
+    "question": "ଆପଣଙ୍କ ବ୍ଲକର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ବାଲିପାଟଣା"
+   },
+   "district": {
+    "label": "ଜିଲ୍ଲା",
+    "question": "ଆପଣଙ୍କ ଜିଲ୍ଲାର ନାଁ କୁହନ୍ତୁ।",
+    "example": "ଖୋର୍ଦ୍ଧା"
+   },
+   "location_detail": {
+    "label": "କେଉଁ ରାସ୍ତା / ସାହି",
+    "question": "ସମସ୍ୟା କେଉଁ ରାସ୍ତାରେ ବା କେଉଁ ସାହିରେ ଅଛି?",
+    "example": "ମନ୍ଦିର ପାଖ ରାସ୍ତା"
+   },
+   "since_when": {
+    "label": "କେବେଠୁ",
+    "question": "ଏହି ସମସ୍ୟା କେବେଠୁ ଅଛି?",
+    "example": "ଦଶ ଦିନ ହେଲା"
+   },
+   "description": {
+    "label": "ବିବରଣୀ",
+    "question": "ସମସ୍ୟା ବିଷୟରେ ଆଉ କିଛି କହିବାକୁ ଚାହାଁନ୍ତି କି?",
+    "example": "ଟ୍ୟାପରେ ପାଣି ଆସୁନି"
+   },
+   "mobile": {
+    "label": "ମୋବାଇଲ୍ ନମ୍ବର",
+    "question": "ପ୍ରଥମେ, ଆପଣଙ୍କ ଦଶ ଅଙ୍କର ମୋବାଇଲ୍ ନମ୍ବର କୁହନ୍ତୁ। ଚିଠିଟି ହ୍ୱାଟସଆପରେ ମଧ୍ୟ ପଠାଇବୁ।",
+    "example": "98480 12345"
+   }
+  }
+ },
+ "pa-IN": {
+  "title": "ਪਾਣੀ ਦੀ ਸਪਲਾਈ / ਸਟ੍ਰੀਟ ਲਾਈਟ ਦੀ ਸ਼ਿਕਾਇਤ",
+  "keywords": [
+   "ਪਾਣੀ",
+   "ਪੀਣ ਵਾਲਾ ਪਾਣੀ",
+   "ਟੂਟੀ",
+   "ਨਲਕਾ",
+   "ਟਿਊਬਵੈੱਲ",
+   "ਪਾਈਪ",
+   "ਟੈਂਕੀ",
+   "pani",
+   "paani",
+   "water",
+   "tap",
+   "tooti",
+   "ਲਾਈਟ",
+   "ਬੱਤੀ",
+   "ਸਟ੍ਰੀਟ ਲਾਈਟ",
+   "ਖੰਭਾ",
+   "light",
+   "batti",
+   "streetlight"
+  ],
+  "office": "ਪੰਚਾਇਤ ਸਕੱਤਰ, ਗ੍ਰਾਮ ਪੰਚਾਇਤ ਦਫ਼ਤਰ (SAMPLE - verify before use)",
+  "documents": [
+   "ਸਮੱਸਿਆ ਵਾਲੀ ਥਾਂ ਦੀ ਫ਼ੋਟੋ, ਜੇ ਹੋਵੇ (SAMPLE - verify before use)",
+   "ਬਿਨੈਕਾਰ ਦੇ ਪਤੇ ਦੇ ਸਬੂਤ ਦੀ ਕਾਪੀ (SAMPLE - verify before use)"
+  ],
+  "subject": "ਪਿੰਡ {village} ਵਿੱਚ {issue_phrase} ਸਬੰਧੀ ਸ਼ਿਕਾਇਤ",
+  "body": "ਮੈਂ {applicant_name}, ਪਿੰਡ {village}, ਬਲਾਕ {mandal}, ਜ਼ਿਲ੍ਹਾ {district} ਦਾ/ਦੀ ਵਸਨੀਕ ਹਾਂ। ਸਾਡੇ ਪਿੰਡ ਵਿੱਚ {location_detail} ਨੇੜੇ {since_when} {issue_phrase} ਬਣੀ ਹੋਈ ਹੈ।\n\nਸਮੱਸਿਆ ਦਾ ਵੇਰਵਾ: {description}\n\nਇਸ ਲਈ ਆਪ ਜੀ ਅੱਗੇ ਨਿਮਰਤਾ ਸਹਿਤ ਬੇਨਤੀ ਹੈ ਕਿ ਕਿਰਪਾ ਕਰਕੇ ਇਸ ਸਮੱਸਿਆ ਦਾ ਮੁਆਇਨਾ ਕਰਕੇ ਇਸ ਦਾ ਛੇਤੀ ਹੱਲ ਕੀਤਾ ਜਾਵੇ।",
+  "fields": {
+   "applicant_name": {
+    "label": "ਤੁਹਾਡਾ ਨਾਂ",
+    "question": "ਆਪਣਾ ਪੂਰਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਗੁਰਮੀਤ ਸਿੰਘ"
+   },
+   "village": {
+    "label": "ਪਿੰਡ",
+    "question": "ਆਪਣੇ ਪਿੰਡ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਰਾਮਪੁਰਾ"
+   },
+   "mandal": {
+    "label": "ਬਲਾਕ / ਤਹਿਸੀਲ",
+    "question": "ਆਪਣੇ ਬਲਾਕ ਜਾਂ ਤਹਿਸੀਲ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਸਮਰਾਲਾ"
+   },
+   "district": {
+    "label": "ਜ਼ਿਲ੍ਹਾ",
+    "question": "ਆਪਣੇ ਜ਼ਿਲ੍ਹੇ ਦਾ ਨਾਂ ਦੱਸੋ।",
+    "example": "ਲੁਧਿਆਣਾ"
+   },
+   "location_detail": {
+    "label": "ਕਿਹੜੀ ਗਲੀ / ਮੁਹੱਲਾ",
+    "question": "ਸਮੱਸਿਆ ਕਿਹੜੀ ਗਲੀ ਜਾਂ ਕਿਹੜੇ ਮੁਹੱਲੇ ਵਿੱਚ ਹੈ?",
+    "example": "ਗੁਰਦੁਆਰੇ ਨੇੜੇ ਵਾਲੀ ਗਲੀ"
+   },
+   "since_when": {
+    "label": "ਕਦੋਂ ਤੋਂ",
+    "question": "ਇਹ ਸਮੱਸਿਆ ਕਦੋਂ ਤੋਂ ਹੈ?",
+    "example": "ਦਸ ਦਿਨਾਂ ਤੋਂ"
+   },
+   "description": {
+    "label": "ਵੇਰਵਾ",
+    "question": "ਸਮੱਸਿਆ ਬਾਰੇ ਹੋਰ ਕੁਝ ਦੱਸਣਾ ਚਾਹੁੰਦੇ ਹੋ?",
+    "example": "ਟੂਟੀ ਵਿੱਚ ਪਾਣੀ ਨਹੀਂ ਆ ਰਿਹਾ"
+   },
+   "mobile": {
+    "label": "ਮੋਬਾਈਲ ਨੰਬਰ",
+    "question": "ਪਹਿਲਾਂ, ਆਪਣਾ ਦਸ ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ ਦੱਸੋ। ਚਿੱਠੀ ਵਟਸਐਪ 'ਤੇ ਵੀ ਭੇਜਾਂਗੇ।",
+    "example": "98480 12345"
+   }
+  }
+ }
+}

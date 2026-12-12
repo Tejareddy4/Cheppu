@@ -1,65 +1,43 @@
-/* Cheppu citizen app, in the style of Apple's Human Interface Guidelines:
-   system type, grouped backgrounds, white cards with soft depth, one tint colour per phase, frosted bars and sheets,
-   44pt+ touch targets, light and dark appearance, and motion that respects Reduce Motion.
-   This one stylesheet replaces styles.css + review-fixes.css; the layout fixes those carried (long titles, short screens,
-   safe areas) are kept below. */
+/* The voice kiosk (/kiosk) only: one full-screen column for a shared device, in the site's colours and type.
+   One tint per phase, frosted bars and sheets, 44pt+ touch targets, and motion that respects Reduce Motion.
+   The site, the forms and the admin have their own stylesheets. */
 
-@property --phase { syntax: '<color>'; inherits: true; initial-value: #0a7e70; }
+@property --phase { syntax: '<color>'; inherits: true; initial-value: #1f4e45; }
 
 :root {
-  --bg: #f2f2f7;
-  --card: #ffffff;
-  --label: #1c1c1e;
-  --label-2: rgb(60 60 67 / 62%);
-  --label-3: rgb(60 60 67 / 34%);
-  --sep: rgb(60 60 67 / 13%);
-  --fill: rgb(118 118 128 / 12%);
-  --fill-2: rgb(118 118 128 / 20%);
-  --tint: #0a7e70;            /* Cheppu teal, AA with white text */
-  --green: #248a3d;           /* iOS accessible green */
-  --red: #d70015;             /* iOS accessible red */
-  --blue: #007aff;
+  --bg: #f3ece0;
+  --card: #fffdf8;
+  --label: #1d1612;
+  --label-2: #6b5a4c;
+  --label-3: rgb(68 55 45 / 45%);
+  --sep: #d9ccb8;
+  --fill: rgb(107 90 76 / 13%);
+  --fill-2: rgb(107 90 76 / 22%);
+  --tint: #8f2d1b;            /* laterite, AA with white text */
+  --green: #1f4e45;
+  --red: #b3261e;
+  --blue: #a86a00;
   --orange: #ff9500;
   --gray: #8e8e93;
   /* fills behind white text and icons: the same in light and dark, each at least 4.5:1 with white */
-  --green-fill: #1e7b34;
-  --red-fill: #d70015;
-  --tint-fill: #0a7e70;
-  --bar: rgb(249 249 249 / 80%);
+  --green-fill: #1f4e45;
+  --red-fill: #b3261e;
+  --tint-fill: #1f4e45;
+  --bar: rgb(251 248 242 / 84%);
   --shadow-1: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 14px rgb(0 0 0 / 6%);
   --shadow-2: 0 2px 6px rgb(0 0 0 / 6%), 0 14px 40px rgb(0 0 0 / 10%);
-  --r-lg: 22px;
-  --r-md: 16px;
-  --r-sm: 12px;
+  --r-lg: 0;
+  --r-md: 0;
+  --r-sm: 0;
   --col: 560px;
   --ease: cubic-bezier(.32, .72, 0, 1);  /* the spring-like curve iOS sheets use */
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
-    --card: #1c1c1e;
-    --label: #ffffff;
-    --label-2: rgb(235 235 245 / 62%);
-    --label-3: rgb(235 235 245 / 32%);
-    --sep: rgb(84 84 88 / 60%);
-    --fill: rgb(118 118 128 / 24%);
-    --fill-2: rgb(118 118 128 / 34%);
-    --tint: #2fae9e;
-    --green: #30d158;
-    --red: #ff453a;
-    --blue: #0a84ff;
-    --orange: #ff9f0a;
-    --bar: rgb(28 28 30 / 78%);
-    --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
-    --shadow-2: 0 10px 40px rgb(0 0 0 / 55%);
-  }
+  color-scheme: light; /* like the site, which has no dark version */
 }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; user-select: none; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+  font-family: 'Hind Guntur', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil',
     'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Bengali', 'Noto Sans Oriya', 'Noto Sans Gurmukhi', system-ui, sans-serif;
   color: var(--label);
   background: var(--bg);
@@ -75,8 +53,8 @@ button:disabled { cursor: wait; opacity: .55; }
 /* ---------- Phase tint: one colour per state, animated through @property ---------- */
 .app { --phase: var(--tint-fill); transition: --phase .5s var(--ease); height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
 .app[data-phase=listening] { --phase: var(--red-fill); }
-.app[data-phase=thinking]  { --phase: #c93400; }
-.app[data-phase=speaking]  { --phase: #0062cc; }
+.app[data-phase=thinking]  { --phase: #96600a; }
+.app[data-phase=speaking]  { --phase: #8f2d1b; }
 .app[data-phase=paused]    { --phase: #6c6c70; }
 
 /* ---------- Stage: one centred column that scrolls rather than clips on short phones ---------- */
@@ -136,7 +114,9 @@ button:disabled { cursor: wait; opacity: .55; }
 /* ---------- Start screen ---------- */
 .stage-start { padding-top: calc(env(safe-area-inset-top) + 18px); }
 .brand { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
-.brand span { font-size: clamp(34px, 8vw, 44px); font-weight: 800; letter-spacing: -.02em; color: var(--tint); }
+.home-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: var(--tint); text-decoration: none; }
+.home-link .icon { transform: scaleX(-1); }
+.brand span { font-size: clamp(44px, 11vw, 60px); font-weight: 800; font-family: 'Anek Telugu', sans-serif; font-stretch: 78%; color: var(--tint); }
 .brand small { font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--label-2); }
 .start-guide { width: 100%; text-align: center; flex: none; }
 .start-guide h1 { margin: 0 0 6px; font-size: clamp(22px, 5.4vw, 28px); font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
@@ -146,7 +126,7 @@ button:disabled { cursor: wait; opacity: .55; }
 /* ---------- Avatar ---------- */
 .avatar {
   flex: 0 1 auto; height: clamp(160px, 28vh, 260px); aspect-ratio: 200 / 240;
-  border-radius: 32px; overflow: hidden;
+  border-radius: 18px; overflow: hidden;
   background: linear-gradient(180deg, color-mix(in srgb, var(--phase) 12%, #eef5f3), #dbe9e5);
   box-shadow: var(--shadow-2), inset 0 0 0 .5px rgb(255 255 255 / 60%);
   transition: height .4s var(--ease);
@@ -154,7 +134,6 @@ button:disabled { cursor: wait; opacity: .55; }
 .avatar svg { display: block; width: 100%; height: 100%; }
 .stage-start .avatar { height: clamp(120px, 20vh, 190px); }
 .stage-done .avatar { height: clamp(110px, 18vh, 180px); }
-@media (prefers-color-scheme: dark) { .avatar { background: linear-gradient(180deg, color-mix(in srgb, var(--phase) 16%, #24302e), #1b2423); box-shadow: var(--shadow-2); } }
 
 /* ---------- Language grid: grouped tiles ---------- */
 .lang-grid { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 2px; }
@@ -266,7 +245,7 @@ button:disabled { cursor: wait; opacity: .55; }
 .sheet {
   width: min(100%, var(--col));
   padding: 10px 18px max(20px, env(safe-area-inset-bottom));
-  border-radius: 28px 28px 0 0; background: var(--bar);
+  border-radius: 0; background: var(--bar);
   -webkit-backdrop-filter: saturate(180%) blur(28px); backdrop-filter: saturate(180%) blur(28px);
   box-shadow: 0 -8px 40px rgb(0 0 0 / 18%);
   animation: rise .42s var(--ease);
@@ -298,7 +277,7 @@ button:disabled { cursor: wait; opacity: .55; }
   display: flex; align-items: center; gap: 14px;
   border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow-1); color: var(--label); text-decoration: none;
 }
-.doc-tile { width: 54px; height: 54px; flex: none; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--tint) 14%, var(--card)); color: var(--tint); }
+.doc-tile { width: 54px; height: 54px; flex: none; display: grid; place-items: center; border-radius: 0; background: color-mix(in srgb, var(--tint) 14%, var(--card)); color: var(--tint); }
 .letter-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .letter-meta strong { font-size: 18px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .letter-meta small { font-size: 13px; font-weight: 600; color: var(--label-2); letter-spacing: .04em; }

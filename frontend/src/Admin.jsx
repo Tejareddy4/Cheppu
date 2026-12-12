@@ -7,6 +7,9 @@ import Toasts, { toast } from './components/Toasts.jsx';
 import Confirm, { ask } from './components/Confirm.jsx';
 import Campaigns from './Campaigns.jsx';
 import Calls from './Calls.jsx';
+import { Notices, Services } from './AdminInfo.jsx';
+import { navigate, usePath } from './router.js';
+import { Dictate } from './voice.jsx';
 
 const KINDS = ['name', 'place', 'number', 'phone', 'free']; // backend templates.KINDS
 export const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
@@ -123,10 +126,10 @@ function Overview({ go }) {
   if (!s) return <Status busy={t.busy || 'Loading…'} err={t.err} />;
   const T = s.totals;
   const tiles = [
-    ['Forms submitted', fmt(T.submissions), `${fmt(T.all_time)} all time`, 'subs'],
-    ['Households', fmt(T.households), `${fmt(T.people)} people saved`, 'house'],
+    ['Forms submitted', fmt(T.submissions), `${fmt(T.all_time)} all time`, 'submissions'],
+    ['Households', fmt(T.households), `${fmt(T.people)} people saved`, 'citizens'],
     ['Live forms', fmt(T.forms_live), `${fmt(T.forms)} uploaded`, 'forms'],
-    ['Knowledge base', fmt(T.kb_docs), 'documents', 'kb'],
+    ['Knowledge base', fmt(T.kb_docs), 'documents', 'knowledge'],
     ['AI calls', fmt(T.ai_calls), `${fmt(T.ai_errors)} failed`, 'ai'],
     ['AI cost', money(T.ai_cost), T.ai_cost == null ? 'set prices in AI models' : `last ${days} days`, 'ai'],
   ];
@@ -182,13 +185,13 @@ function AiTable({ rows }) {
 
 /* ---------- forms ---------- */
 
-function TemplateEditor({ t, onSaved, onDeleted }) {
+function TemplateEditor({ t, services, onSaved, onDeleted }) {
   const [d, setD] = useState(t);
   const task = useTask();
   useEffect(() => setD(t), [t]);
   const field = (i, k, v) => setD({ ...d, fields: d.fields.map((f, j) => (j === i ? { ...f, [k]: v } : f)) });
   const save = (active = t.active) => task.run('Saving and translating…', async () => {
-    const body = { title: d.title, office: d.office, documents: d.documents, form_lang: d.form_lang || 'en-IN', fields: d.fields, active };
+    const body = { title: d.title, office: d.office, documents: d.documents, form_lang: d.form_lang || 'en-IN', fields: d.fields, active, service: d.service || '' };
     onSaved(await api(`/templates/${t.id}`, json('PUT', body)));
   });
   const remove = async () => {
@@ -205,6 +208,9 @@ function TemplateEditor({ t, onSaved, onDeleted }) {
       </div>
       <div className="adm-row">
         <label>Office <input value={d.office} onChange={(e) => setD({ ...d, office: e.target.value })} /></label>
+        <label title="The form then asks this service's eligibility questions first">Service <select value={d.service || ''} onChange={(e) => setD({ ...d, service: e.target.value })}>
+          <option value="">None</option>{services.map((s) => <option key={s.key} value={s.key}>{s.title}</option>)}
+        </select></label>
         <label>Form language <input value={d.form_lang || 'en-IN'} onChange={(e) => setD({ ...d, form_lang: e.target.value })} size={6} /></label>
         <label className="adm-grow">Documents <input value={d.documents.join(', ')} onChange={(e) => setD({ ...d, documents: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></label>
       </div>
@@ -241,7 +247,9 @@ function TemplateEditor({ t, onSaved, onDeleted }) {
 function Forms() {
   const [list, setList] = useState([]);
   const task = useTask();
-  useEffect(() => { task.run('Loading…', async () => setList(await api('/templates'))); }, []);
+  const [services, setServices] = useState([]);
+  useEffect(() => { task.run('Loading…', async () => { setServices((await api('/services')).services); setList(await api('/templates')); }); }, []);
+  const rescan = () => task.run('Reading the service folders…', () => api('/api/forms/scan', { method: 'POST' }));
   const upload = (e) => {
     e.preventDefault();
     const formEl = e.target;
@@ -253,7 +261,7 @@ function Forms() {
   };
   return (
     <>
-      <div className="adm-toolbar"><h2>Forms</h2></div>
+      <div className="adm-toolbar"><h2>Forms</h2><button type="button" disabled={!!task.busy} onClick={rescan} title="Reads new PDFs placed in backend/app/data/services/<service>/forms">Re-read service folder PDFs</button></div>
       <form className="adm-card adm-row" onSubmit={upload}>
         <input name="file" type="file" accept="application/pdf" required aria-label="PDF form" />
         <input name="title" placeholder="Form name (optional)" className="adm-grow" aria-label="Form name" />
@@ -261,7 +269,7 @@ function Forms() {
         <Status {...task} />
       </form>
       {list.map((t) => (
-        <TemplateEditor key={t.id} t={t}
+        <TemplateEditor key={t.id} t={t} services={services}
           onSaved={(n) => setList((l) => l.map((x) => (x.id === n.id ? n : x)))}
           onDeleted={(id) => setList((l) => l.filter((x) => x.id !== id))} />
       ))}
@@ -315,6 +323,19 @@ function StatusEdit({ r, task }) {
   );
 }
 
+// What the person answered before applying; "Applied anyway" means an answer did not match the rules.
+const CHECKED = { eligible: ['good', 'Matches'], override: ['warning', 'Applied anyway'] };
+function Eligibility({ e }) {
+  if (!e?.answers?.length) return <span className="adm-msg">–</span>;
+  const [tone, text] = CHECKED[e.result] || ['neutral', e.result || 'Asked'];
+  return (
+    <details><summary><span className={`adm-pill st-${tone}`}>{text}</span></summary>
+      {e.reason && <p className="adm-msg">{e.reason}</p>}
+      <dl className="adm-dl">{e.answers.map((a) => <div key={a.label}><dt>{a.label}</dt><dd>{a.value}</dd></div>)}</dl>
+    </details>
+  );
+}
+
 function Submissions() {
   const [mobile, setMobile] = useState('');
   const [rows, setRows] = useState([]);
@@ -335,7 +356,7 @@ function Submissions() {
       </form>
       <div className="adm-card adm-scroll">
         <table className="adm-table">
-          <thead><tr><th>When</th><th>Ref</th><th>Form</th><th>Mobile</th><th>Language</th><th>Channel</th><th>WhatsApp</th><th>Status</th><th>Details</th><th /></tr></thead>
+          <thead><tr><th>When</th><th>Ref</th><th>Form</th><th>Mobile</th><th>Language</th><th>Channel</th><th>WhatsApp</th><th>Eligibility</th><th>Status</th><th>Details</th><th /></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
@@ -346,6 +367,7 @@ function Submissions() {
                 <td>{LANG_EN[r.lang] || r.lang}</td>
                 <td>{r.channel}</td>
                 <td title={r.whatsapp_error || ''}><span className={`adm-pill st-${WA_STATUS[r.whatsapp_status] || 'neutral'}`}>{r.whatsapp_status || '–'}</span></td>
+                <td><Eligibility e={r.eligibility} /></td>
                 <td><StatusEdit r={r} task={task} /></td>
                 <td><details><summary>{Object.keys(r.fields || {}).length} fields</summary><pre>{JSON.stringify(r.fields, null, 1)}</pre></details></td>
                 <td><button onClick={() => task.run('Opening…', () => openPdf(`/submissions/${encodeURIComponent(r.id)}/pdf`))}>PDF</button></td>
@@ -800,17 +822,26 @@ function SignIn({ onDone }) {
 }
 
 const NAV = [
-  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['meetings', 'Meetings', '◷'], ['calls', 'Calls', '◔'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
-  ['house', 'Citizen profiles', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
+  ['Every day', ['overview', 'Overview'], ['desk', 'Front desk'], ['submissions', 'Submissions'], ['citizens', 'Citizen profiles']],
+  ['What people are told', ['services', 'Services'], ['forms', 'Forms'], ['notices', 'Notices and orders'], ['meetings', 'Meetings'], ['knowledge', 'Knowledge base']],
+  ['Phone and AI', ['calls', 'Calls'], ['campaigns', 'Campaigns'], ['ai', 'AI models']],
 ];
-const PAGES = { overview: Overview, desk: Desk, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
+const PAGES = { overview: Overview, desk: Desk, services: Services, notices: Notices, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, submissions: Submissions, citizens: Households, knowledge: KnowledgeBase, ai: AiModels };
+const OLD = { subs: 'submissions', house: 'citizens', kb: 'knowledge' }; // bookmarks from when pages were /admin#subs
 
 export default function Admin() {
   const [state, setState] = useState('loading');
   const [me, setMe] = useState(null);
-  const [tab, setTab] = useState(() => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'overview'));
   const [err, setErr] = useState('');
-  const go = (t) => { setTab(t); history.replaceState(null, '', `#${t}`); };
+  const section = usePath().split('/')[2] || 'overview';
+  const tab = PAGES[section] ? section : 'overview';
+  const go = (t) => navigate(`/admin/${t}`);
+  const title = NAV.flatMap((g) => g.slice(1)).find(([id]) => id === tab)[1];
+  useEffect(() => {
+    const old = location.hash.slice(1);
+    if (PAGES[OLD[old] || old]) history.replaceState(null, '', `/admin/${OLD[old] || old}`), navigate(location.href);
+  }, []);
+  useEffect(() => { document.title = `${title} · Cheppu admin`; }, [title]);
 
   const check = async () => {
     const { data } = await client.getSession();
@@ -845,13 +876,15 @@ export default function Admin() {
       <Toasts />
       <Confirm />
       <nav className="adm-side" aria-label="Admin">
-        <b className="adm-brand">Cheppu <small>admin</small></b>
-        {NAV.map(([id, label, icon]) => (
-          <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><span aria-hidden="true">{icon}</span>{label}</button>
+        <a className="adm-brand" href="/">Cheppu <small>admin</small></a>
+        {NAV.map(([group, ...items]) => (
+          <div key={group} className="adm-group"><small>{group}</small>
+            {items.map(([id, name]) => <a key={id} href={`/admin/${id}`} aria-current={tab === id ? 'page' : undefined}>{name}</a>)}
+          </div>
         ))}
         <div className="adm-me"><small title={me?.email}>{me?.email}</small><button onClick={out}>Sign out</button></div>
       </nav>
-      <main className="adm-main" key={tab}><Page go={go} /></main>
+      <main className="adm-main" key={tab}><Page go={go} /><Dictate /></main>
     </div>
   );
 }

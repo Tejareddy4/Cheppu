@@ -1,0 +1,97 @@
+{
+ "verified_on": "2026-12-12",
+ "sources": [
+  {
+   "title": "VB-G RAM G Act, Press Information Bureau (May 2026)",
+   "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/may/doc2026511867601.pdf"
+  }
+ ],
+ "limits": {
+  "age": 18
+ },
+ "questions": [
+  {
+   "key": "has_card",
+   "kind": "yes_no",
+   "expect": "no",
+   "label": {
+    "te-IN": "జాబ్ కార్డు ఉంది",
+    "hi-IN": "जॉब कार्ड है",
+    "en-IN": "Has a job card"
+   },
+   "question": {
+    "te-IN": "మీ కుటుంబానికి ఇప్పటికే e-KYC పూర్తయిన జాబ్ కార్డు ఉందా?",
+    "hi-IN": "क्या आपके परिवार के पास पहले से e-KYC वाला जॉब कार्ड है?",
+    "en-IN": "Does your family already have a job card with e-KYC done?"
+   },
+   "fail": {
+    "te-IN": "e-KYC పూర్తయిన పాత కార్డు కొత్త కార్డు వచ్చే వరకు చెల్లుతుంది. మళ్లీ దరఖాస్తు అవసరం లేదు.",
+    "hi-IN": "e-KYC वाला पुराना कार्ड नया कार्ड मिलने तक चलता है। दोबारा आवेदन की ज़रूरत नहीं है।",
+    "en-IN": "An old card with e-KYC stays valid until the new card comes, so you do not need to apply again."
+   }
+  },
+  {
+   "key": "rural",
+   "kind": "yes_no",
+   "expect": "yes",
+   "label": {
+    "te-IN": "గ్రామంలో నివాసం",
+    "hi-IN": "गाँव में रहते हैं",
+    "en-IN": "Lives in a village"
+   },
+   "question": {
+    "te-IN": "మీరు గ్రామంలో నివసిస్తున్నారా?",
+    "hi-IN": "क्या आप गाँव में रहते हैं?",
+    "en-IN": "Do you live in a village?"
+   },
+   "fail": {
+    "te-IN": "ఈ పథకం గ్రామాల్లో నివసించే కుటుంబాలకు మాత్రమే.",
+    "hi-IN": "यह योजना सिर्फ़ गाँव में रहने वाले परिवारों के लिए है।",
+    "en-IN": "This scheme is only for families who live in rural areas."
+   }
+  },
+  {
+   "key": "age",
+   "kind": "number",
+   "min": "age",
+   "label": {
+    "te-IN": "వయసు",
+    "hi-IN": "उम्र",
+    "en-IN": "Age"
+   },
+   "question": {
+    "te-IN": "మీ వయసు ఎంత?",
+    "hi-IN": "आपकी उम्र कितनी है?",
+    "en-IN": "How old are you?"
+   },
+   "fail": {
+    "te-IN": "పని కోసం నమోదు చేసుకోవడానికి {min} ఏళ్లు నిండాలి.",
+    "hi-IN": "काम के पंजीकरण के लिए उम्र {min} साल होनी चाहिए।",
+    "en-IN": "You must be at least {min} years old to register for work."
+   }
+  },
+  {
+   "key": "willing",
+   "kind": "yes_no",
+   "expect": "yes",
+   "label": {
+    "te-IN": "శారీరక పనికి సిద్ధం",
+    "hi-IN": "मेहनत के काम को तैयार",
+    "en-IN": "Willing to do manual work"
+   },
+   "question": {
+    "te-IN": "మట్టి పని లాంటి శారీరక పని చేయడానికి సిద్ధంగా ఉన్నారా?",
+    "hi-IN": "क्या आप मिट्टी खोदने जैसा मेहनत का काम करने को तैयार हैं?",
+    "en-IN": "Are you willing to do manual work such as earth work?"
+   },
+   "fail": {
+    "te-IN": "శారీరక పని చేయడానికి సిద్ధంగా ఉన్న పెద్దలకు ఈ పథకం వర్తిస్తుంది.",
+    "hi-IN": "यह योजना मेहनत का काम करने को तैयार बड़ों के लिए है।",
+    "en-IN": "The scheme is for adults who are willing to do manual work."
+   }
+  }
+ ],
+ "limit_labels": {
+  "age": "Minimum age"
+ }
+}

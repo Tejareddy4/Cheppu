@@ -1,0 +1,162 @@
+{
+ "te-IN": {
+  "title": "ఉపాధి పని కార్డు (VB-G RAM G)",
+  "about": "గ్రామాల్లో నివసించే, శారీరక పని చేయడానికి సిద్ధంగా ఉన్న {age} ఏళ్లు నిండిన వారు. కుటుంబానికి ఏడాదికి 125 రోజుల పని హామీ ఉంది.",
+  "keywords": [
+   "జాబ్ కార్డు",
+   "జాబ్ కార్డ్",
+   "ఉపాధి హామీ",
+   "ఉపాధి పని",
+   "ఉపాధి కార్డు",
+   "కూలి పని కార్డు"
+  ],
+  "office": "గ్రామ పంచాయతీ కార్యదర్శి గారు, గ్రామ పంచాయతీ కార్యాలయం",
+  "documents": [
+   "నింపిన VB-G RAM G దరఖాస్తు ఫారం",
+   "ఇంట్లో పని చేసే పెద్దలందరి ఆధార్ కాపీలు (SAMPLE - verify before use)",
+   "చిరునామా రుజువు (SAMPLE - verify before use)",
+   "పాస్‌పోర్ట్ సైజు ఫోటోలు (SAMPLE - verify before use)"
+  ],
+  "subject": "ఉపాధి పని కార్డు మంజూరు కోసం",
+  "body": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. VB-G RAM G పథకం కింద మా కుటుంబం నమోదు కోసం దరఖాస్తు చేసుకుంటున్నాను.\n\nపని చేయడానికి సిద్ధంగా ఉన్న పెద్దలు: {household_adults}.\n\nకావున, మా కుటుంబాన్ని నమోదు చేసి కార్డు జారీ చేయవలసిందిగా వినమ్రంగా కోరుచున్నాను.",
+  "fields": {
+   "mobile": {
+    "label": "మొబైల్ నంబర్",
+    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "మీ పేరు",
+    "question": "మీ పూర్తి పేరు చెప్పండి.",
+    "example": "రాములు"
+   },
+   "village": {
+    "label": "గ్రామం",
+    "question": "మీ ఊరు పేరు చెప్పండి.",
+    "example": "రామాపురం"
+   },
+   "mandal": {
+    "label": "మండలం",
+    "question": "మీ మండలం పేరు చెప్పండి.",
+    "example": "శంకర్‌పల్లి"
+   },
+   "district": {
+    "label": "జిల్లా",
+    "question": "మీ జిల్లా పేరు చెప్పండి.",
+    "example": "రంగారెడ్డి"
+   },
+   "household_adults": {
+    "label": "పని చేసే పెద్దలు",
+    "question": "మీ ఇంట్లో ఎవరెవరు పని చేస్తారు? పేర్లు, వయసు చెప్పండి.",
+    "example": "రాములు 45, లక్ష్మి 40"
+   }
+  }
+ },
+ "hi-IN": {
+  "title": "रोज़गार गारंटी कार्ड (VB-G RAM G)",
+  "about": "गाँव में रहने वाले, {age} साल या ज़्यादा उम्र के लोग जो मेहनत का काम करने को तैयार हैं। परिवार को साल में 125 दिन काम की गारंटी है।",
+  "keywords": [
+   "जॉब कार्ड",
+   "रोजगार गारंटी",
+   "रोज़गार गारंटी",
+   "मनरेगा",
+   "नरेगा"
+  ],
+  "office": "पंचायत सचिव, ग्राम पंचायत कार्यालय",
+  "documents": [
+   "भरा हुआ VB-G RAM G आवेदन फ़ॉर्म",
+   "काम करने वाले सभी बड़ों के आधार की कॉपी (SAMPLE - verify before use)",
+   "पते का सबूत (SAMPLE - verify before use)",
+   "पासपोर्ट साइज़ फ़ोटो (SAMPLE - verify before use)"
+  ],
+  "subject": "रोज़गार गारंटी कार्ड जारी करने के लिए",
+  "body": "मैं {applicant_name}, गाँव {village}, मंडल {mandal}, ज़िला {district} का निवासी हूँ। मैं VB-G RAM G योजना में अपने परिवार के पंजीकरण के लिए आवेदन कर रहा/रही हूँ।\n\nकाम करने को तैयार बड़े सदस्य: {household_adults}।\n\nनिवेदन है कि हमारे परिवार का पंजीकरण करके कार्ड जारी करने की कृपा करें।",
+  "fields": {
+   "mobile": {
+    "label": "मोबाइल नंबर",
+    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "आपका नाम",
+    "question": "अपना पूरा नाम बताइए।",
+    "example": "रामलाल"
+   },
+   "village": {
+    "label": "गाँव",
+    "question": "अपने गाँव का नाम बताइए।",
+    "example": "रामपुर"
+   },
+   "mandal": {
+    "label": "ब्लॉक / तहसील",
+    "question": "अपने ब्लॉक या तहसील का नाम बताइए।",
+    "example": "मलिहाबाद"
+   },
+   "district": {
+    "label": "ज़िला",
+    "question": "अपने ज़िले का नाम बताइए।",
+    "example": "लखनऊ"
+   },
+   "household_adults": {
+    "label": "काम करने वाले सदस्य",
+    "question": "घर में कौन-कौन काम करेगा? नाम और उम्र बताइए।",
+    "example": "रामू 45, लक्ष्मी 40"
+   }
+  }
+ },
+ "en-IN": {
+  "title": "Rural work card (VB-G RAM G)",
+  "about": "Adults of {age} or more who live in a village and are willing to do manual work. Each household is guaranteed 125 days of work a year.",
+  "keywords": [
+   "job card",
+   "work card",
+   "nrega",
+   "mgnrega",
+   "ram g",
+   "rozgar guarantee",
+   "upadhi hami",
+   "125 days"
+  ],
+  "office": "Gram Panchayat Secretary, Gram Panchayat Office",
+  "documents": [
+   "Filled VB-G RAM G application form",
+   "Aadhaar copies of every adult who will work (SAMPLE - verify before use)",
+   "Address proof (SAMPLE - verify before use)",
+   "Passport-size photos (SAMPLE - verify before use)"
+  ],
+  "subject": "Request for registration and a rural work card",
+  "body": "I, {applicant_name}, am a resident of {village} village, {mandal} mandal, {district} district. I am applying to register my household under the VB-G RAM G scheme.\n\nAdults willing to work: {household_adults}.\n\nI humbly request you to register our household and issue the card.",
+  "fields": {
+   "mobile": {
+    "label": "Mobile number",
+    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "example": "98480 12345"
+   },
+   "applicant_name": {
+    "label": "Your name",
+    "question": "Tell me your full name.",
+    "example": "Ramesh"
+   },
+   "village": {
+    "label": "Village",
+    "question": "Tell me the name of your village.",
+    "example": "Rampur"
+   },
+   "mandal": {
+    "label": "Mandal / Block",
+    "question": "Tell me the name of your mandal or block.",
+    "example": "Shankarpally"
+   },
+   "district": {
+    "label": "District",
+    "question": "Tell me the name of your district.",
+    "example": "Rangareddy"
+   },
+   "household_adults": {
+    "label": "Adults who will work",
+    "question": "Who in your home will work? Tell me their names and ages.",
+    "example": "Ramesh 45, Lakshmi 40"
+   }
+  }
+ }
+}

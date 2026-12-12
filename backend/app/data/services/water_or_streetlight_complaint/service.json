@@ -1,0 +1,105 @@
+{
+ "order": 6,
+ "title_te": "నీటి సరఫరా / వీధి దీపం ఫిర్యాదు",
+ "title_en": "Water supply or streetlight complaint",
+ "keywords": [
+  "నీళ్ళు",
+  "నీళ్లు",
+  "నీరు",
+  "నల్లా",
+  "నల్ల",
+  "బోరు",
+  "బోర్",
+  "మంచినీళ్ళు",
+  "పైప్",
+  "water",
+  "pani",
+  "పానీ",
+  "tap",
+  "వీధి దీపం",
+  "వీధిదీపం",
+  "దీపాలు",
+  "లైట్",
+  "లైట్లు",
+  "light",
+  "lights",
+  "streetlight",
+  "బత్తి",
+  "batti",
+  "కరెంట్ స్తంభం"
+ ],
+ "fields": [
+  {
+   "key": "mobile",
+   "kind": "phone",
+   "label_te": "మొబైల్ నంబర్",
+   "label_en": "Mobile number",
+   "question_te": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి.",
+   "example": "98480 12345"
+  },
+  {
+   "key": "applicant_name",
+   "kind": "name",
+   "label_te": "మీ పేరు",
+   "label_en": "Applicant name",
+   "question_te": "మీ పూర్తి పేరు చెప్పండి.",
+   "example": "రాములు"
+  },
+  {
+   "key": "village",
+   "kind": "place",
+   "label_te": "గ్రామం",
+   "label_en": "Village",
+   "question_te": "మీ ఊరు పేరు చెప్పండి.",
+   "example": "రామాపురం"
+  },
+  {
+   "key": "mandal",
+   "kind": "place",
+   "label_te": "మండలం",
+   "label_en": "Mandal",
+   "question_te": "మీ మండలం పేరు చెప్పండి.",
+   "example": "శంకర్‌పల్లి"
+  },
+  {
+   "key": "district",
+   "kind": "place",
+   "label_te": "జిల్లా",
+   "label_en": "District",
+   "question_te": "మీ జిల్లా పేరు చెప్పండి.",
+   "example": "రంగారెడ్డి"
+  },
+  {
+   "key": "location_detail",
+   "kind": "free",
+   "label_te": "ఏ వీధి / ప్రాంతం",
+   "label_en": "Street or area",
+   "question_te": "సమస్య ఏ వీధిలో లేదా ఏ ప్రాంతంలో ఉంది?",
+   "example": "గుడి దగ్గర వీధి"
+  },
+  {
+   "key": "since_when",
+   "kind": "free",
+   "label_te": "ఎప్పటి నుంచి",
+   "label_en": "Since when",
+   "question_te": "ఈ సమస్య ఎప్పటి నుంచి ఉంది?",
+   "example": "పది రోజుల నుంచి"
+  },
+  {
+   "key": "description",
+   "kind": "free",
+   "label_te": "వివరాలు",
+   "label_en": "Description",
+   "question_te": "సమస్య గురించి ఇంకా ఏమైనా చెప్పాలనుకుంటున్నారా?",
+   "example": "నల్లాలో నీళ్ళు రావడం లేదు"
+  }
+ ],
+ "office_te": "గ్రామ పంచాయతీ కార్యదర్శి గారు, గ్రామ పంచాయతీ కార్యాలయం (SAMPLE - verify before use)",
+ "office_en": "Gram Panchayat Secretary, Gram Panchayat Office (SAMPLE - verify before use)",
+ "documents": [
+  "సమస్య ఉన్న ప్రదేశం ఫోటో, ఉంటే (SAMPLE - verify before use)",
+  "దరఖాస్తుదారు చిరునామా రుజువు ప్రతి (SAMPLE - verify before use)"
+ ],
+ "subject_te": "{village} గ్రామంలో {issue_phrase} గురించి ఫిర్యాదు",
+ "body_te": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. మా గ్రామంలోని {location_detail} వద్ద {since_when} {issue_phrase} ఉంది.\n\nసమస్య వివరాలు: {description}\n\nకావున, తమరు దయచేసి ఈ సమస్యను పరిశీలించి, త్వరగా పరిష్కరించవలసిందిగా వినమ్రంగా కోరుచున్నాను."
+}

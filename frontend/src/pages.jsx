@@ -1,0 +1,251 @@
+import { useEffect, useState } from 'react';
+import { checkEligibility, listMeetings, listNotices, listServices } from './api.js';
+import { hush, MicButton, speak, SpeakButton } from './voice.jsx';
+import { PageHead, useSite } from './Site.jsx';
+import { toast } from './components/Toasts.jsx';
+import Icon from './components/Icon.jsx';
+
+const day = (d, lang, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => {
+  const x = new Date(`${d}T00:00:00`);
+  return Number.isNaN(+x) ? d : x.toLocaleDateString(lang, opts);
+};
+const clock = (hm, lang) => {
+  const x = new Date(`2000-01-01T${hm}`);
+  return Number.isNaN(+x) ? hm : x.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+};
+// The tag is for the office to act on; citizens see one plain line instead (see Service).
+const plain = (s) => s.replace(/\s*\(SAMPLE[^)]*\)/g, '');
+
+/* ---------- meetings ---------- */
+
+export function MeetingCard({ m, past }) {
+  const { lang, t } = useSite();
+  const when = `${day(m.date, lang)}, ${clock(m.time, lang)}`;
+  const aloud = [m.name, when, m.description, ...(m.agenda || []).map((a) => [a.name, a.description].filter(Boolean).join(': '))].filter(Boolean).join('. ');
+  return (
+    <article className={`meeting${past ? ' is-past' : ''}`}>
+      <p className="meeting-date" aria-hidden="true"><b>{day(m.date, lang, { day: 'numeric' })}</b>{day(m.date, lang, { month: 'short' })}</p>
+      <div>
+        <h3>{m.name}</h3>
+        <p className="when">{when}{past && ` · ${t('held', 'జరిగింది')}`}</p>
+        {m.description && <p>{m.description}</p>}
+        {!!m.agenda?.length && (
+          <details><summary>{t('What will be discussed', 'చర్చించే విషయాలు')}</summary>
+            <ol>{m.agenda.map((a, i) => <li key={i}><b>{a.name}</b>{a.description && ` ${a.description}`}</li>)}</ol>
+          </details>
+        )}
+        <SpeakButton text={aloud} lang={lang} label={t('Hear', 'వినండి')} />
+      </div>
+    </article>
+  );
+}
+
+export function Meetings() {
+  const { t } = useSite();
+  const [m, setM] = useState(null);
+  useEffect(() => { listMeetings().then(setM).catch((e) => { setM({ upcoming: [], past: [] }); toast.push(e.message); }); }, []);
+  return (
+    <>
+      <PageHead title={t('Meetings', 'సమావేశాలు')} lede={t('Gram Sabha and other meetings, with the date and what will be discussed.', 'గ్రామ సభ మరియు ఇతర సమావేశాల తేదీలు, చర్చించే విషయాలు.')} />
+      <div className="wrap section">
+        {!m && <p className="empty">{t('Loading…', 'వస్తోంది…')}</p>}
+        {m && !m.upcoming.length && <p className="empty">{t('No meeting is planned now.', 'ప్రస్తుతం సమావేశాలు లేవు.')}</p>}
+        <div className="stack">{m?.upcoming.map((x) => <MeetingCard key={x.id} m={x} />)}</div>
+        {!!m?.past.length && <><h2 className="group-title">{t('Past meetings', 'జరిగిన సమావేశాలు')}</h2><div className="stack">{m.past.map((x) => <MeetingCard key={x.id} m={x} past />)}</div></>}
+      </div>
+    </>
+  );
+}
+
+/* ---------- notices ---------- */
+
+const KINDS = { notification: ['Notification', 'ప్రకటన'], order: ['Government order', 'ప్రభుత్వ ఉత్తర్వు'], eligibility: ['Who can apply', 'అర్హత'], grievance: ['Grievance', 'ఫిర్యాదు'], guide: ['Guide', 'మార్గదర్శి'] };
+
+const inLang = (n, t) => ({ title: t(n.title, n.title_te || n.title), body: t(n.body, n.body_te || n.body) });
+
+export function NoticeRow({ n }) {
+  const { lang, t } = useSite();
+  return (
+    <a className="notice-row" href={`/notices#${n.id}`}>
+      <small>{t(...KINDS[n.kind])} · {day(n.date, lang)}</small><b>{inLang(n, t).title}</b>
+    </a>
+  );
+}
+
+export function Notices() {
+  const { lang, t } = useSite();
+  const [list, setList] = useState(null);
+  const [kind, setKind] = useState('');
+  useEffect(() => { listNotices().then((r) => setList(r.notices)).catch((e) => { setList([]); toast.push(e.message); }); }, []);
+  useEffect(() => { if (list && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [list]);
+  const kinds = Object.keys(KINDS).filter((k) => list?.some((n) => n.kind === k));
+  return (
+    <>
+      <PageHead title={t('Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు')} lede={t('Government notifications, orders, who can apply, and where to take a grievance.', 'ప్రభుత్వ ప్రకటనలు, ఉత్తర్వులు, ఎవరు అర్హులు, ఫిర్యాదు ఎక్కడ ఇవ్వాలి.')} />
+      <div className="wrap section narrow">
+        {kinds.length > 1 && (
+          <div className="chips" role="group" aria-label={t('Show', 'చూపించు')}>
+            {['', ...kinds].map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{k ? t(...KINDS[k]) : t('All', 'అన్నీ')}</button>)}
+          </div>
+        )}
+        {list && !list.length && <p className="empty">{t('No notices yet.', 'ఇంకా ప్రకటనలు లేవు.')}</p>}
+        {list?.filter((n) => !kind || n.kind === kind).map((n) => {
+          const x = inLang(n, t);
+          return (
+            <article className="notice" key={n.id} id={n.id}>
+              <p className="when">{t(...KINDS[n.kind])} · {day(n.date, lang)}</p>
+              <h2>{x.title}</h2>
+              <p>{x.body}</p>
+              <div className="row">
+                <SpeakButton text={`${x.title}. ${x.body}`} lang={lang} label={t('Hear', 'వినండి')} />
+                {n.source_url && <a className="more" href={n.source_url} target="_blank" rel="noreferrer">{t('Government source', 'ప్రభుత్వ మూలం')}</a>}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/* ---------- services ---------- */
+
+function useServices() {
+  const { lang } = useSite();
+  const [list, setList] = useState(null);
+  useEffect(() => { listServices(lang).then((r) => setList(r.services)).catch((e) => { setList([]); toast.push(e.message); }); }, [lang]);
+  return list;
+}
+
+export function Services() {
+  const { t } = useSite();
+  const list = useServices();
+  return (
+    <>
+      <PageHead title={t('Services', 'సేవలు')} lede={t('Choose a service to see who can apply, which papers to carry and which office to visit.', 'ఎవరు అర్హులు, ఏ పత్రాలు కావాలి, ఏ కార్యాలయానికి వెళ్లాలి అని చూడటానికి సేవను ఎంచుకోండి.')} />
+      <div className="wrap section">
+        <ol className="index">
+          {list?.map((s, i) => (
+            <li key={s.key}><a href={`/services/${s.key}`}>
+              <span className="index-no" aria-hidden="true">{i + 1}</span>
+              <span><b>{s.title}</b><small>{s.about}</small></span>
+              <span className="index-tag">{s.has_check ? t('Eligibility check', 'అర్హత తనిఖీ') : t('Letter', 'లేఖ')}</span>
+            </a></li>
+          ))}
+        </ol>
+      </div>
+    </>
+  );
+}
+
+// The same questions Cheppu asks on the phone, one at a time: each is read aloud and can be tapped, typed or spoken.
+function EligibilityCheck({ service }) {
+  const { lang, t } = useSite();
+  const [s, setS] = useState(null); // the server's last answer: {answers, status, question, reason, unclear, total}
+  const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState('');
+  useEffect(() => { // language changed midway: the same question again, in the new language
+    if (s) checkEligibility(service.key, { answers: s.answers, lang }).then(setS).catch(() => {});
+  }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const apply = () => {
+    try { sessionStorage.setItem('cheppu_from', JSON.stringify({ service: service.key, answers: s?.answers || {} })); } catch { /* private mode: the kiosk asks again */ }
+  };
+  const send = async (text, answers = s?.answers || {}) => {
+    setBusy(true);
+    try {
+      const r = await checkEligibility(service.key, { answers, text, lang });
+      setS(r); setTyped('');
+      const sorry = t('I did not understand. ', 'అర్థం కాలేదు. ');
+      speak(r.status === 'ask' ? (r.unclear ? sorry : '') + r.question.question + (r.question.options.length ? ` ${r.question.options.map((o) => o.label).join(', ')}` : '')
+        : r.status === 'eligible' ? t('You look eligible. You can apply now.', 'మీరు అర్హులు. ఇప్పుడు దరఖాస్తు చేయవచ్చు.') : r.reason, lang);
+    } catch (e) { toast.push(e.message); } finally { setBusy(false); }
+  };
+  const restart = () => { hush(); setS(null); };
+
+  if (!s) return (
+    <section className="check">
+      <h2>{t('Can you apply?', 'మీరు అర్హులా?')}</h2>
+      <p>{t('Answer a few questions before you fill anything. Speak, tap or type. Nothing is saved.', 'ఏదైనా నింపే ముందు కొన్ని ప్రశ్నలకు సమాధానం చెప్పండి. మాట్లాడవచ్చు, నొక్కవచ్చు, టైప్ చేయవచ్చు. ఏదీ భద్రపరచము.')}</p>
+      <button type="button" className="btn" disabled={busy} onClick={() => send('', {})}>{t('Start the check', 'తనిఖీ ప్రారంభించండి')}</button>
+    </section>
+  );
+  if (s.status !== 'ask') {
+    const ok = s.status === 'eligible';
+    return (
+      <section className={`check ${ok ? 'is-ok' : 'is-no'}`} aria-live="polite">
+        <h2>{ok ? t('You look eligible', 'మీరు అర్హులుగా కనిపిస్తున్నారు') : t('You may not be eligible', 'మీరు అర్హులు కాకపోవచ్చు')}</h2>
+        {s.reason && <p>{s.reason}</p>}
+        <p>{t('The office checks your papers and makes the final decision.', 'కార్యాలయం మీ పత్రాలు పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.')}</p>
+        <div className="row">
+          <a className="btn gold" href="/kiosk" onClick={apply}>{ok ? t('Apply by speaking', 'మాట్లాడి దరఖాస్తు చేయండి') : t('Apply anyway', 'అయినా దరఖాస్తు చేయండి')}</a>
+          <button type="button" className="btn ghost" onClick={restart}>{t('Check again', 'మళ్లీ చూడండి')}</button>
+        </div>
+      </section>
+    );
+  }
+  const q = s.question;
+  const options = q.kind === 'yes_no' ? [{ value: 'yes', label: t('Yes', 'అవును') }, { value: 'no', label: t('No', 'కాదు') }] : q.options;
+  return (
+    <section className="check">
+      <p className="when">{t('Question', 'ప్రశ్న')} {Object.keys(s.answers).length + 1}</p>
+      <h2 aria-live="polite">{q.question}</h2>
+      {s.unclear && <p role="alert">{t('I did not understand. Please answer again.', 'అర్థం కాలేదు. మళ్లీ చెప్పండి.')}</p>}
+      {!!options.length && <div className="options">{options.map((o) => <button key={o.value} type="button" className="option" disabled={busy} onClick={() => send(o.value)}>{o.label}</button>)}</div>}
+      <form className="field-box" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) send(typed); }}>
+        {q.kind === 'number' && <><input value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" aria-label={q.question} autoFocus /><button className="btn" disabled={busy || !typed.trim()}>{t('Next', 'తర్వాత')}</button></>}
+        <MicButton key={q.key} lang={lang} question={q.question} label={t('Speak the answer', 'సమాధానం చెప్పండి')} onText={(x) => send(x)} />
+        <SpeakButton key={`${q.key}-s`} text={q.question} lang={lang} label={t('Hear', 'వినండి')} />
+      </form>
+      <button type="button" className="more" onClick={restart}>{t('Stop the check', 'తనిఖీ ఆపండి')}</button>
+    </section>
+  );
+}
+
+export function Service({ id }) {
+  const { lang, t } = useSite();
+  const list = useServices();
+  const s = list?.find((x) => x.key === id);
+  if (!list) return <p className="wrap empty">{t('Loading…', 'వస్తోంది…')}</p>;
+  if (!s) return <NotFound />;
+  const docs = s.documents.map(plain);
+  const sample = [s.office, ...s.documents].some((x) => x.includes('(SAMPLE'));
+  const start = () => { try { sessionStorage.setItem('cheppu_from', JSON.stringify({ service: s.key, answers: {} })); } catch { /* the kiosk asks which service */ } };
+  return (
+    <>
+      <PageHead title={s.title} lede={s.about} crumbs={[['/services', t('Services', 'సేవలు')]]} />
+      <div className="wrap section article">
+        <div>
+          {s.has_check && <EligibilityCheck service={s} />}
+          <h2>{t('Papers to carry', 'తీసుకెళ్లాల్సిన పత్రాలు')}</h2>
+          <ul className="papers">{docs.map((d) => <li key={d}><Icon name="check" size={20} />{d}</li>)}</ul>
+          {sample && <p className="note">{t('This list is not confirmed by the office yet. Ask the office before you go.', 'ఈ జాబితాను కార్యాలయం ఇంకా నిర్ధారించలేదు. వెళ్లే ముందు కార్యాలయంలో అడగండి.')}</p>}
+          <SpeakButton text={`${t('Papers to carry', 'తీసుకెళ్లాల్సిన పత్రాలు')}. ${docs.join('. ')}`} lang={lang} label={t('Hear the list', 'జాబితా వినండి')} />
+          <h2>{t('What Cheppu will ask', 'చెప్పు అడిగేవి')}</h2>
+          <p>{s.asks.join(', ')}.</p>
+        </div>
+        <aside className="facts">
+          <h2>{t('Apply', 'దరఖాస్తు')}</h2>
+          <a className="btn" href="/kiosk" onClick={start}><Icon name="mic" size={20} />{t('Apply by speaking', 'మాట్లాడి దరఖాస్తు చేయండి')}</a>
+          {s.forms.map((f) => <a key={f.id} className="btn ghost" href={`/forms/${f.id}`}><Icon name="doc" size={20} />{t('Fill the official form', 'ప్రభుత్వ ఫారం నింపండి')}</a>)}
+          <dl><div><dt>{t('Submit at', 'ఎక్కడ ఇవ్వాలి')}</dt><dd>{plain(s.office)}</dd></div></dl>
+          {!!s.sources.length && (
+            <><h3>{t('Where the rules come from', 'నియమాల మూలం')}</h3>
+              <ul>{s.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}</ul>
+              {s.verified_on && <p className="when">{t('Checked on', 'పరిశీలించిన తేదీ')} {day(s.verified_on, lang)}</p>}</>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}
+
+export function NotFound() {
+  const { t } = useSite();
+  return (
+    <>
+      <PageHead title={t('This page does not exist', 'ఈ పేజీ లేదు')} lede={t('The address may have changed. Start again from the services.', 'చిరునామా మారి ఉండవచ్చు. సేవల నుంచి మళ్లీ ప్రారంభించండి.')}><a className="btn" href="/services">{t('See all services', 'అన్ని సేవలు చూడండి')}</a></PageHead>
+      <div className="section" />
+    </>
+  );
+}

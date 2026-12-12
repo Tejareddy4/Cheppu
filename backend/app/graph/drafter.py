@@ -8,14 +8,14 @@ from pydantic import BaseModel
 
 from app import config
 from app.graph.state import Conv, Letter, TurnState
-from app.services import i18n, llm
+from app.services import eligibility, i18n, llm
 
 log = logging.getLogger("cheppu.drafter")
 _SAMPLE = re.compile(r"\s*\(SAMPLE - verify before use\)")
 
 
 def _vars(c: Conv, lang: str) -> dict:
-    v = defaultdict(str, c.fields)
+    v = defaultdict(str, {**eligibility.facts(c, lang), **c.fields})
     rel = c.extras.get("relation")
     same_person = c.fields.get("beneficiary_name") == c.fields.get("applicant_name")
     # Rule-based relation words are Telugu; only use them in a letter of the same script.
@@ -32,7 +32,7 @@ def _frame(c: Conv, lang: str) -> dict:
     rt = i18n.rtype(lang, c.request_type)
     f = defaultdict(str, c.fields)
     office = _SAMPLE.sub("", rt["office"])
-    if c.request_type == "water_or_streetlight_complaint":
+    if c.request_type in ("water_or_streetlight_complaint", "job_card"):  # panchayat office, in the village itself
         where = i18n.letter(lang, "to_village", village=f["village"])
     else:
         where = i18n.letter(lang, "to_mandal", mandal=f["mandal"])
@@ -53,7 +53,12 @@ def _readback(c: Conv) -> str:
     f = defaultdict(str, c.fields)
     subject = rt["subject"].format_map(_vars(c, L))
     office = _SAMPLE.sub("", rt["office"]).split(",")[0]
-    return i18n.ui(L, "readback", office=office, name=f["applicant_name"], subject=subject, since=f["since_when"], description=f["description"])
+    if "since_when" in f:
+        said = [f["since_when"], f["description"]]
+    else:  # services without a "since when": the answers particular to this service, then the village
+        known = {"mobile", "applicant_name", "village", "mandal", "district"}
+        said = [*eligibility.facts(c, L).values()][:1] + [c.fields[d["key"]] for d in c.field_defs() if d["key"] in c.fields and d["key"] not in known] + [f["village"]]
+    return i18n.ui(L, "readback", office=office, name=f["applicant_name"], subject=subject, since=said[0], description=", ".join(said[1:]))
 
 
 def draft_template(c: Conv) -> Letter:
@@ -78,7 +83,7 @@ def _digits(s: str) -> set[str]:
 def draft_llm(c: Conv) -> Letter:
     lang = c.letter_lang or c.lang
     tmpl = draft_template(c)
-    facts = dict(c.fields)
+    facts = {**eligibility.facts(c, "en-IN"), **c.fields}
     if c.extras.get("relation"):
         facts["relation_of_beneficiary_to_applicant"] = c.extras["relation"]
     if c.extras.get("issue_kind"):
@@ -98,7 +103,7 @@ def draft_llm(c: Conv) -> Letter:
         f"Reference letter you may improve but must stay faithful to:\nSubject: {tmpl.subject}\n{tmpl.body}"
     )
     d = llm.json_call(system, user, LLMDraft, max_tokens=2000, models=config.GEMINI_DRAFT_MODELS)
-    allowed = _digits(" ".join(c.fields.values())) | _digits(tmpl.to)
+    allowed = _digits(" ".join(map(str, facts.values()))) | _digits(tmpl.to)
     if _digits(d.subject + d.body + d.readback + " ".join(d.from_lines)) - allowed:
         raise ValueError("draft introduced numbers not in the confirmed facts")
     if len(d.from_lines) != 3 or not d.signer.strip():

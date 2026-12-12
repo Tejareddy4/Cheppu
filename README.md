@@ -122,7 +122,7 @@ Gemini Live has no unlimited tier: limits are per project and model (see AI Stud
 
 ## Front desk
 
-The admin page has a **Front desk** tab (`/admin#desk`) for staff at the office counter. It uses the same sign-in as admin.
+The admin page has a **Front desk** tab (`/admin/desk`) for staff at the office counter. It uses the same sign-in as admin.
 
 - **Tokens.** Each citizen at the counter gets a daily token (`A-01`, `A-02`, …) as a walk-in, or from a finished letter found by mobile number. A token moves from *waiting* to *called* to *served*, or to *no-show*. A no-show can be put back in the queue. **Send to…** hands a token to another office, where it waits again.
 - **Alerts.** These show tokens waiting 30 minutes or more, and today's letters that WhatsApp could not deliver.
@@ -171,9 +171,28 @@ curl -X POST http://localhost:8741/api/agent/kb/search -H "X-API-Key: <key>" -H 
 # {"hits": [{"source": "...", "text": "...", "score": 0.82}], "answer": "..."}
 ```
 
-## Form agent: the `formate` folder
+## Services, eligibility and notices
 
-Drop government PDF forms (any language) into `backend/formate/`. The form agent reads each new PDF once with
+Every service has its own folder in `backend/app/data/services/<service>/`:
+
+- `service.json`: office, documents, the fields Cheppu asks for, and the order on the website.
+- `text.json`: title, questions and keywords per language. A missing language falls back to English.
+- `eligibility.json` (optional): the questions asked **before** applying, the limits (age, income, land), the rules,
+  and the government orders they come from.
+- `forms/*.pdf` (optional): the official blank forms.
+
+The website (`/services/<service>`), the kiosk, the phone line and WhatsApp all use the same eligibility questions.
+Someone who does not match hears the reason and can still apply, because the office decides; the admin then sees
+"Applied anyway". Admins change limits in `/admin/services`, without a deploy.
+
+Notices (notifications, government orders, grievance routes) start from `backend/app/data/notices.json` and are edited
+in `/admin/notices`. They show at `/notices`, and go into the knowledge base so people can ask about them by voice.
+
+Entries marked `(SAMPLE - verify before use)` must be confirmed by the office.
+
+## Form agent: PDFs in the service folders
+
+Drop government PDF forms (any language) into `backend/app/data/services/<service>/forms/`. The form agent reads each new PDF once with
 Gemini — field names, where each blank sits on the page, and keywords in all 11 languages — and keeps it in the
 same store the admin templates use (`fmt_<file-hash>` ids, also registered as voice request types). The page at
 `http://localhost:8741/forms` walks a citizen through it:
@@ -188,7 +207,7 @@ is only re-read when its contents change. **Admin-uploaded templates** (in `/adm
 catalog: once the admin reviews the fields and switches the form on, citizens can reach it from `/forms` too.
 
 ```bash
-curl -X POST localhost:8741/api/forms/scan                                  # index new PDFs in formate/
+curl -X POST localhost:8741/api/forms/scan -H "Authorization: Bearer <admin token>"   # index new PDFs
 curl -X POST localhost:8741/api/forms/match -H "Content-Type: application/json" \
   -d '{"problem": "అమ్మకు పెన్షన్ రావడం లేదు", "lang": "te-IN"}'            # problem -> form + fields
 # store the problem + answers as a JSON record (submissions table, channel "forms")
@@ -197,8 +216,9 @@ curl -X POST localhost:8741/api/forms/save -H "Content-Type: application/json" \
 # fill the PDF FROM the saved record (edited values update the same record)
 curl -X POST localhost:8741/api/forms/fill -H "Content-Type: application/json" \
   -d '{"record_id": "frm_…"}' -o filled.pdf
-curl localhost:8741/api/forms/records                                       # saved requests, newest first
-curl localhost:8741/api/forms/records/frm_…/pdf -o filled.pdf               # the stored filled PDF
+# admin only: saved answers carry names and mobile numbers
+curl localhost:8741/api/forms/records -H "Authorization: Bearer <admin token>"         # newest first
+curl localhost:8741/api/forms/records/frm_…/pdf -H "Authorization: Bearer <admin token>" -o filled.pdf               # the stored filled PDF
 ```
 
 
@@ -220,7 +240,7 @@ The language chosen at the start is used for the conversation and letter. It is 
 
 ## Data you can edit
 
-- `backend/app/data/request_types.json` — request categories and the information each one collects.
+- `backend/app/data/services/` — one folder per service: what it collects, who can apply, and its forms.
 - `backend/app/data/villages.json` — village names and their mandal/district mappings.
 - `backend/app/data/i18n.json` — translations, prompts, command phrases, office names and document checklists.
 

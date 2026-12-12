@@ -15,7 +15,7 @@ from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
 
-_PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "MEMBER": 0.25, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
+_PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "ELIGIBILITY": 0.17, "NOT_ELIGIBLE": 0.17, "MEMBER": 0.25, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
 
 
 class TextIn(BaseModel):
@@ -29,6 +29,8 @@ class TextIn(BaseModel):
 class SessionIn(BaseModel):
     lang: str = i18n.DEFAULT
     speak: bool | Literal["later"] = True
+    service: str | None = None  # opened from a service page: skip "what is your problem?"
+    answers: dict[str, str | int] = {}  # eligibility answers already given on that page
 
 
 def load_conv(sid: str) -> Conv:
@@ -144,7 +146,18 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
 def create_session(body: SessionIn | None = None):
     lang = body.lang if body and body.lang in i18n.LANGS else i18n.DEFAULT
     c = Conv(id=uuid.uuid4().hex, lang=lang)
-    return turn(c, "", "start", speak=body.speak if body else True)
+    if not (body and body.service in config.REQUEST_TYPES):
+        return turn(c, "", "start", speak=body.speak if body else True)
+    run_turn(c, "", "start")
+    out = run_turn(c, body.service)
+    for _ in range(len(body.answers)):
+        c = out["conv"]
+        if c.step != "ELIGIBILITY" or c.current_field not in body.answers:
+            break
+        out = run_turn(c, redact(str(body.answers[c.current_field]))[:40])
+    c = out["conv"]
+    store.save(c.id, c.model_dump_json())
+    return respond(c, out["reply"], out.get("choices", []), speak=body.speak)
 
 
 @router.get("/{sid}")

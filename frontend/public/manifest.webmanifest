@@ -2,11 +2,9 @@
   "name": "Cheppu",
   "short_name": "Cheppu",
   "start_url": "/",
-  "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
-  "orientation": "portrait",
-  "background_color": "#a8ddd3",
-  "theme_color": "#0b6b5d",
+  "display": "standalone",
+  "background_color": "#fbf8f2",
+  "theme_color": "#8f2d1b",
   "icons": [
     { "src": "/icons/cheppu-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any maskable" },
     { "src": "/icons/cheppu-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }

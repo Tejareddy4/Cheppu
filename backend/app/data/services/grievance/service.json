@@ -1,0 +1,82 @@
+{
+ "order": 7,
+ "title_te": "ప్రజావాణి అర్జీ (ఇతర సమస్యలు)",
+ "title_en": "Grievance letter for Prajavani (any other problem)",
+ "keywords": [
+  "ప్రజావాణి",
+  "ఫిర్యాదు లేఖ",
+  "అర్జీ రాయాలి",
+  "అర్జీ రాయండి",
+  "వినతి పత్రం",
+  "prajavani",
+  "grievance",
+  "complaint letter",
+  "petition"
+ ],
+ "fields": [
+  {
+   "key": "mobile",
+   "kind": "phone",
+   "label_te": "మొబైల్ నంబర్",
+   "label_en": "Mobile number",
+   "question_te": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి.",
+   "example": "98480 12345"
+  },
+  {
+   "key": "applicant_name",
+   "kind": "name",
+   "label_te": "మీ పేరు",
+   "label_en": "Applicant name",
+   "question_te": "మీ పూర్తి పేరు చెప్పండి.",
+   "example": "రాములు"
+  },
+  {
+   "key": "village",
+   "kind": "place",
+   "label_te": "గ్రామం",
+   "label_en": "Village",
+   "question_te": "మీ ఊరు పేరు చెప్పండి.",
+   "example": "రామాపురం"
+  },
+  {
+   "key": "mandal",
+   "kind": "place",
+   "label_te": "మండలం",
+   "label_en": "Mandal",
+   "question_te": "మీ మండలం పేరు చెప్పండి.",
+   "example": "శంకర్‌పల్లి"
+  },
+  {
+   "key": "district",
+   "kind": "place",
+   "label_te": "జిల్లా",
+   "label_en": "District",
+   "question_te": "మీ జిల్లా పేరు చెప్పండి.",
+   "example": "రంగారెడ్డి"
+  },
+  {
+   "key": "since_when",
+   "kind": "free",
+   "label_te": "ఎప్పటి నుంచి",
+   "label_en": "Since when",
+   "question_te": "ఈ సమస్య ఎప్పటి నుంచి ఉంది?",
+   "example": "మూడు నెలల నుంచి"
+  },
+  {
+   "key": "description",
+   "kind": "free",
+   "label_te": "సమస్య",
+   "label_en": "The problem",
+   "question_te": "మీ సమస్య పూర్తిగా చెప్పండి. ఏం జరగాలని కోరుకుంటున్నారు?",
+   "example": "మా వీధికి రోడ్డు కావాలి"
+  }
+ ],
+ "office_te": "మండల పరిషత్ అభివృద్ధి అధికారి (MPDO) గారు, మండల పరిషత్ కార్యాలయం",
+ "office_en": "Mandal Parishad Development Officer (MPDO), Mandal Parishad Office",
+ "documents": [
+  "మీ సమస్యకు సంబంధించిన పత్రాల కాపీలు (SAMPLE - verify before use)",
+  "గుర్తింపు కార్డు కాపీ (SAMPLE - verify before use)"
+ ],
+ "subject_te": "ప్రజావాణి అర్జీ: సమస్య పరిష్కారం కోసం",
+ "body_te": "నేను {applicant_name}, {village} గ్రామం, {mandal} మండలం, {district} జిల్లా నివాసిని. {since_when} నాకు ఈ క్రింది సమస్య ఉంది.\n\n{description}\n\nకావున, ఈ అర్జీని ప్రజావాణిలో నమోదు చేసి, విచారించి పరిష్కరించవలసిందిగా వినమ్రంగా కోరుచున్నాను."
+}
