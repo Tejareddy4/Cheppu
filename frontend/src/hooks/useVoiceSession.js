@@ -243,23 +243,26 @@ export function useVoiceSession() {
   }
 
   // ---- turn handling -----------------------------------------------------
-  async function apply(resp, run, speak = true) {
+  function applyData(resp) {
     mockRef.current = !!resp.mock;
-    const g = quietRef.current ? null : pickGesture(dataRef.current, resp);
-    quietRef.current = false;
-    if (g) setGesture({ type: g, id: ++gestureId.current });
     dataRef.current = resp;
     setData(resp);
     changeLang(resp.lang);
+    store.set(resp.session_id);
+    sidRef.current = resp.session_id;
+    setSessionId(resp.session_id);
+  }
+
+  async function apply(resp, run, speak = true) {
+    const g = quietRef.current ? null : pickGesture(dataRef.current, resp);
+    quietRef.current = false;
+    if (g) setGesture({ type: g, id: ++gestureId.current });
+    applyData(resp);
     if (resp.action === 'print' && resp.letter_url) printPdf(resp.letter_url);
     if (resp.deleted) {
       store.clear();
       sidRef.current = null;
       setSessionId(null);
-    } else {
-      store.set(resp.session_id);
-      sidRef.current = resp.session_id;
-      setSessionId(resp.session_id);
     }
     setStatus(speak ? 'speaking' : (liveModeRef.current ? 'thinking' : 'idle'));
     if (speak && !liveModeRef.current) await play(resp);
@@ -294,13 +297,42 @@ export function useVoiceSession() {
     }
     if (run !== runRef.current) return;
     redoRef.current = null; // drop any retained audio blob
-    if (liveAllowed && LIVE_LANGS.includes(resp.lang) && resp.session_id && !liveModeRef.current) {
+    // Instant screen, honest voice state: the conversation opens the moment the session
+    // exists, and the orb clearly shows 'connecting the voice…' while the Gemini Live
+    // token mint + websocket happen (a second or two). When Live is up it speaks the
+    // greeting and owns the mic; if it fails or is slow, the HTTP voice flow takes over
+    // (greeting over TTS, recorder listening) so the citizen is never left waiting silently.
+    const wantLive = liveAllowed && LIVE_LANGS.includes(resp.lang) && resp.session_id && !liveModeRef.current;
+    if (!wantLive) {
+      await apply(resp, run, true);
+      return;
+    }
+    applyData(resp);
+    setStatus('connecting');
+    let settled = false;
+    const fallback = async () => {
+      if (settled || run !== runRef.current) return;
+      settled = true;
+      await apply(resp, run, true); // greet over HTTP TTS, then listen
+    };
+    const giveUp = setTimeout(fallback, 12000); // Live is unusually slow: do not wait longer
+    (async () => {
       try {
         const token = await api.getLive(resp.session_id);
-        if (token.enabled && await live.start(token, resp.reply, resp.session_id)) liveModeRef.current = true;
-      } catch { /* retain HTTP voice fallback */ }
-    }
-    await apply(resp, run, !liveModeRef.current);
+        if (token.enabled && await live.start(token, resp.reply, resp.session_id)) {
+          if (settled || sidRef.current !== resp.session_id) return; // fallback ran or the visitor restarted
+          settled = true;
+          clearTimeout(giveUp);
+          stopPlayRef.current?.();
+          srRef.current?.abort();
+          rec.cancel(); // the mic belongs to Gemini Live from here; never close live itself
+          liveModeRef.current = true;
+          return; // Live is speaking the greeting; its own status events take over
+        }
+      } catch { /* fall back below */ }
+      clearTimeout(giveUp);
+      fallback();
+    })();
   }
 
   useEffect(() => {
@@ -350,6 +382,13 @@ export function useVoiceSession() {
     send(() => api.createSession(l, from));
   }
 
+  // After the verification sheet closes (done or skipped): a resume turn makes the agent
+  // ask the pending question again (the village, or whatever was next when the gate fired).
+  function askPending() {
+    if (!sidRef.current) return;
+    send(() => api.getSession(sidRef.current));
+  }
+
   function switchLang(l) {
     if (!sidRef.current || l === langRef.current) return;
     interrupt();
@@ -383,6 +422,7 @@ export function useVoiceSession() {
     onMic,
     pauseForTyping,
     choose: (value) => sendText(value, 'text'),
+    askPending,
     sendText,
     silence: () => sendText('', 'silence'),
     retry: () => redoRef.current?.(),

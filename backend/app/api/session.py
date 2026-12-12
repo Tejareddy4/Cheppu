@@ -3,14 +3,14 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app import config
 from app.graph.planner import run_turn
 from app.graph.question import display_prompt
 from app.graph.state import Conv
-from app.services import i18n, store, submit, tts
+from app.services import i18n, store, submit, tts, verify
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
@@ -125,6 +125,8 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "action": action,
         "pace": pace(c),
         "age_band": c.age_band,
+        # the verification gate's state, so the app can reopen the photo sheet after a reload
+        "verification": verify.safe_view(c.verification),
     }
 
 
@@ -174,6 +176,48 @@ def post_text(sid: str, body: TextIn):
 
 class AskIn(BaseModel):
     question: str
+
+
+# ---- identity verification (see services/verify.py) --------------------------
+
+@router.get("/{sid}/verify")
+def get_verify(sid: str):
+    return verify.safe_view(load_conv(sid).verification)
+
+
+@router.post("/{sid}/verify/probe")
+async def verify_probe(sid: str, file: UploadFile = File(...)):
+    """Auto-capture helper: is the camera seeing a document/card (not a human face)?"""
+    load_conv(sid)  # the session must exist; the probe itself needs no conversation state
+    raw = await file.read(4 * 1024 * 1024 + 1)
+    if len(raw) > 4 * 1024 * 1024:
+        raise HTTPException(413, "Image larger than 4 MB")
+    if not raw:
+        raise HTTPException(400, "No image received")
+    return verify.probe_document(raw)
+
+
+@router.post("/{sid}/verify/document")
+async def verify_document(sid: str, file: UploadFile = File(...)):
+    """A photo of the citizen's ID (camera or upload). Verified, never stored; only the result is kept."""
+    c = load_conv(sid)
+    raw = await file.read(10 * 1024 * 1024 + 1)
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(413, "Image larger than 10 MB")
+    if not raw:
+        raise HTTPException(400, "No image received")
+    c.verification = {**c.verification, "stage": "done", "doc": verify.check_document(c, raw)}
+    store.save(c.id, c.model_dump_json())
+    return verify.safe_view(c.verification)
+
+
+@router.post("/{sid}/verify/skip")
+def verify_skip(sid: str):
+    """'I'll do it later': the check is passed without verification."""
+    c = load_conv(sid)
+    out = verify.later(c)
+    store.save(c.id, c.model_dump_json())
+    return out
 
 
 @router.post("/{sid}/ask")

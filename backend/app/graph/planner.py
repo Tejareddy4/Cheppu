@@ -3,6 +3,7 @@ import re
 
 from langgraph.graph import END, START, StateGraph
 
+from app import config
 from app.config import REQUEST_TYPES, field_def
 from app.graph.classifier import classifier_node
 from app.graph.confirmer import confirmer_node, no_words, yes_words
@@ -184,6 +185,13 @@ def _on_start(s: TurnState) -> dict:
         advance(c)
         return _ask(notes + ([i18n.ui(c.lang, "eligible_ok")] if c.step != "ELIGIBILITY" else []))
     if c.step == "COLLECT":
+        # The verification gate is waiting: 'later' skips it and the pending question follows.
+        if config.VERIFY_DOCS and c.verification.get("stage") == "asked":
+            from app.services import verify
+
+            if verify.is_later(text):
+                verify.later(c)
+                return _ask()
         if text.startswith("change:") or text in REQUEST_TYPES or text.startswith("__"):
             return _not_heard(c)
         if c.current_field == "mobile" and set(_SPLIT.split(text.lower())) & no_words(c.lang):  # no mobile: no WhatsApp, no saved profile
@@ -270,6 +278,22 @@ def _intent(d: dict, lang: str) -> dict:
     return d
 
 
+def _after_who(c: Conv, key: str, out: dict) -> dict:
+    """The instant 'who the problem is about' is confirmed, the eligibility check runs — long
+    before the letter. The conversation HOLDS here: only the verification ask is spoken (the
+    next field question waits), the kiosk opens the photo sheet, and the pending question is
+    asked again once the check is done or skipped."""
+    if not config.VERIFY_DOCS or c.verification.get("stage"):
+        return out
+    who = "beneficiary_name" if any(f["key"] == "beneficiary_name" for f in c.field_defs()) else "applicant_name"
+    if key != who:
+        return out
+    from app.services import verify
+
+    line = verify.gate(c)
+    return _ask([line], say_only=True, action="verify", choices=[{"label": verify.later_label(c), "value": "__later__"}])
+
+
 def _after_confirm(s: TurnState) -> dict:
     c, text = s["conv"], s.get("text", "")
     d = _intent(s["decision"], c.lang)
@@ -319,7 +343,7 @@ def _after_confirm(s: TurnState) -> dict:
             if key == "mobile" and _load_household(c):
                 return _ask()
             advance(c)
-            return _ask()
+            return _after_who(c, key, _ask())
         rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
         if it == "no" and not d.get("rest"):
             c.candidates.pop(key, None)
@@ -370,6 +394,23 @@ def _after_confirm(s: TurnState) -> dict:
         if it == "change":
             return _start_edit(c, d["field"]) if d.get("field") else _ask_which(c)
         if step == "SUMMARY":
+            # Identity verification gate (VERIFY_DOCS, default on): runs once between the confirmed
+            # summary and the letter. The later-words check runs first — a tapped "__later__"
+            # button arrives as plain text too.
+            from app.services import verify
+
+            v = c.verification
+            if config.VERIFY_DOCS and v.get("stage") == "asked" and verify.is_later(s.get("text", "")):
+                verify.later(c)  # "I'll do it later": pass the check and write the letter as before
+                c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+                return {"next": "drafter"}
+            if config.VERIFY_DOCS and it == "yes" and v.get("stage") not in ("done", "skipped"):
+                choices = [{"label": i18n.ui(c.lang, "yes"), "value": i18n.ui(c.lang, "yes")},
+                           {"label": verify.later_label(c), "value": "__later__"}]
+                if v.get("stage") == "asked":  # yes at the verify prompt: the photo happens on the screen
+                    return _ask([verify._p(c, "use_screen", doc=verify._doc_display(v.get("required_doc", "any")))],
+                                say_only=True, no_history=True, choices=choices, action="verify")
+                return _ask([verify.gate(c)], say_only=True, choices=choices, action="verify")  # eligibility + the ask
             if it == "yes":
                 c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
                 return {"next": "drafter"}

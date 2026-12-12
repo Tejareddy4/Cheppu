@@ -96,7 +96,8 @@ def test_application_status_by_caller_number_and_reference(client):
     assert "being processed" in r["speech"] and "verification" in r["speech"] and "9123456780" not in r["speech"]
     r = tool(client, "grievance_status", {"caller_number": "9123456780", "ref": ref.lower().replace("-", " "), "lang": "en"}).json()
     assert r["state"] == "ANSWERED" and r["ref"] == ref
-    r = tool(client, "application_status", {"caller_number": "9000000001", "lang": "te-IN"}).json()
+    # a caller with no application anywhere: a number no other test's submissions use
+    r = tool(client, "application_status", {"caller_number": "9700000001", "lang": "te-IN"}).json()
     assert r["state"] == "NEED_REF" and r["speech"]
     # a status question asked through lookup goes to the status lookup
     r = tool(client, "lookup", {"question": "what is the status of my application", "caller_number": "9123456780", "lang": "en"}).json()
