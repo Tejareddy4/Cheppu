@@ -16,6 +16,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   const [err, setErr] = useState('');
   const [camera, setCamera] = useState(false);                  // live camera mode
   const [shot, setShot] = useState(null);                       // captured blob preview
+  const [autoMsg, setAutoMsg] = useState('');                   // the auto-detect status line
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileRef = useRef(null);
@@ -46,7 +47,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   };
 
   // Live capture: freeze the preview into a canvas, then a JPEG blob.
-  const takePhoto = () => {
+  const takePhoto = (auto = false) => {
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
     const canvas = document.createElement('canvas');
@@ -55,8 +56,56 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     canvas.getContext('2d').drawImage(v, 0, 0);
     stopCamera();
     setCamera(false);
-    canvas.toBlob((blob) => setShot(blob), 'image/jpeg', 0.9);
+    setAutoMsg('');
+    canvas.toBlob((blob) => {
+      setShot(blob);
+      if (auto) send(blob); // auto: the photo is verified the moment it is taken
+    }, 'image/jpeg', 0.9);
   };
+
+  // Auto-detect: the camera watches for a card — a steady, well-lit, detailed frame (text and
+  // borders make 'detail'; a held-still card makes 'steady'). Held for about a second, the
+  // photo is taken AND verified automatically; the button stays as the manual fallback.
+  useEffect(() => {
+    if (!camera) return undefined;
+    const W = 96, H = 72;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    let prev = null, stable = 0, timer = null, done = false;
+    const tick = () => {
+      if (!camera || done) return;
+      const v = videoRef.current;
+      if (v?.videoWidth) {
+        ctx.drawImage(v, 0, 0, W, H);
+        const px = ctx.getImageData(0, 0, W, H).data;
+        const gray = new Uint8Array(W * H);
+        let sum = 0;
+        for (let i = 0; i < W * H; i++) { const g = (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 3; gray[i] = g; sum += g; }
+        let diff = 0;
+        if (prev) for (let i = 0; i < W * H; i++) diff += Math.abs(gray[i] - prev[i]);
+        let edges = 0; // gradients = printed text, photo, borders
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x;
+          edges += Math.abs(gray[i] - gray[i + 1]) + Math.abs(gray[i] - gray[i + W]);
+        }
+        prev = gray;
+        const bright = sum / (W * H), still = diff / (W * H), detail = edges / (W * H);
+        if (bright > 50 && bright < 235 && still < 4 && detail > 8) {
+          stable += 1;
+          setAutoMsg(stable >= 3 ? (te ? 'పట్టుకున్నాను… ఫోటో తీస్తున్నాను' : 'Got it… taking the photo') : (te ? 'కార్డు పట్టుబడింది, పట్టుకుని ఉండండి…' : 'Card detected — hold still…'));
+          if (stable >= 5) { done = true; takePhoto(true); return; }
+        } else {
+          stable = 0;
+          setAutoMsg(bright <= 50 ? (te ? 'వెలుతురు లేదు — కార్డును వెలుగులో పెట్టండి' : 'Too dark — move into the light') : (te ? 'మీ ID కార్డును కెమెరా ముందు పట్టుకోండి' : 'Hold your ID card in front of the camera'));
+        }
+      }
+      timer = setTimeout(tick, 250);
+    };
+    tick();
+    return () => { clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera]);
 
   const picked = (e) => {
     const f = e.target.files?.[0];
@@ -64,12 +113,13 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     e.target.value = '';
   };
 
-  const send = async () => {
-    if (!shot) return;
+  const send = async (blobArg) => {
+    const b = blobArg || shot;
+    if (!b) return;
     setBusy('sending');
     setErr('');
     try {
-      const out = await verifyDocument(sessionId, shot);
+      const out = await verifyDocument(sessionId, b);
       setDoc(out.doc);
       setShot(null);
     } catch (e) {
@@ -129,10 +179,12 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         {camera && (
           <div className="verify-camera">
             <video ref={videoRef} autoPlay playsInline muted aria-label={T('Camera preview', 'కెమెరా')} />
+            {autoMsg && <p className="verify-auto" role="status" aria-live="polite">{autoMsg}</p>}
             <div className="verify-row">
-              <button type="button" className="verify-btn" onClick={takePhoto} autoFocus>{T('📷 Capture', '📷 ఫోటో తీయండి')}</button>
-              <button type="button" className="verify-btn ghost" onClick={() => { stopCamera(); setCamera(false); }}>{T('Cancel', 'రద్దు')}</button>
+              <button type="button" className="verify-btn" onClick={() => takePhoto(false)} autoFocus>{T('📷 Capture now', '📷 ఇప్పుడే ఫోటో తీయండి')}</button>
+              <button type="button" className="verify-btn ghost" onClick={() => { stopCamera(); setCamera(false); setAutoMsg(''); }}>{T('Cancel', 'రద్దు')}</button>
             </div>
+            <small className="verify-note">{T('The card is detected and captured automatically — hold it steady and fill the frame.', 'కార్డు దానంతట అదే గుర్తించి ఫోటో తీస్తుంది — పట్టుకుని, ఫ్రేమ్ నిండా ఉంచండి.')}</small>
           </div>
         )}
         {shot && !doc && (
@@ -155,7 +207,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
             {doc.reason && <p>{doc.reason}</p>}
             <div className="verify-row">
               <button type="button" className="verify-btn" onClick={onProceed} autoFocus>{T('Continue to my letter', 'నా లేఖకు కొనసాగండి')}</button>
-              <button type="button" className="verify-btn ghost" onClick={() => setDoc(null)}>{T('Try another photo', 'మరో ఫోటో')}</button>
+              <button type="button" className="verify-btn ghost" onClick={() => { setDoc(null); startCamera(); }}>{T('Try another photo', 'మరో ఫోటో')}</button>
             </div>
           </div>
         )}
