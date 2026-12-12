@@ -75,7 +75,7 @@ export const openForm = (form_id, lang) => req('/forms/prepare', json('POST', { 
 export const listServices = (lang) => req(`/services?lang=${lang}`);
 export const checkEligibility = (key, body) => req(`/services/${key}/eligibility`, json('POST', body)); // {answers, text, lang}
 export const listNotices = () => req('/notices');
-export const askOffice = (question, lang) => req('/ask', json('POST', { question, lang }));
+export const askOffice = (question, lang, signal, history = []) => once('/ask', { ...json('POST', { question, lang, history }), signal });
 export const listMeetings = () => req('/meetings');
 export const askMeeting = (id, question, name, lang) => req(`/meetings/${id}/questions`, json('POST', { question, name, lang }));
 // Fill works from a saved record ({record_id}) or saves the answers first ({form_id, values, ...}).

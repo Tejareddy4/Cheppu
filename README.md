@@ -3,6 +3,8 @@
 Cheppu is a voice-first letter writer for rural citizens. Pick one of 11 Indian languages, explain the problem aloud, answer a few questions, and get a PDF letter in that language.
 It confirms important details before drafting and provides the suggested office and document checklist.
 
+The public portal includes an illustrated start page, a step-by-step guide and a text/voice chat assistant. See [provider fallback and troubleshooting](FALLBACKS.md) for the current provider order, setup and validation limits.
+
 ## How it works
 
 Gemini Live (`gemini-3.8-live`) can act as the ear and mouth for a live conversation. It has one tool, `cheppu_turn`, and sends what it hears to the app.
@@ -23,7 +25,7 @@ The LangGraph planner and its classifier, extractor, confirmer, question and dra
                                       (Sarvam/Anthropic can be used instead; browser speech is last resort)
 ```
 
-The HTTP voice flow uses Gemini speech recognition, language model calls and speech synthesis when `GEMINI_API_KEY` is set. The free-tier defaults use Gemini 3.5 Flash-Lite for frequent classification, extraction and transcription; Gemini 3.8 Flash for the final letter draft; Gemini 3.8 Flash-Lite TTS for spoken HTTP replies; and Gemini 3.8 Live for live conversation. On quota errors, text planning falls back to local rules and speech falls back to the browser where supported. Sarvam speech services and Anthropic text models are optional alternatives. If provider keys are unavailable, `MOCK_MODE` is automatic.
+The HTTP voice flow tries Sarvam, Gemini and OpenAI for speech. Text tasks try Gemini, Sarvam, OpenAI and Claude, with the same response validation for every provider. Only configured providers are tried; failures cool down before retrying. Existing local rules, templates, word search and browser speech provide the final fallback where supported. If provider keys are unavailable, `MOCK_MODE` is automatic. See [FALLBACKS.md](FALLBACKS.md) for capabilities that cannot safely substitute another provider.
 
 Gemini limits are per project, model and usage tier. Check the project's current RPM, TPM and RPD in [Google AI Studio](https://aistudio.google.com/rate-limit?timeRange=last-28-days); the published limits can change. `GEMINI_TEXT_MODEL`, `GEMINI_DRAFT_MODEL`, `GEMINI_STT_MODEL`, `GEMINI_TTS_MODEL` and `GEMINI_LIVE_MODEL` can be set in `.env` after checking model availability for that project. The Live Transcribe and Live Translate models serve specialized speech tasks and are not used for Cheppu's conversation agent. Daily quotas reset at midnight Pacific time.
 

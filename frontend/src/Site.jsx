@@ -3,6 +3,8 @@ import { usePath } from './router.js';
 import Toasts from './components/Toasts.jsx';
 import { hush, SpeakButton } from './voice.jsx';
 import Home from './Home.jsx';
+import Guide from './Guide.jsx';
+import CitizenChat from './components/CitizenChat.jsx';
 import { Meetings, NotFound, Notices, Service, Services } from './pages.jsx';
 import './site.css';
 
@@ -17,6 +19,7 @@ const saved = (k) => { try { return localStorage.getItem(k); } catch { return nu
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
 const NAV = [
+  ['/', 'Home', 'హోమ్'], ['/guide', 'How it works', 'ఎలా ఉపయోగించాలి'],
   ['/services', 'Services', 'సేవలు'], ['/forms', 'Forms', 'ఫారాలు'], ['/meetings', 'Meetings', 'సమావేశాలు'],
   ['/notices', 'Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు'], ['/track', 'Track a request', 'అర్జీ స్థితి'],
 ];
@@ -62,6 +65,7 @@ function Page({ path }) {
   if (a === 'meetings') return <Meetings />;
   if (a === 'notices') return <Notices />;
   if (a === 'track') return <Track />;
+  if (a === 'guide') return <Guide />;
   return <NotFound />;
 }
 
@@ -132,6 +136,7 @@ export default function Site() {
             </ul></div>
           </div>
         </footer>
+        <CitizenChat />
       </div>
     </Ctx.Provider>
   );

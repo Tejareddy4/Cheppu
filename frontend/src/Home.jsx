@@ -1,49 +1,25 @@
 import { useEffect, useState } from 'react';
-import { askOffice, listMeetings, listNotices, listServices } from './api.js';
-import { MicButton, SpeakButton, speak } from './voice.jsx';
+import { listMeetings, listNotices, listServices } from './api.js';
+import { Journey } from './Guide.jsx';
 import { MeetingCard, NoticeRow } from './pages.jsx';
 import { useSite } from './Site.jsx';
-import { toast } from './components/Toasts.jsx';
 import Icon from './components/Icon.jsx';
-
-// Ask anything, typed or spoken: the answer comes from the office's own documents and is read aloud when the question was spoken.
-function AskBar() {
-  const { lang, t } = useSite();
-  const [q, setQ] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [busy, setBusy] = useState(false);
-  const label = t('Ask about a service, a paper or an office', 'సేవ, పత్రం లేదా కార్యాలయం గురించి అడగండి');
-  const ask = async (text, aloud) => {
-    if (text.trim().length < 2) return;
-    setBusy(true); setAnswer('');
-    try {
-      const r = await askOffice(text.trim(), lang);
-      setAnswer(r.answer);
-      if (aloud) speak(r.answer, lang);
-    } catch (e) { toast.push(e.message); } finally { setBusy(false); }
-  };
-  return (
-    <div className="ask">
-      <form onSubmit={(e) => { e.preventDefault(); ask(q, false); }}>
-        <label className="sr-only" htmlFor="ask">{label}</label>
-        <input id="ask" value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} maxLength={600} />
-        <MicButton lang={lang} label={t('Ask by speaking', 'మాట్లాడి అడగండి')} onText={(x) => { setQ(x); ask(x, true); }} />
-        <button className="btn gold" disabled={busy || q.trim().length < 2}>{busy ? t('Looking…', 'వెతుకుతోంది…') : t('Ask', 'అడగండి')}</button>
-      </form>
-      <div aria-live="polite">{answer && <div className="answer"><p>{answer}</p><SpeakButton text={answer} lang={lang} label={t('Hear', 'వినండి')} /></div>}</div>
-    </div>
-  );
-}
 
 export default function Home() {
   const { lang, t } = useSite();
-  const [services, setServices] = useState([]);
+  const [services, setServices] = useState(null);
+  const [serviceFailed, setServiceFailed] = useState(false);
   const [meetings, setMeetings] = useState(null);
   const [notices, setNotices] = useState(null);
   const [meetingFailed, setMeetingFailed] = useState(false);
   const [noticeFailed, setNoticeFailed] = useState(false);
   useEffect(() => { document.title = 'చెప్పు · Cheppu'; }, []);
-  useEffect(() => { listServices(lang).then((r) => setServices(r.services)).catch((e) => toast.push(e.message)); }, [lang]);
+  useEffect(() => {
+    let active = true;
+    setServices(null); setServiceFailed(false);
+    listServices(lang).then((r) => { if (active) setServices(r.services); }).catch(() => { if (active) setServiceFailed(true); });
+    return () => { active = false; };
+  }, [lang]);
   useEffect(() => {
     listMeetings().then(setMeetings).catch(() => setMeetingFailed(true));
     listNotices().then((r) => setNotices(r.notices)).catch(() => setNoticeFailed(true));
@@ -51,32 +27,32 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero">
-        <div className="wrap hero-grid">
-          <div className="hero-panel">
-            <h1>
-              <span className="hero-word" lang="te">చెప్పు</span>
-              <span className="hero-line">{t('Say your problem. Cheppu writes the letter, fills the form and tells you which office to visit.',
-                'మీ సమస్య చెప్పండి. చెప్పు లేఖ రాస్తుంది, ఫారం నింపుతుంది, ఏ కార్యాలయానికి వెళ్లాలో చెబుతుంది.')}</span>
-            </h1>
-            <AskBar />
-          </div>
-          <ul className="quick">
-            {[['/kiosk', 'mic', 'Start by speaking, in 11 languages', 'మాట్లాడి ప్రారంభించండి, 11 భాషల్లో'],
-              ['/services', 'check', 'Check if you are eligible', 'మీరు అర్హులో కాదో చూడండి'],
-              ['/forms', 'doc', 'Fill an official form', 'ప్రభుత్వ ఫారం నింపండి'],
-              ['/track', 'restart', 'See where your request is', 'మీ అర్జీ ఎక్కడ ఉందో చూడండి']].map(([href, icon, en, te]) => (
-                <li key={href}><a href={href}><Icon name={icon} size={26} />{t(en, te)}</a></li>
-            ))}
-          </ul>
+      <section className="citizen-hero wrap">
+        <div className="citizen-intro">
+          <span className="eyebrow">{t('YOUR VOICE. YOUR VILLAGE. YOUR SERVICES.', 'మీ మాట. మీ గ్రామం. మీ సేవలు.')}</span>
+          <h1>{t('A helping hand for your office work.', 'మీ కార్యాలయ పనులకు ఒక సహాయక హస్తం.')}</h1>
+          <p>{t('Tell us what you need. We’ll help you find the service, prepare your papers and take the next step.', 'మీ అవసరం చెప్పండి. సరైన సేవను వెతకడానికి, పత్రాలు సిద్ధం చేసుకోవడానికి, తదుపరి అడుగు వేయడానికి సహాయం చేస్తాం.')}</p>
+          <div className="row"><a className="btn gold" href="/kiosk"><Icon name="mic" size={22} />{t('Start by speaking', 'మాట్లాడి ప్రారంభించండి')}</a><a className="btn ghost" href="/services">{t('Browse services', 'సేవలు చూడండి')}</a></div>
+          <p className="hero-caption">{t('11 spoken languages · One question at a time · Typing is always welcome', '11 భాషల్లో మాటలు · ఒక్కో ప్రశ్న · టైప్ కూడా చేయవచ్చు')}</p>
         </div>
+        <figure className="citizen-picture"><img src="/images/meetings/community.webp" width="1672" height="941" fetchPriority="high" alt={t('Illustration of village residents of different ages discussing their needs together', 'వివిధ వయసుల గ్రామ పౌరులు తమ అవసరాలు చర్చిస్తున్న చిత్రణ')} /><figcaption>{t('A place for every voice.', 'ప్రతి మాటకూ ఒక చోటు.')}</figcaption></figure>
+      </section>
+      <nav className="wrap citizen-shortcuts" aria-label={t('Quick actions', 'త్వరిత చర్యలు')}>
+        {[['/services', 'check', 'Find a service', 'సేవను వెతకండి'], ['/forms', 'doc', 'Prepare a form', 'ఫారం సిద్ధం చేయండి'], ['/track', 'restart', 'Track a request', 'అర్జీ స్థితి'], ['/guide', 'bag', 'Get step-by-step help', 'దశలవారీ సహాయం']].map(([href, icon, en, te]) => <a key={href} href={href}><Icon name={icon} size={24} /><span>{t(en, te)}</span><span aria-hidden="true">↗</span></a>)}
+      </nav>
+      <section className="section wrap">
+        <div className="sec-head"><div><span className="eyebrow">{t('FROM START TO FINISH', 'ప్రారంభం నుంచి చివరి వరకు')}</span><h2>{t('Your next step, made clear.', 'మీ తదుపరి అడుగు స్పష్టంగా.')}</h2></div><a className="more" href="/guide">{t('Read the guide', 'సూచనలు చదవండి')}</a></div>
+        <Journey />
       </section>
 
       <section className="playbill section">
         <div className="wrap">
           <div className="sec-head"><h2>{t('What do you need?', 'మీకు ఏం కావాలి?')}</h2><a className="more" href="/services">{t('All services', 'అన్ని సేవలు')}</a></div>
+          {serviceFailed && <p role="alert">{t('Services could not be loaded.', 'సేవలు రాలేదు.')} <a href="/services">{t('Try the services page', 'సేవల పేజీ చూడండి')}</a></p>}
+          {!services && !serviceFailed && <p role="status">{t('Loading services…', 'సేవలు వస్తున్నాయి…')}</p>}
+          {services?.length === 0 && <p>{t('No services are listed yet. Ask the village office for help.', 'ఇంకా సేవలు జాబితాలో లేవు. గ్రామ కార్యాలయంలో సహాయం అడగండి.')}</p>}
           <ol className="bill">
-            {services.map((s, i) => (
+            {services?.map((s, i) => (
               <li key={s.key}><a href={`/services/${s.key}`}><span className="bill-no" aria-hidden="true">{i + 1}</span><span><b>{s.title}</b><small>{s.about}</small></span></a></li>
             ))}
           </ol>

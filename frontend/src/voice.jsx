@@ -8,8 +8,15 @@ import Icon from './components/Icon.jsx';
    otherwise the browser's own speech takes over, as in the kiosk. */
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let server = null; // promise of "the server can listen and speak"
-const serverSpeech = () => (server ||= fetch('/api/health').then((r) => r.json()).then((h) => !!h.sarvam).catch(() => false));
+let server = null, serverUntil = 0, browserListenUntil = 0;
+const serverSpeech = (task = 'listen') => {
+  if (Date.now() >= serverUntil) {
+    serverUntil = Date.now() + 30000;
+    server = fetch('/api/health', { signal: AbortSignal.timeout(3000) }).then((r) => r.ok ? r.json() : null)
+      .catch(() => null);
+  }
+  return server.then((h) => !!(h?.[`speech_${task}`] ?? h?.speech ?? h?.sarvam));
+};
 
 // ---- speaking -----------------------------------------------------------------
 
@@ -18,10 +25,12 @@ const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9A
 const player = new Audio();
 let turn = 0; // a newer speak() or hush() ends the older one
 let release = null;
+let pending = null;
 
 export function hush() {
   turn += 1;
   player.pause();
+  pending?.abort();
   window.speechSynthesis?.cancel();
   release?.();
 }
@@ -29,19 +38,27 @@ export function hush() {
 const parts = (text) => { // sentences joined into pieces the server accepts
   const out = [''];
   for (const s of text.match(/[^.!?।\n]+[.!?।\n]*/g) || [text]) {
-    if ((out.at(-1) + s).length > 600) out.push('');
-    out[out.length - 1] += s;
+    let rest = s;
+    while (rest.length) {
+      const room = 600 - out.at(-1).length;
+      if (!room) { out.push(''); continue; }
+      const cut = rest.length > room ? (rest.lastIndexOf(' ', room) > 0 ? rest.lastIndexOf(' ', room) : room) : rest.length;
+      out[out.length - 1] += rest.slice(0, cut);
+      rest = rest.slice(cut);
+      if (rest) out.push('');
+    }
   }
   return out.map((s) => s.trim()).filter(Boolean);
 };
 
 const until = (start) => new Promise((done) => { release = done; start(done); });
 
-const browserSay = (text, lang) => until((done) => {
+const browserSay = (text, lang, rate) => until((done) => {
   const ss = window.speechSynthesis;
-  if (!ss) return done();
+  if (!ss) { toast.push('Audio is unavailable in this browser. You can read the reply on screen.'); return done(); }
   const u = new SpeechSynthesisUtterance(text);
   u.lang = bcp(lang);
+  u.rate = rate;
   const v = ss.getVoices().find((x) => x.lang.toLowerCase().startsWith(u.lang.slice(0, 2)));
   if (v) u.voice = v;
   const guard = setTimeout(done, 3000 + text.length * 150); // some browsers never report the end
@@ -59,29 +76,44 @@ export function primeAudio() {
   player.play().catch(() => {});
 }
 
-export async function speak(text, lang) {
+export async function speak(text, lang, rate = 1) {
   hush();
   const mine = turn;
+  const controller = new AbortController();
+  pending = controller;
   primeAudio();
-  const useServer = await serverSpeech();
-  for (const part of parts(text)) {
-    let audio = null;
-    if (useServer && mine === turn) {
-      audio = await fetch('/api/voice/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: part, lang }) })
-        .then((r) => (r.ok ? r.json() : null)).then((r) => r?.audio).catch(() => null);
-    }
+  const useServer = await serverSpeech('speak');
+  const chunks = parts(text);
+  const getAudio = async (part) => {
+    if (!useServer || mine !== turn || !part) return null;
+    const timer = setTimeout(() => controller.abort(), 28000);
+    try {
+      const r = await fetch('/api/voice/speak', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: part, lang }) });
+      return r.ok ? (await r.json()).audio : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  };
+  let next = getAudio(chunks[0]);
+  for (let i = 0; i < chunks.length; i++) {
+    const part = chunks[i], audio = await next;
     if (mine !== turn) return;
-    if (!audio) await browserSay(part, lang);
-    else await until((done) => {
-      player.onended = player.onerror = done;
-      player.src = `data:audio/wav;base64,${audio}`;
-      player.play().catch(done);
-    });
+    next = getAudio(chunks[i + 1]); // prepare one piece while the current piece is playing
+    if (!audio) await browserSay(part, lang, rate);
+    else {
+      let failed = false;
+      await until((done) => {
+        player.onended = done;
+        player.onerror = () => { failed = true; done(); };
+        player.src = `data:audio/wav;base64,${audio}`;
+        player.playbackRate = rate;
+        player.play().catch(() => { failed = true; done(); });
+      });
+      if (failed && mine === turn) await browserSay(part, lang, rate);
+    }
     if (mine !== turn) return;
   }
 }
 
-export function SpeakButton({ text, lang, label }) {
+export function SpeakButton({ text, lang, label, rate = 1 }) {
   const [on, setOn] = useState(false);
   const live = useRef(true);
   const mine = useRef(false); // leaving silences only what this button started, not the next question being read
@@ -89,7 +121,7 @@ export function SpeakButton({ text, lang, label }) {
   const tap = async () => {
     if (on) { hush(); return; }
     setOn(true); mine.current = true;
-    await speak(text, lang);
+    await speak(text, lang, rate);
     mine.current = false;
     if (live.current) setOn(false);
   };
@@ -101,11 +133,12 @@ export function SpeakButton({ text, lang, label }) {
 const digits = (text) => { const d = text.replace(/\D/g, ''); return d || text; };
 
 /** { state, listen, stop }: listen() resolves to the words heard, or '' when nothing was understood. */
-export function useMic(lang) {
+export function useMic(lang, onError) {
   const rec = useRecorder();
   const sr = useRef(null);
+  const alive = useRef(true), upload = useRef(null);
   const [state, setState] = useState('idle'); // idle | listening | thinking
-  useEffect(() => () => { rec.cancel(); sr.current?.abort(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { alive.current = true; return () => { alive.current = false; upload.current?.abort(); rec.cancel(); sr.current?.abort(); }; }, []);
 
   const browserListen = () => new Promise((resolve, reject) => {
     if (!SR) { reject(new Error('This browser cannot listen. Type the answer instead.')); return; }
@@ -124,23 +157,34 @@ export function useMic(lang) {
     setState('listening');
     try {
       let text = '';
-      if (await serverSpeech()) {
+      const useServer = Date.now() >= browserListenUntil && await serverSpeech();
+      if (!alive.current) return null;
+      if (useServer) {
         const out = await rec.record({ onEnd: () => setState('thinking') });
-        if (out.blob) {
+        if (out.blob && alive.current) {
           const fd = new FormData();
           fd.append('file', out.blob, 'speech.wav');
           fd.append('lang', lang);
           fd.append('question', question.slice(0, 300));
           fd.append('mobile', number);
-          const r = await fetch('/api/voice/listen', { method: 'POST', body: fd });
-          if (!r.ok) throw new Error('Could not hear that. Please try again.');
+          const controller = new AbortController();
+          upload.current = controller;
+          const timer = setTimeout(() => controller.abort(), 28000);
+          let r;
+          try { r = await fetch('/api/voice/listen', { method: 'POST', body: fd, signal: controller.signal }); }
+          catch (e) { browserListenUntil = Date.now() + 60000; throw e; }
+          finally { clearTimeout(timer); }
+          if (!r.ok) { browserListenUntil = Date.now() + 60000; throw new Error('Voice recognition is unavailable. Tap the microphone to try browser speech, or type your answer.'); }
           text = (await r.json()).text.trim();
         }
       } else text = await browserListen();
-      return number ? digits(text) : text;
+      return alive.current ? (number ? digits(text) : text) : null;
     } catch (e) {
-      toast.push(e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it in the browser, or type the answer.'
-        : e.name === 'NotFoundError' ? 'No microphone was found. Type the answer instead.' : e.message);
+      if (!alive.current) return null;
+      const message = e.name === 'AbortError' ? 'Speech took too long. Try the microphone again, or type your answer.' : e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it in the browser, or type the answer.'
+        : e.name === 'NotFoundError' ? 'No microphone was found. Type the answer instead.' : e.message;
+      if (onError) onError(message);
+      else toast.push(message);
       return null; // a fault, not silence: callers that loop must stop
     } finally { setState('idle'); }
   };
@@ -148,8 +192,9 @@ export function useMic(lang) {
   return { state, listen, stop };
 }
 
-export function MicButton({ lang, question, number, onText, label }) {
-  const mic = useMic(lang);
+export function MicButton({ lang, question, number, onText, label, disabled = false, onStateChange, onError }) {
+  const mic = useMic(lang, onError);
+  useEffect(() => { onStateChange?.(mic.state); }, [mic.state, onStateChange]);
   const on = mic.state !== 'idle';
   const tap = async () => {
     if (on) { mic.stop(); return; }
@@ -157,7 +202,7 @@ export function MicButton({ lang, question, number, onText, label }) {
     if (text) onText(text);
   };
   return (
-    <button type="button" className={`mic mic-${mic.state}`} onClick={tap} disabled={mic.state === 'thinking'} aria-pressed={on} aria-label={label} title={label}>
+    <button type="button" className={`mic mic-${mic.state}`} onClick={tap} disabled={disabled || mic.state === 'thinking'} aria-pressed={on} aria-label={mic.state === 'listening' ? 'Listening. Tap to finish.' : mic.state === 'thinking' ? 'Turning speech into text…' : label} title={label}>
       <Icon name="mic" size={22} />
     </button>
   );

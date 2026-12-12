@@ -420,6 +420,7 @@ function AiModels() {
       </div>
       <div className="adm-card">
         <h3>Model for each job</h3>
+        <p className="adm-msg">Configured providers ready to try (not a live health check): text — {S.text_ready?.join(' → ') || 'local rules'}; listening — {S.stt_ready?.join(' → ') || 'browser / typing'}; speaking — {S.tts_ready?.join(' → ') || 'browser / on-screen text'}. Failed providers cool down automatically. Reload to refresh this snapshot.</p>
         <p className="adm-msg">Empty uses the .env default. A comma-separated list is a fallback chain: the next model is tried when one is busy. Changes apply at once.</p>
         <div className="adm-scroll">
           <table className="adm-table">
