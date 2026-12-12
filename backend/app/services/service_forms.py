@@ -59,8 +59,18 @@ def load_all() -> None:
 
 def reset(service: str) -> dict:
     store.set_setting(f"form:{service}", None)
-    _apply(service, None)
+    return _changed(service, None)
+
+
+def _changed(service: str, saved: dict | None) -> dict:
+    """Use the new form everywhere: the questions, free-question answers, and the people rejected for a document it no longer asks for."""
+    from app.services import intents
+
+    before = i18n.rtype("en-IN", service)["documents"]
+    _apply(service, saved)
+    intents.documents_changed(service, before, i18n.rtype("en-IN", service)["documents"])
     rag.sync_later()
+    intents.sweep_later()
     return view(service)
 
 
@@ -141,6 +151,4 @@ def save(service: str, fields: list[dict], office: str, documents: list[str]) ->
         }
     saved = {"fields": out, "text": text}
     store.set_setting(f"form:{service}", saved)
-    _apply(service, saved)
-    rag.sync_later()
-    return view(service)
+    return _changed(service, saved)

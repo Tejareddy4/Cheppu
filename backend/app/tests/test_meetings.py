@@ -112,13 +112,14 @@ def test_meeting_doc_lists_name_date_time_and_agenda(admin):
 def test_public_meetings_use_india_time_at_utc_date_boundary(monkeypatch):
     from datetime import datetime, timezone
     from app.api import public
+    from app.services import meetings
 
     class FixedClock:
         @staticmethod
         def now(tz):
             return datetime(2026, 12, 12, 20, 0, tzinfo=timezone.utc).astimezone(tz)
 
-    monkeypatch.setattr(public, "datetime", FixedClock)
+    monkeypatch.setattr(meetings, "datetime", FixedClock)
     monkeypatch.setattr(store, "list_meetings", lambda: [
         {"id": "past", "date": "2026-12-13", "time": "01:00"},
         {"id": "next", "date": "2026-12-13", "time": "02:00"},

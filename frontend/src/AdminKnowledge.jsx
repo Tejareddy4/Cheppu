@@ -3,6 +3,7 @@ import { LANGS } from './languages.js';
 import { ask } from './components/Confirm.jsx';
 import { api, fmt, json, label, Status, useTask } from './Admin.jsx';
 import { Drawer, Empty, PageHead, Pager, Search, Tabs } from './AdminUi.jsx';
+import { findLimits, LimitChanges } from './AdminInfo.jsx';
 import './knowledge.css';
 
 /* ---------- knowledge base: the documents Cheppu answers from ---------- */
@@ -62,7 +63,10 @@ function AddDocument({ onClose, onAdded }) {
   const submit = (e) => {
     e.preventDefault();
     const body = new FormData(e.target);
-    task.run('Reading and indexing…', async () => onAdded(await api('/kb', { method: 'POST', body })));
+    task.run('Reading, indexing and checking for new limits…', async () => {
+      const r = await api('/kb', { method: 'POST', body });
+      onAdded(r, await findLimits(body));
+    });
   };
   return (
     <Drawer title="Add a document" sub="Circulars, office timings, fees, lists of papers" onClose={onClose}
@@ -107,6 +111,7 @@ export function KnowledgeBase() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(null); // a document, or 'add'
   const [note, setNote] = useState('');
+  const [changes, setChanges] = useState([]); // new eligibility limits the last added document states
   const task = useTask();
   const load = async () => setKb(await api('/kb'));
   const first = () => task.run('Loading…', load);
@@ -136,6 +141,7 @@ export function KnowledgeBase() {
       </PageHead>
       {!kb.enabled && <p className="adm-card adm-warn">The knowledge base is off. It needs a Neon database (DATABASE_URL) and a Gemini key, which you can add under AI models.</p>}
       <div className="adm-row" role="status"><Status {...task} />{note && <span>{note}</span>}</div>
+      <LimitChanges changes={changes} setChanges={setChanges} />
       <div className="kb-grid">
         <TestQuestion enabled={kb.enabled} titles={Object.fromEntries(docs.map((d) => [d.source, d.title]))} />
         <div className="adm-stack kb-docs">
@@ -164,7 +170,7 @@ export function KnowledgeBase() {
           <Pager page={now} size={SIZE} total={list.length} onPage={setPage} />
         </div>
       </div>
-      {open === 'add' && <AddDocument onClose={() => setOpen(null)} onAdded={async (r) => { await load(); setOpen(null); setNote(`"${r.source}" added in ${count(r.chunks, 'piece')}.`); }} />}
+      {open === 'add' && <AddDocument onClose={() => setOpen(null)} onAdded={async (r, found) => { await load(); setOpen(null); setChanges(found.changes); setNote(`"${r.source}" added in ${count(r.chunks, 'piece')}.${found.note}`); }} />}
       {open?.source && <Document key={open.source} doc={open} onClose={() => setOpen(null)} onRemoved={async () => { await load(); setOpen(null); setNote(`"${open.name}" removed.`); }} />}
     </>
   );

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from app import config
 from app.config import offered
 from app.graph.state import TurnState
-from app.services import i18n, llm
+from app.services import eligibility, i18n, llm
 
 log = logging.getLogger("cheppu.classifier")
 
@@ -36,7 +36,8 @@ def classify_rules(text: str) -> Classification:
 
 
 def classify_llm(text: str) -> Classification:
-    options = "\n".join(f"- {k}: {v['title_en']}" for k, v in offered().items())
+    about = lambda k, v: v.get("description_en") or (eligibility.about(k, "en-IN") if eligibility.service_of(k) == k else "")
+    options = "\n".join(f"- {k}: {v['title_en']}" + (f" ({d})" if (d := about(k, v)) else "") for k, v in offered().items())
     system = (
         "You classify a citizen's spoken problem (any Indian language, dialects, often mixed with English, Hindi or Urdu words) "
         "into supported application-letter types. Interpret by meaning, not exact words. Supported types:\n"

@@ -1,4 +1,4 @@
-"""Outbound campaigns: number parsing, paced placement, calling window, opt-out, Sarvam's result webhook. Sarvam is never called."""
+"""Outbound campaigns: choosing people, the AI draft, paced placement, calling window, opt-out, Sarvam's result webhook. Sarvam is never called."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,7 +10,7 @@ from app.services import auth, campaigns, store
 IST = timezone(timedelta(hours=5, minutes=30))
 NOON = datetime(2026, 12, 14, 12, 0, tzinfo=IST)
 NIGHT = datetime(2026, 12, 14, 22, 0, tzinfo=IST)
-LINES = "Ramulu, 98480 12345\nLakshmi,+91 9000011111\nSita;09123456789\nbad,12345\nRamulu again,9848012345\n"
+PEOPLE = [("Ramulu", "9848012345", None), ("Lakshmi", "9000011111", None), ("Sita", "9123456789", None)]
 
 
 @pytest.fixture
@@ -31,30 +31,53 @@ def placed(monkeypatch):
     return sent
 
 
-def make(c, text=LINES):
-    r = c.post("/api/admin/campaigns", json={"name": "Pension", "purpose": "Your pension letter is ready", "lang": "te-IN", "text": text})
+def make(c, people=PEOPLE):
+    r = c.post("/api/admin/campaigns", json={"name": "Pension", "purpose": "Your pension letter is ready", "lang": "te-IN"})
     assert r.status_code == 200, r.text
-    return r.json()
+    campaigns.add_people(r.json()["id"], people)
+    return detail(c, r.json()["id"])
 
 
 def detail(c, cid):
     return c.get(f"/api/admin/campaigns/{cid}").json()
 
 
-def test_parse_numbers():
-    ok, rejected = campaigns.parse_numbers("name,mobile\n" + LINES)
-    assert ok == [("Ramulu", "9848012345"), ("Lakshmi", "9000011111"), ("Sita", "9123456789")]
-    assert [(r["line"], r["reason"]) for r in rejected] == [(5, "no valid 10-digit mobile"), (6, "duplicate")]
-    assert campaigns.parse_numbers("9848012345,Ramulu Rao")[0] == [("Ramulu Rao", "9848012345")]  # mobile first works too
-    assert campaigns.normalize("5848012345") is None and campaigns.normalize("984801234") is None
-
-
-def test_create_reports_rejected_and_masks_numbers(admin):
+def test_one_call_per_number_and_numbers_are_masked(admin):
     c = make(admin)
-    assert c["status"] == "draft" and c["added"] == 3 and len(c["rejected"]) == 2 and c["counts"] == {"queued": 3}
+    assert c["status"] == "draft" and c["counts"] == {"queued": 3} and not c["auto"]
     assert c["calls"][0]["mobile"] == "******2345" and "98480" not in str(c)
-    assert admin.post(f"/api/admin/campaigns/{c['id']}/numbers", json={"text": "Ravi,9848012345\nGita,9999988888"}).json()["added"] == 1  # one is a duplicate
-    assert admin.get("/api/admin/campaigns").json()["campaigns"][0]["counts"] == {"queued": 4}
+    assert campaigns.add_people(c["id"], [("Ravi", "9848012345", "can apply now"), ("Gita", "9999988888", None)]) == 1  # one number is already there
+    d = detail(admin, c["id"])
+    assert d["counts"] == {"queued": 4} and d["calls"][0]["followup"] == "Ravi: can apply now"
+
+
+def test_people_are_chosen_by_village_by_intent_or_one_by_one(admin):
+    store.save_member("9100000001", None, "Aruna", {"village": "Audpur"})
+    store.save_member("9100000001", None, "Anil", {"village": "Audpur"})  # the same phone: one call
+    store.save_member("9100000002", None, "Bala", {"village": "Elsewhere"})
+    store.save_intent({"id": "aud1", "session_id": "aud1", "mobile": "9100000003", "name": "Chitra", "request_type": "pension_new", "outcome": "not_eligible"})
+    groups = {g["key"]: g for g in admin.get("/api/admin/audience").json()["groups"]}
+    assert groups["village:Audpur"]["count"] == 1 and "could not apply" in groups["intent:pension_new:not_eligible"]["label"]
+    bala = admin.get("/api/admin/citizens?q=9100000002").json()["items"][0]["id"]
+    pick = {"groups": ["village:Audpur"], "citizens": [bala]}
+    assert admin.post("/api/admin/audience/count", json=pick).json() == {"count": 2, "opted_out": 0}
+    campaigns.add_optout("9100000002")
+    c = admin.post("/api/admin/campaigns", json={"name": "Camp", "purpose": "Eye camp", "details": {"where": "School"}, **pick}).json()
+    assert c["added"] == 1 and c["opted_out"] == 1 and c["faq"][0]["a"] == "School"
+    assert admin.post(f"/api/admin/campaigns/{c['id']}/people", json={"groups": ["intent:pension_new:not_eligible"]}).json()["added"] >= 1
+
+
+def test_draft_fills_the_form_and_keeps_only_real_groups(admin, monkeypatch):
+    store.save_member("9100000004", None, "Aruna", {"village": "Draftpur"})
+    url, note = "/api/admin/campaigns/draft", {"description": "Tell Draftpur people about the eye camp on Friday"}
+    assert admin.post(url, json=note).json()["purpose"] == note["description"]  # no AI: the note is the message
+    monkeypatch.setattr(config, "USE_LLM", True)
+    from app.services import llm
+    monkeypatch.setattr(llm, "json_call", lambda system, user, schema, **kw: schema(name="Eye camp", purpose="There is an eye camp.", when="Friday", lang="xx",
+                                                                                     groups=["village:Draftpur", "village:Invented"]))
+    r = admin.post(url, json=note).json()
+    assert r["groups"] == ["village:Draftpur"] and r["details"]["when"] == "Friday" and r["lang"] == "te-IN" and r["ai"]
+    assert admin.post(url, json={"description": " "}).status_code == 400
 
 
 def test_start_places_calls_up_to_the_concurrency_limit(admin, placed):
@@ -94,7 +117,7 @@ def test_failed_placement_is_recorded(admin, monkeypatch):
         raise campaigns.CallError("Sarvam 500")
 
     monkeypatch.setattr(campaigns, "place_call", boom)
-    c = make(admin, "Ramulu,9848012345")
+    c = make(admin, PEOPLE[:1])
     admin.post(f"/api/admin/campaigns/{c['id']}/start")
     assert campaigns.tick(NOON) == 0
     d = detail(admin, c["id"])
@@ -125,7 +148,7 @@ def test_webhook_updates_status_and_rejects_bad_token(admin, placed):
 
 
 def test_no_answer_retries_once_then_gives_up(admin, placed):
-    c = make(admin, "Ramulu,9848012345")
+    c = make(admin, PEOPLE[:1])
     admin.post(f"/api/admin/campaigns/{c['id']}/start")
     campaigns.tick(NOON)
     [t] = _tokens(c["id"])
@@ -141,7 +164,7 @@ def test_no_answer_retries_once_then_gives_up(admin, placed):
 
 
 def test_stale_call_is_failed(admin, placed):
-    c = make(admin, "Ramulu,9848012345")
+    c = make(admin, PEOPLE[:1])
     admin.post(f"/api/admin/campaigns/{c['id']}/start")
     campaigns.tick(NOON)
     campaigns.tick(NOON + timedelta(minutes=20))
@@ -176,7 +199,7 @@ def test_place_call_request_shape(monkeypatch):
 
 def test_admin_auth_required(client):
     for method, path in (("get", "/api/admin/campaigns"), ("post", "/api/admin/campaigns"), ("get", "/api/admin/campaigns/x"),
-                         ("post", "/api/admin/campaigns/x/start"), ("post", "/api/admin/campaigns/x/pause"), ("post", "/api/admin/campaigns/x/numbers")):
+                         ("post", "/api/admin/campaigns/x/start"), ("post", "/api/admin/campaigns/x/pause"), ("post", "/api/admin/campaigns/x/people"), ("get", "/api/admin/audience"), ("post", "/api/admin/campaigns/draft")):
         assert getattr(client, method)(path, **({"json": {}} if method == "post" else {})).status_code in (401, 403, 503), path
 
 
@@ -199,7 +222,7 @@ def test_event_faq_is_drafted_saved_and_sent_to_the_agent(admin, monkeypatch):
 
 
 def test_open_question_is_answered_learned_and_called_back(admin, placed, monkeypatch):
-    c = make(admin, "Ramulu, 9848012345")
+    c = make(admin, PEOPLE[:1])
     admin.put(f"/api/admin/campaigns/{c['id']}/faq", json={"details": {"where": "Panchayat hall"}, "faq": [{"q": "Where?", "a": "Panchayat hall"}]})
     admin.post(f"/api/admin/campaigns/{c['id']}/start")
     campaigns.tick(NOON)

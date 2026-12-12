@@ -70,6 +70,8 @@ def test_not_eligible_says_why_and_can_still_apply(client, say_fn):
     sid, _ = start(client, say_fn)
     say_fn(client, sid, "old_age")
     say_fn(client, sid, "50")
+    r = say_fn(client, sid, "no")
+    assert r["step"] == "NOTIFY" and "call and tell you" in r["reply"]
     assert say_fn(client, sid, "no")["step"] == "DESCRIBE"
 
 

@@ -1,22 +1,27 @@
 """Outbound call campaigns: admin endpoints (Neon Auth admin) and Sarvam's per-call result webhook."""
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import config
-from app.services import auth, campaigns, i18n
+from app.services import audience, auth, campaigns, i18n, intents
 
 router = APIRouter(prefix="/api")
-MAX_TEXT = 200_000
 
 
-class NumbersIn(BaseModel):
-    text: str = ""
+class AudienceIn(BaseModel):
+    groups: list[str] = Field(default=[], max_length=200)  # keys from GET /admin/audience
+    citizens: list[str] = Field(default=[], max_length=5000)  # ids from GET /admin/citizens
 
 
-class CampaignIn(NumbersIn):
+class CampaignIn(AudienceIn):
     name: str
     purpose: str
     lang: str = i18n.DEFAULT
+    details: dict[str, str] = {}
+
+
+class DraftIn(BaseModel):
+    description: str = Field(max_length=4000)
 
 
 def _get(cid: str) -> dict:
@@ -41,11 +46,47 @@ def create_campaign(body: CampaignIn, user: dict = Depends(auth.require_admin)):
         raise HTTPException(400, "name and message are required")
     if body.lang not in i18n.LANGS:
         raise HTTPException(400, "unknown language")
-    if len(body.text) > MAX_TEXT:
-        raise HTTPException(413, "number list too long")
     cid = campaigns.create(body.name, body.purpose, body.lang, user.get("email"))
-    res = campaigns.add_numbers(cid, body.text)
+    res = _add(cid, body)
+    if any(v.strip() for v in body.details.values()):
+        campaigns.save_faq(cid, body.details, campaigns.draft_faq(body.details))
     return {**_get(cid), **res}
+
+
+def _add(cid: str, body: AudienceIn) -> dict:
+    who = audience.resolve(body.groups, body.citizens)
+    return {"added": campaigns.add_people(cid, who["people"]), "opted_out": who["opted_out"]}
+
+
+@router.get("/admin/audience")
+def audience_groups(_: dict = Depends(auth.require_admin)):
+    """Groups of people to call: everyone, by village, by standing, by service, and by what they came for."""
+    return {"groups": audience.options()}
+
+
+@router.post("/admin/audience/count")
+def audience_count(body: AudienceIn, _: dict = Depends(auth.require_admin)):
+    """How many numbers this choice calls, each once."""
+    who = audience.resolve(body.groups, body.citizens)
+    return {"count": len(who["people"]), "opted_out": who["opted_out"]}
+
+
+@router.post("/admin/campaigns/draft")
+def draft_campaign(body: DraftIn, _: dict = Depends(auth.require_admin)):
+    """The campaign form filled in from a short description. Nothing is saved until POST /admin/campaigns."""
+    if not body.description.strip():
+        raise HTTPException(400, "Describe the campaign in a few words")
+    try:
+        return audience.draft(body.description.strip())
+    except Exception as e:
+        raise HTTPException(502, f"The AI model could not fill the form: {e}") from e
+
+
+@router.post("/admin/campaigns/find-people")
+def find_people(_: dict = Depends(auth.require_admin)):
+    """Look now for people who could not apply before and can today; they go into draft campaigns. Runs by itself too."""
+    added = intents.sweep()
+    return {"people": sum(added.values()), "campaigns": list(added)}
 
 
 @router.get("/admin/campaigns/{cid}")
@@ -53,13 +94,11 @@ def campaign_detail(cid: str, _: dict = Depends(auth.require_admin)):
     return {**_get(cid), **_status()}
 
 
-@router.post("/admin/campaigns/{cid}/numbers")
-def add_numbers(cid: str, body: NumbersIn, _: dict = Depends(auth.require_admin)):
+@router.post("/admin/campaigns/{cid}/people")
+def add_people(cid: str, body: AudienceIn, _: dict = Depends(auth.require_admin)):
     if _get(cid)["status"] == "done":
         raise HTTPException(409, "campaign is finished")
-    if len(body.text) > MAX_TEXT:
-        raise HTTPException(413, "number list too long")
-    res = campaigns.add_numbers(cid, body.text)
+    res = _add(cid, body)
     return {**_get(cid), **res}
 
 

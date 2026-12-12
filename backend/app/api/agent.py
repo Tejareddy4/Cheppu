@@ -22,7 +22,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import eligibility, ai, i18n, phone_lookup, rag, store
+from app.services import ai, conversations, eligibility, i18n, meetings, phone_lookup, rag, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -116,7 +116,18 @@ _SAY = {  # ponytail: te/hi/en only; other languages get English and the agent t
     "no_access": {"te-IN": "మీ దరఖాస్తు స్థితి ఇప్పుడు చూడలేకపోతున్నాను. దయచేసి కార్యాలయాన్ని సంప్రదించండి.",
                   "hi-IN": "अभी आपके आवेदन की स्थिति नहीं देख पा रही। कृपया कार्यालय से संपर्क करें।",
                   "en-IN": "I cannot check your request status right now. Please contact the office for help."},
+    "transfer": {"te-IN": "సరే, మిమ్మల్ని మా సిబ్బందికి కలుపుతున్నాను. దయచేసి లైన్‌లో ఉండండి.", "hi-IN": "ठीक है, आपको हमारे कर्मचारी से जोड़ रही हूँ। कृपया लाइन पर रहें।",
+                 "en-IN": "OK, I am connecting you to a person. Please stay on the line."},
+    "off_topic": {"te-IN": "నేను ప్రభుత్వ సేవల గురించి మాత్రమే సహాయం చేయగలను. మీకు ఏ సేవ కావాలి?", "hi-IN": "मैं सिर्फ़ सरकारी सेवाओं में मदद कर सकती हूँ। आपको कौन सी सेवा चाहिए?",
+                  "en-IN": "I can only help with government services. Which service do you need?"},
+    "off_topic_end": {"te-IN": "ఈ లైన్ ప్రభుత్వ సేవల కోసం. సేవ కావాలంటే మళ్లీ ఫోన్ చేయండి. ధన్యవాదాలు.", "hi-IN": "यह लाइन सरकारी सेवाओं के लिए है। सेवा चाहिए तो फिर फ़ोन करें। धन्यवाद।",
+                      "en-IN": "This line is for government services. Please call again when you need one. Thank you."},
+    "question_saved": {"te-IN": "మీ ప్రశ్నను {m} కోసం రాసుకున్నాను.", "hi-IN": "आपका सवाल {m} के लिए लिख लिया है।", "en-IN": "I have noted your question for {m}."},
+    "which_meeting": {"te-IN": "ఏ సమావేశం కోసం? {m}", "hi-IN": "किस बैठक के लिए? {m}", "en-IN": "For which meeting? {m}"},
+    "no_meeting": {"te-IN": "రాబోయే సమావేశాలు ఇప్పుడు ఏవీ లేవు.", "hi-IN": "अभी कोई आने वाली बैठक नहीं है।", "en-IN": "There is no upcoming meeting right now."},
 }
+MAX_OFF_TOPIC = 3  # the third off-topic request ends the call
+_off_topic: dict[str, int] = {}  # call id -> times warned. ponytail: per process; a restart in the middle of a call forgives the caller
 
 
 def _say(key: str, lang: str, **kw) -> str:
@@ -185,7 +196,8 @@ def call_start(body: dict = Body(default_factory=dict), x_agent_token: str | Non
             w = _who(_mobile(body))
         except Exception as e:
             log.warning("agent start lookup failed: %s", e)
-    return _out("", "OPEN", _greet_note(w), call_id=uuid.uuid4().hex, language=w["language"], known=w["known"],
+    note = _greet_note(w) + ("" if w["language"] else " New caller: start in English, then switch to the language they speak.")
+    return _out("", "OPEN", note, call_id=uuid.uuid4().hex, language=w["language"] or "en-IN", known=w["known"],
                 caller_name=w["members"][0] if len(w["members"]) == 1 else "")
 
 
@@ -248,6 +260,9 @@ def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_reques
 def _t_handoff(a: dict, lang: str) -> dict:
     if a.get("call_id"):
         store.save_call(_sid(str(a["call_id"])), lang=lang, outcome="handoff")
+    if config.LIVE_AGENT_NUMBER:
+        return _out(_say("transfer", lang), "TRANSFER", "Say this, then use call_transfer at once to the number in transfer_number. If the transfer fails, "
+                    "read out the office number instead and never promise a callback.", helpline=bool(config.OFFICE_HELPLINE.strip()), transfer_number=config.LIVE_AGENT_NUMBER)
     h = config.OFFICE_HELPLINE.strip()
     return _out(_say("helpline", lang, h=h) if h else _say("callback", lang), "HANDOFF", "Say this, ask if anything else is needed, then end the call.", helpline=bool(h))
 
@@ -264,7 +279,36 @@ def _t_lookup(a: dict, lang: str) -> dict:
     if r["state"] == "ANSWERED":
         return _out(r["speech"], "ANSWERED", "Say this faithfully in the caller's language. Never add documents, offices, dates or rules it did not say.",
                     source=r["source"], **({"request_type": r["service"]} if r.get("service") else {}))
-    return _out(r["speech"], "NOT_FOUND", "Say this and offer office help (handoff). Do not invent missing facts, fees, dates, eligibility or an answer from memory.")
+    return _out(r["speech"], "NOT_FOUND", "Say this, then ask if they want to speak to a person; on yes call handoff. "
+                "Do not invent missing facts, fees, dates, eligibility or an answer from memory.")
+
+
+def _t_off_topic(a: dict, lang: str) -> dict:
+    """The caller keeps asking for things outside government services: steer back twice, end the call the third time."""
+    call = _call_id(a)
+    if len(_off_topic) > 1000:
+        _off_topic.clear()
+    n = _off_topic[call] = _off_topic.get(call, 0) + 1
+    if call and n >= MAX_OFF_TOPIC:
+        _off_topic.pop(call)
+        return _out(_say("off_topic_end", lang), "END_CALL", "Say this, then end the call now.", strikes=n)
+    return _out(_say("off_topic", lang), "WARNED", "Say this and wait. Call off_topic again if the next request is also outside government services.", strikes=n)
+
+
+def _t_meeting_question(a: dict, lang: str) -> dict:
+    """A question the caller wants answered at an upcoming village meeting."""
+    question, upcoming = str(a.get("question") or a.get("text") or "").strip(), meetings.split()[0]
+    if not upcoming:
+        return _out(_say("no_meeting", lang), "NO_MEETING", "Say this and ask if they need anything else.")
+    m = meetings.find(str(a.get("meeting") or ""))
+    if not m:
+        return _out(_say("which_meeting", lang, m=", ".join(x["name"] for x in upcoming[:5])), "NEED_MEETING",
+                    "Say this, then call meeting_question again with meeting set to the name they choose and the same question.", meetings=[x["name"] for x in upcoming[:5]])
+    try:
+        meetings.ask(m["id"], question, str(a.get("name") or ""), "phone", lang)
+    except ValueError as e:
+        return _out("", "NEED_QUESTION", f"Not saved: {e}. Ask the caller for their question in one sentence, then call meeting_question again.")
+    return _out(_say("question_saved", lang, m=m["name"]), "SAVED", "Say this. Do not promise that it will be answered at the meeting.", meeting=m["name"], date=m["date"], time=m["time"])
 
 
 def _t_status(a: dict, lang: str) -> dict:
@@ -279,10 +323,11 @@ def _t_status(a: dict, lang: str) -> dict:
 
 _TOOLS = {"identify_caller": _t_identify_caller, "documents_required": _t_documents_required,
           "start_request": _t_request, "continue_request": _t_request, "handoff": _t_handoff,
+          "off_topic": _t_off_topic, "meeting_question": _t_meeting_question,
           "lookup": _t_lookup, "application_status": _t_status, "grievance_status": _t_status}
 # Read-only answers that the public website shows to anyone anyway: they work even when the token is missing or wrong,
 # so a mis-set token never silences the help line. Tools that read or write a caller's own data still need the token.
-_PUBLIC = {"documents_required", "lookup", "handoff"}
+_PUBLIC = {"documents_required", "lookup", "handoff", "off_topic"}
 
 
 def _fallback(tool: str, lang: str, why: str) -> dict:
@@ -322,7 +367,7 @@ def agent_tool(tool: str, body: dict = Body(default_factory=dict), x_agent_token
 @router.post("/call-end")
 def call_end(body: dict = Body(default_factory=dict), x_agent_token: str | None = Header(default=None),
              authorization: str | None = Header(default=None), key: str | None = None):
-    """End-of-call webhook. Keeps language, duration, outcome, request type. The transcript is read for its script only, never stored."""
+    """End-of-call webhook. Keeps language, duration, outcome, request type, and the conversation with numbers taken out (services/conversations.py)."""
     _auth(_token(x_agent_token, authorization, key))
     fv = body.get("final_agent_variables") if isinstance(body.get("final_agent_variables"), dict) else {}
     cid = _sid(str(fv.get("call_id") or body.get("call_id") or uuid.uuid4().hex))
@@ -335,5 +380,6 @@ def call_end(body: dict = Body(default_factory=dict), x_agent_token: str | None 
     dur = body.get("duration")
     store.save_call(cid, lang=lang, duration=int(dur) if isinstance(dur, (int, float)) else None, outcome=outcome,
                     request_type=c.request_type if c else None, submitted=submitted)
+    conversations.keep_call(cid, "phone", lang, c.request_type if c else None, body.get("interaction_transcript"))
     return {"ok": True}
 

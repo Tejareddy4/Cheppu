@@ -121,6 +121,13 @@ The questions, office and documents of a service are edited in `/admin/services`
 
 Mobile numbers are stored as 10 digits however they are typed or spoken. `/track` with mobile and reference shows the progress; with the mobile alone, only dates and statuses.
 
+### People who could not apply, and campaigns
+
+- **What they came for.** Each citizen profile in `/admin/citizens` lists every form the person came for, whether they applied, and if not, the reason and what is missing.
+- **Automatic campaigns.** Cheppu looks again every 6 hours, and when a limit or a document list changes. People who could not apply before and can now (old enough, limit raised, document no longer needed) are put in a **draft** campaign, with a message for each person that says what is still missing. Nobody is called until an admin starts it. *Find people who can apply now* does the same at once.
+- **New limits from documents.** When a notice is saved or a document is added to the knowledge base, the AI model lists the eligibility limits it changes, with the sentence that says so. An admin applies or ignores each one.
+- **Creating a campaign.** Describe it in a few words and the AI model fills in the form. Choose who to call by group (village, service, application status), by what they came for, or one citizen at a time. Numbers are not typed or uploaded.
+
 ### WhatsApp (Evolution API)
 
 The server address, key and instance can be set in `/admin/settings`, which also shows the QR code to link a phone; saved values override `.env`.
@@ -168,7 +175,8 @@ The admin pages include:
 - **Overview:** requests past their due date, unassigned requests, people waiting at the counter, and unanswered questions, followed by submission and AI-usage charts.
 - **Front desk:** now serving, searchable queue, walk-in tokens, office handoffs, voice commands and alerts.
 - **Services:** choose a built-in service, then edit eligibility limits, questions, or office and document details. Unsaved edits warn before sidebar navigation.
-- **Meetings:** add a meeting (name, description, date, time) with numbered agenda rows, and view or remove it. Each meeting is also indexed into the knowledge base as a notice, so citizens can ask about it by voice; removing it removes the document.
+- **Meetings:** add a meeting (name, description, date, time) with numbered agenda rows, and view or remove it. Each meeting is also indexed into the knowledge base as a notice, so citizens can ask about it by voice; removing it removes the document. Citizens can send a question for an upcoming meeting from `/meetings` or by phone; *View* lists them, the most asked first.
+- **Calls:** call numbers, questions to answer, and the conversations themselves with phone and ID numbers taken out.
 - **Forms:** search live and draft PDF templates, edit questions in a side panel, preview, publish or take a form offline.
 - **Grievances:** completed requests with checks, routing, assignments, decisions, history and PDFs.
 - **Citizens:** saved people and unsaved applicants, with search, status filters and pagination. Open a profile to see applications and correct saved details; changing the name also corrects the next form's prefilled name.
@@ -254,6 +262,11 @@ The language chosen at the start is used for the conversation and letter. It is 
 
 - Aadhaar, bank account and OTP-like numbers are redacted before transcript text is stored. Do not treat this as a substitute for avoiding sensitive information.
 - Audio is processed in memory and is not stored by the app. A text transcript is saved with the session and deleted when the session is deleted.
+- A copy of each website, kiosk, help line and campaign conversation is kept for the office, with phone and ID numbers taken out. It stays after a kiosk reset. Names and other details said aloud can still be in it.
+- For each visit with a confirmed mobile number, Cheppu also keeps which form the person came for, the answers to the eligibility questions, and why they could not finish. People are asked whether they want to be told when they can apply.
+- "Delete my data" removes the conversation copy, the visit record and the submissions of that session.
+- With `DATA_KEY` set, answers, letters, saved details and conversations are encrypted in the database. Names and mobile numbers stay readable, because rows are found by them. Rows saved earlier are encrypted the next time they are saved. If the key is lost, the encrypted rows cannot be recovered. The admin chat assistant keeps its own search copy of each request (name, mobile, village, mandal, status), which is not encrypted. A deleted request leaves that copy at the assistant's next sync.
+- When WhatsApp cannot deliver the PDF, a text with a signed link to the letter is sent instead. The link works for 7 days, for anyone who has it.
 - Gemini's free tier may use submitted data for model training. Use a paid API key before real people use the service.
 
 ## Data you can edit

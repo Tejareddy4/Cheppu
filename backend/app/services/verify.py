@@ -346,6 +346,18 @@ def _compare_age(stated: str | None, doc_age: int | None) -> bool | None:
     return abs(s - doc_age) <= 2  # rounding and approximate ages: two years of slack
 
 
+def prefill(c) -> None:
+    """The age and date of birth read from an accepted card, offered for questions still open: a number is confirmed by voice,
+    and the final summary reads everything back."""
+    doc = c.verification.get("doc") or {}
+    if doc.get("verdict") not in ("pass", "concern") or doc.get("name_match") is False:
+        return
+    keys = {f["key"] for f in c.field_defs()}
+    for key, value in (("age", doc.get("age")), ("date_of_birth", doc.get("dob"))):
+        if key in keys and key not in c.fields and value:
+            c.candidates[key] = str(value)
+
+
 def safe_view(v: dict) -> dict:
     """What the API sends out: no full ID numbers, nothing raw."""
     out = {k: v.get(k) for k in ("stage", "eligible", "reason", "criteria", "required_doc", "min_age", "checked_at")}

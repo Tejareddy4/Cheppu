@@ -104,6 +104,7 @@ class _Analysis(BaseModel):
     office: str = ""
     documents: list[str] = []
     form_lang: str = "en-IN"
+    description: str = ""
     fields: list[_Field]
 
 
@@ -148,7 +149,8 @@ def analyze(pdf: bytes, title_hint: str = "") -> dict:
         "  SC ☐ ST ☐ BC ☐): one box PER OPTION BLANK, in the same left-to-right order, and set options to the printed\n"
         "  option words in that same order (e.g. options: [\"Male\", \"Female\", \"Transgender\"]).\n"
         "- Boxes must cover ONLY the empty white space where writing goes — never printed words, labels or lines.\n"
-        "Also give: title (short form name), office (who receives it), documents (attachments the form asks for), "
+        "Also give: title (short form name), description (one or two plain English sentences: what this form is for and who needs it, "
+        "from what the form says; used to find the right form from a spoken problem), office (who receives it), documents (attachments the form asks for), "
         "form_lang (the Indian language the form is PRINTED in — judge by the script of the printed labels, not by any "
         "English you can read: Telugu script = te-IN, Hindi = hi-IN, Tamil = ta-IN, Kannada = kn-IN, Malayalam = ml-IN, "
         "Marathi = mr-IN, Gujarati = gu-IN, Bengali = bn-IN, Odia = od-IN, Punjabi = pa-IN; plain English form = en-IN)."
@@ -189,7 +191,7 @@ def analyze(pdf: bytes, title_hint: str = "") -> dict:
         fields.append({"key": key, "kind": kind, "label_en": f.label_en, "question_en": f.question_en, "example": f.example,
                        "personal": f.personal or key in ("applicant_name", "village", "mandal", "district"), "page": page,
                        "box": box, "boxes": boxes, "options": f.options[:len(boxes)]})
-    data = {"title": a.title or title_hint or "Form", "office": a.office, "documents": a.documents,
+    data = {"title": a.title or title_hint or "Form", "description": a.description.strip()[:500], "office": a.office, "documents": a.documents,
             "form_lang": a.form_lang if a.form_lang in i18n.LANGS else "en-IN", "fields": fields}
     normalize(data)
     data["i18n"] = translate(data)
@@ -252,6 +254,7 @@ def register(tid: str, data: dict) -> None:
     config.REQUEST_TYPES[key] = {
         "title_te": data["i18n"].get("te-IN", {}).get("title", data["title"]),
         "title_en": data["title"],
+        "description_en": data.get("description", ""),
         "keywords": en.get("keywords", []),
         "template_id": tid,
         "service": data.get("service", ""),  # the service this form belongs to: same eligibility questions

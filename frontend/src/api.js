@@ -77,6 +77,7 @@ export const checkEligibility = (key, body) => req(`/services/${key}/eligibility
 export const listNotices = () => req('/notices');
 export const askOffice = (question, lang) => req('/ask', json('POST', { question, lang }));
 export const listMeetings = () => req('/meetings');
+export const askMeeting = (id, question, name, lang) => req(`/meetings/${id}/questions`, json('POST', { question, name, lang }));
 // Fill works from a saved record ({record_id}) or saves the answers first ({form_id, values, ...}).
 export async function fillForm(body, inline = true) {
   const r = await fetch(`${BASE}/forms/fill${inline ? '?inline=1' : ''}`, json('POST', body));

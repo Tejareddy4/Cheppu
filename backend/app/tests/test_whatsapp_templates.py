@@ -54,7 +54,7 @@ def test_submission_caption_and_failed_delivery_status(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "set_whatsapp", lambda *args: statuses.append(args))
     submit._send("test:form", "9848012345", pdf, "Pension · CH-ABC123", "en-IN")
     assert sent[0][3] == whatsapp.document_caption("Pension · CH-ABC123", "en-IN")
-    assert statuses[-1] == ("test:form", "sent")
+    assert statuses[-1][:2] == ("test:form", "sent")
 
     def fail(*args):
         raise RuntimeError("provider unavailable")

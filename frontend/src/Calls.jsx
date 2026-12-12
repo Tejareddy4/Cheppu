@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, json, useTask, Status, DayBars, BarList, fmt, LANG_EN } from './Admin.jsx';
+import { Empty, Pager, Tabs } from './AdminUi.jsx';
 
 // Calls dashboard: inbound phone-agent calls, outbound campaign calls, and what citizens asked (web, phone) and whether Cheppu could answer.
 const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
@@ -93,7 +94,46 @@ function Unanswered({ rows, onDone }) {
   );
 }
 
+const CHANNEL = { web: 'Website and kiosk', phone: 'Help line', outbound: 'Campaign call' };
+
+// What was said, word by word, with phone and ID numbers taken out by the server.
+function Conversations() {
+  const [channel, setChannel] = useState('');
+  const [page, setPage] = useState(1);
+  const [d, setD] = useState(null);
+  const t = useTask();
+  useEffect(() => {
+    let on = true; // a slow answer for the tab chosen before must not replace this one
+    t.run('Loading…', async () => { const r = await api(`/conversations?${new URLSearchParams({ channel, page })}`); if (on) setD(r); });
+    return () => { on = false; };
+  }, [channel, page]);
+  return (
+    <>
+      <Tabs label="Where it happened" items={[['', 'All'], ...Object.entries(CHANNEL)]} value={channel} onChange={(c) => { setChannel(c); setPage(1); }} />
+      <p className="adm-msg">Phone and ID numbers are removed before anything is stored. WhatsApp chats are on the WhatsApp page. <Status {...t} /></p>
+      {d?.items.map((c) => (
+        <details key={c.id} className="adm-card">
+          <summary><b>{c.title || 'No form chosen'}</b> · {CHANNEL[c.channel] || c.channel} · {LANG_EN[c.lang] || c.lang || '–'} · {new Date(c.updated * 1000).toLocaleString()} · {c.turns.length} messages</summary>
+          {c.turns.map((x, i) => <p key={i} lang={c.lang || undefined}><b>{x.who === 'citizen' ? 'Citizen' : 'Cheppu'}:</b> {x.text}</p>)}
+        </details>
+      ))}
+      {d && !d.items.length && <Empty title="No conversations yet">They appear here once someone talks to Cheppu on the website, the kiosk or the phone.</Empty>}
+      {d && <Pager page={d.page} size={d.size} total={d.total} onPage={setPage} />}
+    </>
+  );
+}
+
 export default function Calls() {
+  const [tab, setTab] = useState('numbers');
+  return (
+    <>
+      <Tabs label="Calls" items={[['numbers', 'Calls and questions'], ['said', 'Conversations']]} value={tab} onChange={setTab} />
+      {tab === 'said' ? <Conversations /> : <Numbers />}
+    </>
+  );
+}
+
+function Numbers() {
   const [days, setDays] = useState(30);
   const [s, setS] = useState(null);
   const t = useTask();

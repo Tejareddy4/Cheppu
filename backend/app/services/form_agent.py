@@ -125,7 +125,7 @@ def _catalog(rows: list[dict], lang: str) -> list[dict]:
         kws: list[str] = []
         for code in dict.fromkeys([c for c in ("en-IN", lang, d.get("form_lang", "")) if c]):
             kws += (packs.get(code) or {}).get("keywords", [])
-        entry = {"id": t["id"], "title_en": t["title"], "office": d.get("office", ""),
+        entry = {"id": t["id"], "title_en": t["title"], "description": d.get("description", ""), "office": d.get("office", ""),
                  "printed_in": d.get("form_lang", "en-IN"), "keywords": list(dict.fromkeys(kws))[:25],
                  "asks_for": [f["label_en"] for f in d["fields"]][:12]}
         if lang:
@@ -144,6 +144,7 @@ def _fallback_match(problem: str, rows: list[dict]) -> _Pick:
         for pack in (d.get("i18n") or {}).values():
             kws |= {k.strip().lower() for k in pack.get("keywords", []) if len(k.strip()) > 1}
         kws |= set(re.findall(r"\w{3,}", f"{t['title']} {d.get('office', '')}".lower()))
+        kws |= set(re.findall(r"\w{5,}", d.get("description", "").lower()))  # longer words only: the sentence is full of small ones
         hits = sum(1 for k in kws if k in text)
         words = sum(1 for k in kws if " " not in k and k in text)
         if (hits, words) > (best_hits, best_words):

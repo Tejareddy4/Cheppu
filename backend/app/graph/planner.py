@@ -43,13 +43,15 @@ def detect_command(text: str, lang: str = i18n.DEFAULT) -> str | None:
 
 
 def advance(c: Conv) -> None:
-    """Eligibility questions first, then the next missing field (confirming heard candidates), then SUMMARY."""
-    if key := eligibility.next_key(c):
+    """Eligibility questions first, then the next missing field (confirming heard candidates), then SUMMARY.
+    Someone who only wants to be told when the rules change gives a number and a name (extras "notify"); planner() ends that at SUMMARY."""
+    notify = c.extras.get("notify")
+    if not notify and (key := eligibility.next_key(c)):
         c.current_field, c.step = key, "ELIGIBILITY"
         return
     if c.extras.get("self") and not c.extras.get("relation") and not c.extras.get("relation_present") and "applicant_name" in c.fields and "beneficiary_name" in {f["key"] for f in c.field_defs()}:
         c.fields.setdefault("beneficiary_name", c.fields["applicant_name"])
-    for key in c.missing():
+    for key in _notify_missing(c) if notify else c.missing():
         kind = field_def(c.request_type, key)["kind"]
         if key in c.candidates:
             if kind in CONFIRM_KINDS:
@@ -60,6 +62,22 @@ def advance(c: Conv) -> None:
         c.current_field, c.step = key, "COLLECT"
         return
     c.current_field, c.step = None, "SUMMARY"
+
+
+def _notify_missing(c: Conv) -> list[str]:
+    if c.fields.get("mobile") == "-":  # no number: nobody to call, so no name is needed either
+        return []
+    return [k for k in ("mobile", "applicant_name") if k not in c.fields]
+
+
+def _leave_form(c: Conv, notify: bool) -> None:
+    """The person cannot apply: keep what they came for (services/intents.py calls them back when that changes) and ask what else they need.
+    A number and name they gave are offered again, and still confirmed, when they start another form."""
+    from app.services import intents
+
+    intents.note(c, notify=int(notify))
+    heard = {k: v for k, v in c.fields.items() if k in ("mobile", "applicant_name") and v != "-"}
+    c.request_type, c.fields, c.candidates, c.extras, c.eligibility, c.current_field, c.step, c.fails, c.intent_id = None, {}, heard, {}, {}, None, "DESCRIBE", 0, None
 
 
 def _load_household(c: Conv) -> bool:
@@ -156,7 +174,7 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "back":
         if not c.history:
             return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
-        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript})
+        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript, "intent_id": c.intent_id})
         return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
     if cmd == "print" and c.step == "DONE" and c.letter:
         return _ask([i18n.ui(c.lang, "print_ok")], say_only=True, no_history=True, action="print")
@@ -291,7 +309,7 @@ def _after_who(c: Conv, key: str, out: dict) -> dict:
     before the letter. The conversation HOLDS here: only the verification ask is spoken (the
     next field question waits), the kiosk opens the photo sheet, and the pending question is
     asked again once the check is done or skipped."""
-    if not config.VERIFY_DOCS or c.verification.get("stage"):
+    if not config.VERIFY_DOCS or c.verification.get("stage") or c.extras.get("notify"):
         return out
     who = "beneficiary_name" if any(f["key"] == "beneficiary_name" for f in c.field_defs()) else "applicant_name"
     if key != who:
@@ -339,7 +357,17 @@ def _after_confirm(s: TurnState) -> dict:
             advance(c)
             return _ask()
         if it == "no":
-            c.request_type, c.candidates, c.extras, c.eligibility, c.current_field, c.step, c.fails = None, {}, {}, {}, None, "DESCRIBE", 0
+            c.step, c.fails = "NOTIFY", 0
+            return _ask()
+        return _not_heard(c)
+
+    if step == "NOTIFY":  # "shall we tell you when this changes?"
+        if it == "yes":
+            c.extras["notify"], c.fails = "1", 0
+            advance(c)
+            return _ask()
+        if it == "no":
+            _leave_form(c, notify=False)
             return _ask([i18n.ui(c.lang, "ok")])
         return _not_heard(c)
 
@@ -348,7 +376,7 @@ def _after_confirm(s: TurnState) -> dict:
         if it == "yes":
             c.fields[key] = c.candidates.pop(key)
             c.fails = 0
-            if key == "mobile" and _load_household(c):
+            if key == "mobile" and not c.extras.get("notify") and _load_household(c):
                 return _ask()
             advance(c)
             return _after_who(c, key, _ask())
@@ -473,6 +501,11 @@ def planner(s: TurnState) -> dict:
         out = _ask()
     else:
         out = _ask()
+    c = out.get("conv") or s["conv"]
+    if c.step == "SUMMARY" and c.extras.get("notify"):  # the number and name are in
+        reachable = c.fields.get("mobile", "-") != "-"
+        _leave_form(c, notify=reachable)
+        out = _ask([i18n.ui(c.lang, "notify_ok" if reachable else "ok")])
     if "notes" in out:
         out["notes"] = s.get("notes", []) + out["notes"]
     return out
