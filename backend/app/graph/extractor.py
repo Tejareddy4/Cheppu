@@ -289,7 +289,10 @@ def extract(text: str, conv: Conv, mode: str) -> dict:
     if mode == "all":
         got["fields"].setdefault("description", text.strip())
     for k, v in got["fields"].items():
-        if field_def(rtype, k)["kind"] == "free":
+        fd = next((f for f in REQUEST_TYPES[rtype]["fields"] if f["key"] == k), None)
+        if fd is None:
+            continue  # the LLM invented a key this request type does not have: skip it, never crash
+        if fd["kind"] == "free":
             continue  # retain the speaker's original words from the rules path
         accepted = validate_candidate(v, k, conv)
         if accepted:

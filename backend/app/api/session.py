@@ -48,13 +48,9 @@ def _progress(c: Conv) -> float:
 
 
 AGE_BANDS = ("young", "adult", "senior")  # still recorded for analytics; never changes the voice
-# One voice for everyone: warm, clear and unhurried. Guessing an age from the voice and
-# switching style made citizens feel judged; the calm pace simply serves everyone.
-PACE = {
-    "senior": "Speak warmly and clearly at a calm, unhurried pace, with a short pause after each sentence. Say numbers and names one part at a time.",
-    "adult": "Speak warmly and clearly at a calm, unhurried pace, with a short pause after each sentence. Say numbers and names one part at a time.",
-    "young": "Speak warmly and clearly at a calm, unhurried pace, with a short pause after each sentence. Say numbers and names one part at a time.",
-}
+# One voice for everyone: warm, clear and unhurried. Kept SHORT — it prefixes every Live
+# message, and a verbose instruction there confuses the model. Never switch tone by age.
+PACE = {"senior": "Speak warmly and clearly, at a calm pace.", "adult": "Speak warmly and clearly, at a calm pace.", "young": "Speak warmly and clearly, at a calm pace."}
 
 
 def pace(c: Conv) -> str:
