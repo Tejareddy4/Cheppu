@@ -103,6 +103,12 @@ WHATSAPP_TEMPLATE = os.getenv("WHATSAPP_TEMPLATE", "cheppu_letter")
 WHATSAPP_TEMPLATE_LANG = os.getenv("WHATSAPP_TEMPLATE_LANG", "en")
 WHATSAPP_OFFICE_TO = os.getenv("WHATSAPP_OFFICE_TO", "")  # optional office number that gets a copy
 GRAPH_VERSION = os.getenv("GRAPH_VERSION", "v23.0")
+# Self-hosted Evolution API: WhatsApp chat channel and letter delivery. Empty URL or key = off.
+EVOLUTION_API_URL = os.getenv("EVOLUTION_API_URL", "")
+EVOLUTION_API_KEY = os.getenv("EVOLUTION_API_KEY", "")
+EVOLUTION_INSTANCE = os.getenv("EVOLUTION_INSTANCE", "") or "cheppu"
+WHATSAPP_WEBHOOK_URL = os.getenv("WHATSAPP_WEBHOOK_URL", "")  # public URL Evolution posts to: <backend>/api/whatsapp/webhook
+WHATSAPP_WEBHOOK_SECRET = os.getenv("WHATSAPP_WEBHOOK_SECRET", "")  # Evolution sends it as x-cheppu-webhook-secret
 # Neon Auth (Managed Better Auth) base URL; admin JWTs are verified against its JWKS.
 NEON_AUTH_URL = os.getenv("NEON_AUTH_URL", "").rstrip("/")
 # Comma-separated emails allowed into /admin (must also be verified in Neon Auth).

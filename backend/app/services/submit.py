@@ -4,9 +4,10 @@ import shutil
 import threading
 from pathlib import Path
 
+from app import config
 from app.config import PDF_DIR
 from app.graph.state import Conv
-from app.services import i18n, store, whatsapp
+from app.services import evolution, i18n, store, whatsapp
 
 log = logging.getLogger("cheppu.submit")
 PERSONAL = {"applicant_name", "village", "mandal", "district"}  # built-in forms; uploaded forms mark fields "personal"
@@ -14,7 +15,11 @@ PERSONAL = {"applicant_name", "village", "mandal", "district"}  # built-in forms
 
 def _send(key: str, mobile: str, pdf: Path, title: str) -> None:
     try:
-        whatsapp.send_letter(mobile, pdf, title)
+        if evolution.enabled():  # preferred; the Meta Cloud API is the fallback when only it is configured
+            for to in filter(None, [mobile, config.WHATSAPP_OFFICE_TO]):
+                evolution.send_document(to, pdf, "cheppu-letter.pdf", title)
+        else:
+            whatsapp.send_letter(mobile, pdf, title)
         store.set_whatsapp(key, "sent")
     except Exception as e:
         log.warning("WhatsApp send failed for %s: %s", key, e)
@@ -52,7 +57,7 @@ def submit(c: Conv) -> str:
             c.member_id = mid
             store.set_submission_member(key, mid)
             store.save(c.id, c.model_dump_json())  # a second form in this session updates the same person
-    if not (mobile and whatsapp.enabled()):
+    if not (mobile and (evolution.enabled() or whatsapp.enabled())):
         store.set_whatsapp(key, "skipped")
         return "skipped"
     # Copy the PDF now: a second letter in the same session overwrites <sid>.pdf.

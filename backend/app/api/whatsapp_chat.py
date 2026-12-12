@@ -1,0 +1,128 @@
+"""WhatsApp chat channel through the self-hosted Evolution API: citizens text or send voice notes, the same engine answers."""
+import hashlib
+import logging
+import secrets
+import threading
+from collections import OrderedDict, defaultdict
+
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+
+from app import config
+from app.api.session import load_conv, turn
+from app.graph.state import Conv
+from app.services import auth, evolution, i18n, stt, store
+from app.services.privacy import redact
+
+log = logging.getLogger("cheppu.whatsapp")
+router = APIRouter(prefix="/api/whatsapp")
+RESTART = {"restart", "new", "కొత్త"}
+
+# ponytail: in-memory per process (one container); a restart may replay one message. Persist ids if that ever matters.
+_seen: OrderedDict[str, None] = OrderedDict()
+_locks: defaultdict = defaultdict(threading.Lock)  # one turn at a time per citizen; grows by one lock per citizen
+
+
+def _fresh(message_id: str) -> bool:
+    if not message_id or message_id in _seen:
+        return False
+    _seen[message_id] = None
+    if len(_seen) > 2000:
+        _seen.popitem(last=False)
+    return True
+
+
+@router.post("/webhook")
+async def webhook(request: Request, background: BackgroundTasks, x_cheppu_webhook_secret: str | None = Header(default=None)):
+    """Evolution posts every event here. The shared secret is the auth; answer 200 at once, reply in the background."""
+    if not config.WHATSAPP_WEBHOOK_SECRET:
+        raise HTTPException(503, "WHATSAPP_WEBHOOK_SECRET is not configured")
+    if not x_cheppu_webhook_secret or not secrets.compare_digest(x_cheppu_webhook_secret, config.WHATSAPP_WEBHOOK_SECRET):
+        raise HTTPException(401, "bad webhook secret")
+    try:
+        payload = await request.json()
+    except ValueError:
+        raise HTTPException(400, "expected a JSON body") from None
+    msg = evolution.parse_inbound(payload) if isinstance(payload, dict) else None
+    if msg and _fresh(msg.message_id):
+        background.add_task(handle, msg)
+    return {"ok": True}
+
+
+def _numbered(reply: str, choices: list[dict]) -> str:
+    return reply + "\n\n" + "\n".join(f"{i}. {c['label']}" for i, c in enumerate(choices, 1)) if choices else reply
+
+
+def handle(msg: evolution.Inbound) -> None:
+    sid = "wa_" + hashlib.sha256(msg.phone.encode()).hexdigest()[:24]
+    with _locks[sid]:
+        try:
+            _handle(msg, sid)
+        except Exception as e:  # never log the number or the text
+            log.warning("whatsapp turn failed for %s: %s", sid, type(e).__name__)
+
+
+def _handle(msg: evolution.Inbound, sid: str) -> None:
+    c = load_conv(sid) if store.load(sid) else None
+    text = msg.text
+    if msg.has_audio:
+        try:
+            audio, mime = evolution.audio_bytes(msg.key)
+            text = stt.transcribe(audio, "voice.ogg", mime, lang=c.lang if c else None)[0]
+        except Exception as e:
+            log.warning("whatsapp voice note failed for %s: %s", sid, type(e).__name__)
+        if not text:
+            evolution.send_text(msg.phone, i18n.ui(c.lang if c else i18n.DEFAULT, "not_heard"))
+            return
+    restart = text.strip().lower() in RESTART
+    if restart:
+        store.delete(sid)
+        c = None
+    if c is None:
+        c = Conv(id=sid, lang=i18n.detect(text) or i18n.DEFAULT, channel="whatsapp")
+        digits = msg.phone[-10:]
+        if len(digits) == 10:
+            c.candidates["mobile"] = digits
+        out = turn(c, "", "start", speak=False)
+        if restart:  # just the greeting, not "new" as an answer
+            evolution.send_text(msg.phone, _numbered(out["reply"], out["choices"]))
+            return
+        c = load_conv(sid)
+    elif text.strip().isdigit() and 1 <= int(text) <= len(c.last_choices):  # "2" picks the 2nd listed choice
+        text = c.last_choices[int(text) - 1]["value"]
+    was_done = c.step == "DONE"
+    out = turn(c, text, "text", transcript=redact(text, keep_mobile=c.current_field == "mobile"), speak=False)
+    evolution.send_text(msg.phone, _numbered(out["reply"], out["choices"]))
+    c = load_conv(sid)
+    pdf = config.PDF_DIR / f"{sid}.pdf"
+    # submit() already sends the letter to the mobile typed in the form; only send here when that is another number.
+    if out["letter_ready"] and not was_done and pdf.exists() and (c.fields.get("mobile") or "")[-10:] != msg.phone[-10:]:
+        evolution.send_document(msg.phone, pdf, "cheppu-letter.pdf", i18n.rtype(c.lang, c.request_type)["title"])
+
+
+def _evo(fn, *a):
+    if not evolution.enabled():
+        raise HTTPException(503, "EVOLUTION_API_URL and EVOLUTION_API_KEY are not configured")
+    try:
+        return fn(*a)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"Evolution API error: {type(e).__name__}") from e
+
+
+@router.get("/connection")
+def connection(_: dict = Depends(auth.require_admin)):
+    return {"state": _evo(evolution.state), "instance": config.EVOLUTION_INSTANCE}
+
+
+@router.post("/connection/link")
+def link(_: dict = Depends(auth.require_admin)):
+    """Create the instance if missing, register the webhook, return the QR (base64) or pairing code to link a phone."""
+    if not (config.WHATSAPP_WEBHOOK_URL and config.WHATSAPP_WEBHOOK_SECRET):
+        raise HTTPException(503, "Set WHATSAPP_WEBHOOK_URL and WHATSAPP_WEBHOOK_SECRET first")
+    return _evo(evolution.link)
+
+
+@router.post("/connection/logout")
+def logout(_: dict = Depends(auth.require_admin)):
+    _evo(evolution.logout)
+    return {"state": "close"}

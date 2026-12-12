@@ -12,6 +12,9 @@ os.environ["ADMIN_EMAILS"] = ""
 os.environ["SUPER_ADMIN_EMAIL"] = ""
 os.environ["SUPER_ADMIN_PASSWORD"] = ""
 os.environ["WHATSAPP_TOKEN"] = ""
+os.environ["EVOLUTION_API_URL"] = ""
+os.environ["EVOLUTION_API_KEY"] = ""
+os.environ["WHATSAPP_WEBHOOK_SECRET"] = ""
 os.environ["DB_PATH"] = str(_TEST_ROOT / "sessions.sqlite3")
 os.environ["PDF_DIR"] = str(_TEST_ROOT / "pdfs")
 
