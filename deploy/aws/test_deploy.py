@@ -16,7 +16,7 @@ def test_failed_release_restores_previous_files():
         commands = root / 'bin'
         commands.mkdir()
         original = {
-            'release.env': 'APP_IMAGE=old-image\nAPP_URL=https://old.example\n',
+            'release.env': 'APP_IMAGE=old-image\nAPP_URL=https://old.example\nAPP_HOST=old.example\n',
             'compose.yaml': 'old-compose\n',
             'Caddyfile': 'old-caddy\n',
             'app.env': 'old-configuration\n',

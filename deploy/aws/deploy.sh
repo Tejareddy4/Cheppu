@@ -5,6 +5,7 @@ cd /opt/cheppu
 exec 9>/var/lock/cheppu-deploy.lock
 flock -n 9 || { echo 'Another deployment is running'; exit 1; }
 : "${APP_IMAGE:?}" "${APP_URL:?}" "${APP_ENV_PARAMETER:?}" "${AWS_REGION:?}"
+export APP_HOST="${APP_URL#https://}"
 
 # Keep WhatsApp pairing and credentials stable across app releases and server stops.
 if [[ ! -f runtime.env ]]; then
@@ -30,11 +31,13 @@ if [[ -f release.env ]]; then
 fi
 mv app.env.next app.env
 mv compose.yaml.next compose.yaml
-mv Caddyfile.next Caddyfile
-printf 'APP_IMAGE=%s\nAPP_URL=%s\n' "$APP_IMAGE" "$APP_URL" > release.env
+# Preserve the inode of the existing bind mount so Caddy reload sees the new file.
+cat Caddyfile.next > Caddyfile
+rm Caddyfile.next
+printf 'APP_IMAGE=%s\nAPP_URL=%s\nAPP_HOST=%s\n' "$APP_IMAGE" "$APP_URL" "$APP_HOST" > release.env
 compose=(docker compose --env-file runtime.env --env-file release.env -f compose.yaml)
 
-if "${compose[@]}" up -d --wait --wait-timeout 300; then
+if "${compose[@]}" up -d --wait --wait-timeout 300 && "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile; then
   curl --fail --silent --show-error http://127.0.0.1:8741/api/health
   echo
   echo 'Deployment healthy; persistent volumes preserved.'
@@ -47,8 +50,9 @@ else
     cp app.env.previous app.env
     cp Caddyfile.previous Caddyfile
     # Compose must read the prior image instead of exported values from this deployment.
-    unset APP_IMAGE APP_URL
+    unset APP_IMAGE APP_URL APP_HOST
     "${compose[@]}" up -d --wait --wait-timeout 300
+    "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile
     echo 'Restored the previous app release.'
   fi
   exit 1
