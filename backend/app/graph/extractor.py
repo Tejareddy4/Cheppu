@@ -10,7 +10,7 @@ import difflib
 from pydantic import BaseModel
 
 from app import config
-from app.config import field_def
+from app.config import REQUEST_TYPES, field_def
 from app.graph.state import Conv, TurnState
 from app.services import i18n, llm, village_match
 
