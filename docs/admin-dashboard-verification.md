@@ -43,4 +43,5 @@ These checks preceded integration with newer main-branch changes. Existing appli
 - Integrated the AWS branch's WhatsApp pairing page with the grievance menu, then integrated both branches into the dashboard. The pairing browser check covers QR display, failure recovery and connected state using mocked responses. Deployment rollback/startup checks passed without AWS access.
 - Fixed profiles with missing mobile numbers showing unrelated citizens as household members. The new regression failed before the fix and passes afterward.
 - The combined dashboard passed 171 offline backend tests (the two optional pgvector tests were skipped), the frontend build, unsaved-navigation test and WhatsApp pairing browser check. Frontend tests now run during Docker/CI builds.
-- Suggested review/merge order: grievance PR #14, AWS PR #18, then the admin-dashboard PR. No PR was merged and no deployment was initiated by this pass.
+- Both optional pgvector storage tests also passed separately against a disposable local database after branch integration.
+- AWS PR #18 was merged separately while this work was in progress. Updated grievance PR #14 and dashboard PR #19 against that main commit, preserving the tested combined code. Suggested review/merge order: #14, then #19. No PR was merged and no deployment was initiated by this pass.
