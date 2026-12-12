@@ -23,13 +23,90 @@ def cid(call_id):
     return "call_" + hashlib.sha256(call_id.encode()).hexdigest()[:24]
 
 
-def test_bad_token_is_rejected(client):
-    assert tool(client, "documents_required", {}, headers={}).status_code == 401
-    assert tool(client, "documents_required", {}, headers={"X-Agent-Token": "wrong"}).status_code == 401
+def test_bad_token_never_silences_the_call_but_protects_personal_data(client):
+    # public answers (the website shows them to anyone) still work, so a mis-set token never leaves the caller in silence
+    r = tool(client, "documents_required", {"service": "pension_stopped", "lang": "en"}, headers={})
+    assert r.status_code == 200 and r.json()["state"] == "ANSWERED"
+    assert tool(client, "handoff", {"lang": "en"}, headers={"X-Agent-Token": "wrong"}).json()["state"] == "HANDOFF"
+    # a caller's own data does not: it answers 200 with a line to say, and no data
+    r = tool(client, "application_status", {"caller_number": "9876543210", "lang": "en"}, headers={})
+    assert r.status_code == 200 and r.json()["state"] == "NO_ACCESS" and r.json()["speech"] and "ref" not in r.json()
+    r = tool(client, "start_request", {"call_id": "x"}, headers={"X-Agent-Token": "wrong"})
+    assert r.status_code == 200 and r.json()["state"] == "FALLBACK" and r.json()["speech"]
+    r = tool(client, "identify_caller", {"caller_number": "9876543210"}, headers={}).json()
+    assert r["known"] == "no" and "members" in r and r["members"] == []
+    # the on-start hook always hands out a call id (an error here meant silence on the phone), but nothing about the caller
+    r = client.post("/api/agent/start", json={"caller_number": "9876543210"}, headers={"Authorization": "Bearer wrong"})
+    assert r.status_code == 200 and r.json()["call_id"] and r.json()["known"] == "no"
     assert client.post("/api/agent/call-end", json={}).status_code == 401
-    assert client.post("/api/agent/start", json={}, headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert tool(client, "documents_required", {}, headers={"Authorization": "Bearer secret"}).status_code == 200  # reference-style header
+    assert tool(client, "documents_required", {}, headers={}, ).status_code == 200
+    assert client.post("/api/agent/tools/start_request?key=secret", json={"call_id": "k"}).json()["state"] == "COLLECT"  # ?key= works too
     assert tool(client, "nope", {}).status_code == 404
+
+
+def test_slow_or_failing_tool_returns_a_fallback_line(client, monkeypatch):
+    from app.api import agent
+
+    def boom(a, lang):
+        raise RuntimeError("database down")
+
+    def slow(a, lang):
+        import time
+        time.sleep(2)
+        return agent._out("late", "ANSWERED", "")
+
+    monkeypatch.setitem(agent._TOOLS, "lookup", boom)
+    r = tool(client, "lookup", {"question": "anything", "lang": "te-IN"})
+    assert r.status_code == 200 and r.json()["state"] == "FALLBACK" and r.json()["speech"] == agent._say("fallback", "te-IN")
+    monkeypatch.setitem(agent._TOOLS, "lookup", slow)
+    monkeypatch.setattr(config, "PHONE_TOOL_TIMEOUT", 0.3)
+    r = tool(client, "lookup", {"question": "anything", "lang": "en"})
+    assert r.status_code == 200 and r.json()["state"] == "FALLBACK"
+
+
+def test_lookup_answers_services_meetings_notices_and_forms(client):
+    r = tool(client, "lookup", {"question": "my pension has stopped, what papers?", "lang": "en"}).json()
+    assert r["state"] == "ANSWERED" and r["source"] == "services" and r["request_type"] == "pension_stopped"
+    assert "SAMPLE" not in r["speech"]
+    store.save_meeting("Gram Sabha", "Roads and water.", "2999-01-05", "10:00", [])
+    r = tool(client, "lookup", {"question": "when is the next gram sabha meeting", "lang": "en"}).json()
+    assert r["state"] == "ANSWERED" and r["source"] == "meetings" and "Gram Sabha" in r["speech"] and "2999-01-05" in r["speech"]
+    r = tool(client, "lookup", {"question": "సమావేశం ఎప్పుడు", "lang": "te-IN"}).json()
+    assert r["source"] == "meetings"
+    store.save_notice({"kind": "order", "title": "Ration card renewal deadline extended", "date": "2026-12-01",
+                       "body": "Renewal of ration cards is extended to 31 January. Apply at the ward office."}, "n-test")
+    r = tool(client, "lookup", {"question": "is there any order about ration card renewal", "lang": "en"}).json()
+    assert r["state"] == "ANSWERED" and r["source"] == "notices" and "Ration card renewal" in r["speech"]
+    r = tool(client, "lookup", {"question": "", "lang": "en"}).json()
+    assert r["state"] == "NOT_FOUND" and r["speech"]
+
+
+def test_lookup_unknown_question_never_empty(client):
+    r = tool(client, "lookup", {"question": "who won the cricket match yesterday", "lang": "hi"}).json()
+    assert r["state"] == "NOT_FOUND" and r["speech"]
+
+
+def test_application_status_by_caller_number_and_reference(client):
+    store.add_submission("phone-status-1:pension_stopped", "en-IN", "pension_stopped", "9123456780", {}, {}, "MPDO office", "phone")
+    store.set_status("phone-status-1:pension_stopped", "in_progress", "Sent to the MPDO for verification")
+    ref = store.ref("phone-status-1:pension_stopped")
+    r = tool(client, "application_status", {"caller_number": "+91 91234 56780", "lang": "en"}).json()
+    assert r["state"] == "ANSWERED" and r["ref"] == ref and r["status"] == "in_progress"
+    assert "being processed" in r["speech"] and "verification" in r["speech"] and "9123456780" not in r["speech"]
+    r = tool(client, "grievance_status", {"caller_number": "9123456780", "ref": ref.lower().replace("-", " "), "lang": "en"}).json()
+    assert r["state"] == "ANSWERED" and r["ref"] == ref
+    # a caller with no application anywhere: a number no other test's submissions use
+    r = tool(client, "application_status", {"caller_number": "9700000001", "lang": "te-IN"}).json()
+    assert r["state"] == "NEED_REF" and r["speech"]
+    # a status question asked through lookup goes to the status lookup
+    r = tool(client, "lookup", {"question": "what is the status of my application", "caller_number": "9123456780", "lang": "en"}).json()
+    assert r["state"] == "ANSWERED" and r["ref"] == ref
+
+
+def test_request_without_call_id_uses_the_caller_number(client):
+    r = tool(client, "start_request", {"caller_number": "9988776655", "lang": "en"}).json()
+    assert r["state"] == "COLLECT" and r["speech"]
 
 
 def test_documents_required_checklist_in_telugu(client):

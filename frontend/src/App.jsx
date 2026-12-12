@@ -8,6 +8,7 @@ import { ensureOfficer } from './avatar/liveOfficer';
 import DoneActions from './components/DoneActions';
 import DebugPanel from './components/DebugPanel';
 import Icon from './components/Icon';
+import VerifySheet from './components/VerifySheet';
 import './styles.css';
 
 const debug = new URLSearchParams(window.location.search).get('debug') === '1';
@@ -25,7 +26,7 @@ const iconForType = (value) => {
 
 function Orb({ status, level = 0, onClick, disabled, label }) {
   return <button type="button" className={`orb orb-${status}`} style={{ '--lvl': level }} onClick={(e) => { e.stopPropagation(); onClick(); }} disabled={disabled} aria-label={label}>
-    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <Icon name={status === 'speaking' ? 'speaker' : 'mic'} size={46} weight={2.1} />}
+    {status === 'listening' ? <span className="wave" aria-hidden="true">{[10,22,12,28,15,22,11,18,14].map((h, i) => <i key={i} style={{ '--bar': `${h}px`, '--delay': `${i * 45}ms` }} />)}</span> : status === 'thinking' || status === 'connecting' ? <span className="dots" aria-hidden="true"><i/><i/><i/></span> : <Icon name={status === 'speaking' ? 'speaker' : 'mic'} size={46} weight={2.1} />}
   </button>;
 }
 
@@ -38,10 +39,11 @@ export default function App() {
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState('');
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const levelRef = useRef(0);
   const languageTriggerRef = useRef(null);
   const languagePickerRef = useRef(null);
-  const phase = status === 'paused' ? 'paused' : status;
+  const phase = status === 'paused' ? 'paused' : status === 'connecting' ? 'thinking' : status;
   const step = data?.step || 'START';
   const done = step === 'DONE';
   const currentChoices = data?.choices || [];
@@ -57,6 +59,21 @@ export default function App() {
   }, [status, s.level]);
 
   useEffect(() => { warm(); }, []);
+
+  // The verification sheet opens the moment the gate fires (right after the name is confirmed):
+  // the camera and upload options show up directly. The small chip stays only as a way back
+  // after closing it, and at the summary the sheet reopens while the check is still pending.
+  useEffect(() => {
+    if (data?.action === 'verify' || (step === 'SUMMARY' && data?.verification?.stage === 'asked')) setVerifyOpen(true);
+  }, [data?.action, data?.verification?.stage, step]);
+  // Closing the sheet after a decision (document checked, or 'later'): mid-conversation the
+  // agent re-asks the question that was pending when the gate fired; at the summary the
+  // confirm proceeds to the letter as before.
+  const proceedFromSheet = () => {
+    setVerifyOpen(false);
+    if (step === 'SUMMARY') choose('yes');
+    else s.askPending();
+  };
 
   useEffect(() => {
     const requestLock = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request?.('screen').catch(() => {}); };
@@ -141,7 +158,7 @@ export default function App() {
           {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={40} weight={3} /> : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter"><Icon name="check" size={40} weight={3} /></button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? (i ? 'no' : 'yes') : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span>{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={42} weight={3} /> : step === 'REVIEW' ? <Icon name={i ? 'pencil' : 'check'} size={40} weight={i ? 2.2 : 3} /> : step === 'ELIGIBILITY' ? '•' : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
           <div className="voice-controls">
             <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
-            <Orb status={status} level={level} onClick={action} disabled={status === 'thinking'} label={micAction} />
+            <Orb status={status} level={level} onClick={action} disabled={status === 'thinking' || status === 'connecting'} label={micAction} />
             <p className="action-hint">{micAction}</p>
             <button type="button" className="type-toggle" onClick={() => { if (!typing) s.pauseForTyping(); setTyping((open) => !open); }} aria-expanded={typing}><Icon name="keyboard" size={20} /><span>{guide.type}</span></button>
           </div>
@@ -156,6 +173,22 @@ export default function App() {
         </>}
       </>}
     </section>
+    {/* Mid-conversation: a small, non-blocking button while the photo check is pending.
+        At the summary the sheet opens by itself; the chip disappears once verification is done. */}
+    {!verifyOpen && !done && data?.verification?.stage === 'asked' && step !== 'SUMMARY' && (
+      <button type="button" className="verify-chip" onClick={() => setVerifyOpen(true)}>
+        <span aria-hidden="true">🪪</span>{s.lang === 'te-IN' ? 'ధృవీకరణ' : 'Verify ID'}
+      </button>
+    )}
+    {verifyOpen && (
+      <VerifySheet
+        verification={data?.verification}
+        sessionId={sessionId}
+        lang={s.lang}
+        onProceed={proceedFromSheet}
+        onClose={() => setVerifyOpen(false)}
+      />
+    )}
     {debug && <DebugPanel data={data} sessionId={sessionId} onSend={(t) => s.sendText(t, 'text')} onSilence={s.silence} onNew={newConversation} />}
   </main>;
 }

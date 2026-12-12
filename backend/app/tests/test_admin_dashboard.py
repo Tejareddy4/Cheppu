@@ -39,9 +39,11 @@ def test_stats_counts_ai_usage_and_cost(admin):
     assert {"submissions", "households", "people", "forms_live", "kb_docs", "ai_cost"} <= set(s["totals"])
 
 
-def test_template_edit_without_new_pdf_keeps_stored_pdf(admin):
+def test_template_edit_without_new_pdf_keeps_stored_pdf(admin, monkeypatch):
     """Saving a template after Gemini read it (no re-upload) must not 500 on the NOT NULL pdf column."""
-    from app.services import store
+    from app.services import store, templates
+
+    monkeypatch.setattr(templates, "translate", lambda data: {})
 
     data = {"fields": [{"key": "mobile", "kind": "phone", "label_en": "Mobile", "question_en": "Your mobile number?"}]}
     tid = store.save_template(None, "Test form", data, pdf=b"%PDF-1.4 test-bytes", active=False)

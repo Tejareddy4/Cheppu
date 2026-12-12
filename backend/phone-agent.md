@@ -153,3 +153,47 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 2. Create the agent above (new agent) with the prompt, languages, greeting and call settings.
 3. Add the 5 tools, the on-start hook and the call-end webhook, with your public HTTPS `APP_URL` and `AGENT_TOKEN`.
 4. Create the deployment on the number and test-call it.
+
+## 6. Always answer (fix/sarvam-always-answer)
+
+Why calls went silent on 12 Dec 2026:
+
+1. **Every tool was refused (HTTP 401).** The Sarvam tools and the on-start hook were created without the `X-Agent-Token`
+   header, so Cheppu rejected each call. The agent then said "I cannot find those details" and the handoff failed too.
+2. **The on-start hook waited for a sleeping server.** Render's free tier stops the instance after 15 minutes idle.
+   The 18:33 call woke it; the hook waited ~28 s for the cold start and the caller heard nothing, then hung up.
+
+What changed in Cheppu:
+
+- Every known tool answers **200 with a line to say**, within `PHONE_TOOL_TIMEOUT` seconds (default 8). A slow model, a
+  database error or an exception returns `state: FALLBACK` with a short apology in the caller's language and a note to
+  answer from the prompt's built-in facts and offer a call back.
+- Public answers (`documents_required`, `lookup`, `handoff`) work even with a missing or wrong token: the website shows
+  the same information to anyone. Tools that touch a caller's own data (`identify_caller`, `application_status`,
+  `start_request`, `continue_request`) still need the token; without it they answer `NO_ACCESS`/`FALLBACK` with a line to
+  say and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
+  tools as well as headers.
+- `start_request` / `continue_request` no longer need the on-start `call_id`: without it they use the caller number and
+  the date.
+- `.github/workflows/keep-warm.yml` pings `/api/health` every 10 minutes (runs once merged to `main`).
+
+### New tool: lookup
+- Description: "Look up anything you do not know: services and their documents, forms, notices and government orders, village meetings, the knowledge base. Pass the caller's question in their own words."
+- URL: `{APP_URL}/api/agent/tools/lookup`, POST, timeout 10 s
+- Body: `{"call_id": "{{call_id}}", "question": "<let the agent decide: the caller's question>", "lang": "<let the agent decide: te|hi|en>", "caller_number": "<caller number variable>"}`
+- Response: `{"ok", "speech", "state": "ANSWERED|NOT_FOUND|FALLBACK", "state_note", "source": "services|forms|notices|meetings|knowledge_base"}`. A status question is answered as `application_status`.
+- Response template `{{speech}}`; on failure: "Sorry, I cannot check that right now. The office will confirm it."
+
+### New tool: application_status (alias grievance_status)
+- Description: "The caller's application, request or grievance status. Finds it from the number they call from; pass ref when the caller says their CH reference."
+- URL: `{APP_URL}/api/agent/tools/application_status`, POST, header `X-Agent-Token`, timeout 10 s
+- Body: `{"call_id": "{{call_id}}", "caller_number": "<caller number variable>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
+- Response: `{"ok", "speech", "state": "ANSWERED|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
+
+### Steps in the Sarvam dashboard (Cheppu Helpline)
+1. **Remove the on-start hook** (or set it to non-blocking if the console offers it). The agent does not need `call_id` any more.
+2. On every Cheppu tool add header `X-Agent-Token: <AGENT_TOKEN>` (same value as on Render), set timeout 10 s, response
+   template `{{speech}}`, and an on-failure line such as "Sorry, I cannot check that right now. The office will confirm it."
+3. Add the two tools above, then replace the prompt with `backend/phone-agent-prompt.md`.
+4. Commit a new version and point the deployment "Cheppu Helpline inbound" at it. Test in the playground first.
+5. Keep the server awake during the demo: an external monitor (UptimeRobot, cron-job.org) on `{APP_URL}/api/health` every 5 minutes.

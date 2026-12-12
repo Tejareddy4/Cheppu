@@ -19,6 +19,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(session.router)
 app.include_router(live.router)
 app.include_router(voice.router)
+app.include_router(voice.speak_router)
 app.include_router(voice.form_voice)
 app.include_router(letter.router)
 app.include_router(agent.router)
