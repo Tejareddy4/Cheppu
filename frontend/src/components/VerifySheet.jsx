@@ -63,16 +63,18 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
     }, 'image/jpeg', 0.9);
   };
 
-  // Auto-detect: the camera watches for a card — a steady, well-lit, detailed frame (text and
-  // borders make 'detail'; a held-still card makes 'steady'). Held for about a second, the
-  // photo is taken AND verified automatically; the button stays as the manual fallback.
+  // Auto-detect: the camera watches for a card — bright enough, detailed enough (printed text
+  // and borders make the gradients), and not moving much (hand tremor is allowed; big motion
+  // like moving the card in is not). 4 good frames out of ~6 (about a second of holding it)
+  // take the photo AND verify it automatically; the button stays as the manual fallback.
   useEffect(() => {
     if (!camera) return undefined;
-    const W = 96, H = 72;
+    const W = 128, H = 96;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    let prev = null, stable = 0, timer = null, done = false;
+    let prev = null, timer = null, done = false;
+    const hist = [];
     const tick = () => {
       if (!camera || done) return;
       const v = videoRef.current;
@@ -91,14 +93,19 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         }
         prev = gray;
         const bright = sum / (W * H), still = diff / (W * H), detail = edges / (W * H);
-        if (bright > 50 && bright < 235 && still < 4 && detail > 8) {
-          stable += 1;
-          setAutoMsg(stable >= 3 ? (te ? 'పట్టుకున్నాను… ఫోటో తీస్తున్నాను' : 'Got it… taking the photo') : (te ? 'కార్డు పట్టుబడింది, పట్టుకుని ఉండండి…' : 'Card detected — hold still…'));
-          if (stable >= 5) { done = true; takePhoto(true); return; }
-        } else {
-          stable = 0;
-          setAutoMsg(bright <= 50 ? (te ? 'వెలుతురు లేదు — కార్డును వెలుగులో పెట్టండి' : 'Too dark — move into the light') : (te ? 'మీ ID కార్డును కెమెరా ముందు పట్టుకోండి' : 'Hold your ID card in front of the camera'));
+        const good = bright > 40 && bright < 240 && still < 18 && detail > 5;
+        hist.push(good);
+        if (hist.length > 6) hist.shift();
+        const goods = hist.filter(Boolean).length;
+        if (goods >= 4) { // held well for about a second: snap it
+          done = true;
+          setAutoMsg(te ? 'పట్టుకున్నాను… ఫోటో తీస్తున్నాను' : 'Got it… taking the photo');
+          takePhoto(true);
+          return;
         }
+        if (goods >= 2) setAutoMsg(te ? 'కార్డు పట్టుబడింది, పట్టుకుని ఉండండి…' : 'Card detected — hold still…');
+        else if (bright <= 40) setAutoMsg(te ? 'వెలుతురు లేదు — కార్డును వెలుగులో పెట్టండి' : 'Too dark — move into the light');
+        else setAutoMsg(te ? 'మీ ID కార్డును కెమెరా దగ్గరగా పట్టుకోండి' : 'Hold your ID card close to the camera');
       }
       timer = setTimeout(tick, 250);
     };
