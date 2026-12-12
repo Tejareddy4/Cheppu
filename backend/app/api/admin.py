@@ -13,6 +13,7 @@ from app.services import ai, auth, rag, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
+public = APIRouter(prefix="/api")
 MAX_PDF = 10 * 1024 * 1024
 
 
@@ -140,6 +141,35 @@ def submission_pdf(key: str, _: dict = Depends(auth.require_admin)):
     if not pdf:
         raise HTTPException(404, "no PDF saved for this submission")
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{key.replace(":", "-")}.pdf"'})
+
+
+class StatusIn(BaseModel):
+    status: str
+    note: str = ""
+
+
+@router.put("/submissions/{key}/status")
+def submission_status(key: str, body: StatusIn, _: dict = Depends(auth.require_admin)):
+    if body.status not in store.STATUSES:
+        raise HTTPException(400, f"status must be one of {', '.join(store.STATUSES)}")
+    if not store.set_status(key, body.status, body.note.strip()[:300] or None):
+        raise HTTPException(404, "submission not found")
+    return {"status": body.status, "note": body.note.strip()[:300]}
+
+
+@public.get("/track")
+def track(mobile: str, ref: str):
+    """Public: a citizen checks a request with their mobile and its CH- reference. Only status and form, no personal details."""
+    digits = "".join(ch for ch in mobile if ch.isdigit())[-10:]
+    ref = ref.strip().upper()
+    if len(digits) != 10 or not ref:
+        raise HTTPException(400, "mobile (10 digits) and reference are required")
+    hit = next((r for r in store.list_submissions(digits) if r["ref"] == ref), None)
+    if not hit:
+        raise HTTPException(404, "no request found for this mobile and reference")
+    title = config.REQUEST_TYPES.get(hit["request_type"], {}).get("title_en", hit["request_type"])
+    return {"ref": ref, "title": title, "office": hit["office"], "submitted_at": hit["created_at"], "status": hit["status"],
+            "note": hit["status_note"], "updated_at": hit["status_at"], "lang": hit["lang"]}
 
 
 @router.get("/households/{mobile}")
@@ -295,4 +325,52 @@ def stats(days: int = 30, _: dict = Depends(auth.require_admin)):
         "household_sizes": [{"name": f"{k} {'person' if k == 1 else 'people'}", "count": n}
                             for k, n in sorted(Counter(n for _, n in members).items())],
         "ai_models": sorted(models.values(), key=lambda m: -m["calls"]),
+    }
+
+
+def _norm(q: str) -> str:
+    """Group the same question asked in different words loosely: lower case, no punctuation, single spaces."""
+    return " ".join("".join(ch if ch.isalnum() or ch.isspace() else " " for ch in q.lower()).split())
+
+
+@router.get("/calls")
+def calls(days: int = 30, _: dict = Depends(auth.require_admin)):
+    """Inbound (phone agent) and outbound (campaign) calls, plus what citizens asked and whether Cheppu could answer."""
+    days = max(1, min(days, 365))
+    since = time.time() - days * 86400
+    day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))
+    day_list = [day(since + 86400 * (i + 1)) for i in range(days)]
+    rows = store.calls_since(since)
+    inbound, outbound = rows["inbound"], rows["outbound"]
+    qs = store.questions_since(since)
+    titles = {k: v.get("title_en", k) for k, v in config.REQUEST_TYPES.items()}
+    durs = [r[2] for r in inbound if r[2]]
+    groups: dict[str, dict] = {}
+    for at, channel, lang, q, ok in qs:  # newest first, so `example` is the latest wording
+        g = groups.setdefault(_norm(q), {"question": q, "count": 0, "answered": 0, "channels": set(), "last_at": at})
+        g["count"] += 1
+        g["answered"] += ok
+        g["channels"].add(channel or "web")
+    top = sorted(groups.values(), key=lambda g: (-g["count"], -g["last_at"]))[:25]
+    for g in top:
+        g["channels"] = sorted(g["channels"])
+    per = lambda items: Counter(day(t) for t in items)
+    in_day, out_day, q_day = per(r[0] for r in inbound), per(r[0] for r in outbound), per(r[0] for r in qs)
+    count = lambda c: [{"name": k or "?", "count": n} for k, n in c.most_common()]
+    return {
+        "days": days,
+        "totals": {
+            "inbound": len(inbound), "inbound_submitted": sum(1 for r in inbound if r[5]),
+            "handoff": sum(1 for r in inbound if r[3] == "handoff"), "avg_duration": round(sum(durs) / len(durs)) if durs else None,
+            "outbound": len(outbound), "outbound_reached": sum(1 for r in outbound if r[1] == "completed"),
+            "questions": len(qs), "answered": sum(r[4] for r in qs),
+        },
+        "per_day": [{"day": d, "inbound": in_day.get(d, 0), "outbound": out_day.get(d, 0), "questions": q_day.get(d, 0)} for d in day_list],
+        "inbound_outcomes": count(Counter(r[3] for r in inbound)),
+        "inbound_requests": count(Counter(titles.get(r[4], r[4]) for r in inbound if r[4])),
+        "inbound_langs": count(Counter(r[1] for r in inbound)),
+        "outbound_status": count(Counter(r[1] for r in outbound)),
+        "outbound_outcomes": count(Counter(r[2] for r in outbound if r[2])),
+        "top_questions": top,
+        "unanswered": [{"at": at, "channel": ch or "web", "lang": lang, "question": q} for at, ch, lang, q, ok in qs if not ok][:50],
     }

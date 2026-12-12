@@ -22,6 +22,7 @@ app.include_router(voice.router)
 app.include_router(letter.router)
 app.include_router(agent.router)
 app.include_router(admin.router)
+app.include_router(admin.public)
 app.include_router(desk.router)
 app.include_router(whatsapp_chat.router)
 app.include_router(campaigns.router)
@@ -92,6 +93,7 @@ if _dist.exists():
     from fastapi.responses import FileResponse
 
     @app.get("/admin", include_in_schema=False)
+    @app.get("/track", include_in_schema=False)
     def admin_page():
         return FileResponse(_dist / "index.html")
 

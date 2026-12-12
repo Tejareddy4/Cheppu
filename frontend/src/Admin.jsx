@@ -4,9 +4,10 @@ import { LANGS } from './languages.js';
 import './admin.css';
 import Desk from './Desk.jsx';
 import Campaigns from './Campaigns.jsx';
+import Calls from './Calls.jsx';
 
 const KINDS = ['name', 'place', 'number', 'phone', 'free']; // backend templates.KINDS
-const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
+export const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
 const WA_STATUS = { sent: 'good', delivered: 'good', read: 'good', failed: 'critical', error: 'critical', pending: 'neutral', skipped: 'neutral' };
 let client = null;
 
@@ -26,7 +27,7 @@ export async function api(path, opts = {}) {
 }
 export const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 export const openPdf = async (path) => window.open(URL.createObjectURL(await api(path)), '_blank');
-const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
+export const fmt = (n) => (n == null ? '–' : Number(n).toLocaleString());
 const money = (n) => (n == null ? '–' : `$${n < 1 ? n.toFixed(4) : n.toFixed(2)}`);
 const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -44,7 +45,7 @@ export const Status = ({ busy, err }) => <>{busy && <span className="adm-msg">{b
 
 /* ---------- charts ---------- */
 
-function DayBars({ data, k, title, unit }) {
+export function DayBars({ data, k, title, unit }) {
   const [hover, setHover] = useState(null);
   const W = 640, H = 150, L = 34, B = 20;
   const max = Math.max(1, ...data.map((d) => d[k]));
@@ -87,7 +88,7 @@ function DayBars({ data, k, title, unit }) {
   );
 }
 
-function BarList({ title, rows, status }) {
+export function BarList({ title, rows, status }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   const total = rows.reduce((s, r) => s + r.count, 0);
   return (
@@ -261,6 +262,24 @@ function Forms() {
 
 /* ---------- submissions & households ---------- */
 
+const STATUSES = ['received', 'in_progress', 'approved', 'rejected', 'closed']; // backend store.STATUSES
+
+// The status a citizen sees on /track, with an optional note ("Sent to MPDO", "Bring ration card").
+function StatusEdit({ r, task }) {
+  const [v, setV] = useState({ status: r.status, note: r.status_note || '' });
+  const [saved, setSaved] = useState({ status: r.status, note: r.status_note || '' });
+  const save = () => task.run('Saving…', async () => { await api(`/submissions/${encodeURIComponent(r.id)}/status`, json('PUT', v)); setSaved(v); });
+  return (
+    <div className="adm-row">
+      <select value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })} aria-label={`Status of ${r.ref}`}>
+        {STATUSES.map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
+      </select>
+      <input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder="Note for citizen" maxLength={300} aria-label={`Note for ${r.ref}`} />
+      {(v.status !== saved.status || v.note !== saved.note) && <button onClick={save}>Save</button>}
+    </div>
+  );
+}
+
 function Submissions() {
   const [mobile, setMobile] = useState('');
   const [rows, setRows] = useState([]);
@@ -281,16 +300,18 @@ function Submissions() {
       </form>
       <div className="adm-card adm-scroll">
         <table className="adm-table">
-          <thead><tr><th>When</th><th>Form</th><th>Mobile</th><th>Language</th><th>Channel</th><th>WhatsApp</th><th>Details</th><th /></tr></thead>
+          <thead><tr><th>When</th><th>Ref</th><th>Form</th><th>Mobile</th><th>Language</th><th>Channel</th><th>WhatsApp</th><th>Status</th><th>Details</th><th /></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{new Date(r.created_at).toLocaleString()}</td>
+                <td><code>{r.ref}</code></td>
                 <td>{r.title}</td>
                 <td>{r.mobile}</td>
                 <td>{LANG_EN[r.lang] || r.lang}</td>
                 <td>{r.channel}</td>
                 <td title={r.whatsapp_error || ''}><span className={`adm-pill st-${WA_STATUS[r.whatsapp_status] || 'neutral'}`}>{r.whatsapp_status || '–'}</span></td>
+                <td><StatusEdit r={r} task={task} /></td>
                 <td><details><summary>{Object.keys(r.fields || {}).length} fields</summary><pre>{JSON.stringify(r.fields, null, 1)}</pre></details></td>
                 <td><button onClick={() => task.run('Opening…', () => openPdf(`/submissions/${encodeURIComponent(r.id)}/pdf`))}>PDF</button></td>
               </tr>
@@ -580,10 +601,10 @@ function SignIn({ onDone }) {
 }
 
 const NAV = [
-  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
+  ['overview', 'Overview', '▦'], ['desk', 'Front desk', '☎'], ['calls', 'Calls', '◔'], ['campaigns', 'Campaigns', '☏'], ['forms', 'Forms', '▤'], ['subs', 'Submissions', '✉'],
   ['house', 'Households', '⌂'], ['kb', 'Knowledge base', '❖'], ['ai', 'AI models', '✦'],
 ];
-const PAGES = { overview: Overview, desk: Desk, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
+const PAGES = { overview: Overview, desk: Desk, calls: Calls, campaigns: Campaigns, forms: Forms, subs: Submissions, house: Households, kb: KnowledgeBase, ai: AiModels };
 
 export default function Admin() {
   const [state, setState] = useState('loading');

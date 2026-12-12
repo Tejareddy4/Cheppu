@@ -77,7 +77,7 @@ def agent_turn(body: TurnIn, x_agent_token: str | None = Header(default=None)):
 def agent_ask(body: AskIn, x_agent_token: str | None = Header(default=None)):
     _auth(x_agent_token)
     lang = body.lang if body.lang in i18n.LANGS else i18n.DEFAULT
-    return {"say": rag.answer(redact(body.question), lang)}
+    return {"say": rag.answer(redact(body.question), lang, "phone")}
 
 
 @router.post("/kb/search")
@@ -182,11 +182,12 @@ def _t_documents_required(a: dict, lang: str) -> dict:
             speech += " " + _say("verify", lang)
         if a.get("call_id"):
             store.save_call(_sid(str(a["call_id"])), lang=lang, request_type=key)
+        store.log_question("phone", lang, redact(text.strip()) or t["title"], True)
         return _out(speech, "ANSWERED", "Say this word for word. Then ask if they want to file the request by phone (start_request) or need anything else.",
                     request_type=key, title=t["title"], office=_plain(t["office"]), documents=[_plain(d) for d in t["documents"]])
     question = str(a.get("question") or "").strip()
     if question:  # a free question: the knowledge base, if it knows
-        ans = rag.answer(redact(question), lang)
+        ans = rag.answer(redact(question), lang, "phone")
         if ans != i18n.ui(lang, "rag_unknown"):
             return _out(ans, "ANSWERED", "Say this word for word. Never add documents or offices it did not say.")
     services = [{"key": k, "title": i18n.rtype(lang, k)["title"]} for k in config.REQUEST_TYPES]
