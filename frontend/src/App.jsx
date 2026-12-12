@@ -59,11 +59,13 @@ export default function App() {
 
   useEffect(() => { warm(); }, []);
 
-  // The verification ask can arrive mid-conversation (right after "who the problem is") or at
-  // the summary confirm; the sheet floats over either. Continue sends the confirm only at SUMMARY.
+  // The eligibility verdict is SPOKEN the moment 'who the problem is' is known, but the photo
+  // sheet must never block the conversation: it opens at the summary confirm, and mid-conversation
+  // it is only a small floating button (blocking the mic is what made the app 'not hear').
   useEffect(() => {
+    if (step !== 'SUMMARY') return;
     if (data?.action === 'verify' || data?.verification?.stage === 'asked') setVerifyOpen(true);
-  }, [data?.action, data?.verification?.stage]);
+  }, [data?.action, data?.verification?.stage, step]);
   const proceedFromSheet = () => {
     setVerifyOpen(false);
     if (step === 'SUMMARY') choose('yes');
@@ -166,6 +168,13 @@ export default function App() {
         </>}
       </>}
     </section>
+    {/* Mid-conversation: a small, non-blocking button while the photo check is pending.
+        At the summary the sheet opens by itself; the chip disappears once verification is done. */}
+    {!verifyOpen && !done && data?.verification?.stage === 'asked' && step !== 'SUMMARY' && (
+      <button type="button" className="verify-chip" onClick={() => setVerifyOpen(true)}>
+        <span aria-hidden="true">🪪</span>{s.lang === 'te-IN' ? 'ధృవీకరణ' : 'Verify ID'}
+      </button>
+    )}
     {verifyOpen && (
       <VerifySheet
         verification={data?.verification}

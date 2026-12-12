@@ -285,13 +285,28 @@ export function useVoiceSession() {
     }
     if (run !== runRef.current) return;
     redoRef.current = null; // drop any retained audio blob
-    if (liveAllowed && LIVE_LANGS.includes(resp.lang) && resp.session_id && !liveModeRef.current) {
-      try {
-        const token = await api.getLive(resp.session_id);
-        if (token.enabled && await live.start(token, resp.reply, resp.session_id)) liveModeRef.current = true;
-      } catch { /* retain HTTP voice fallback */ }
+    // Instant UX: the conversation screen opens the moment the session exists. The Gemini Live
+    // token mint + websocket (a second or two) happens in the background; until it is up, the
+    // HTTP voice flow serves the mic, so the citizen can already speak. Live says the greeting
+    // when it connects; if it cannot, the greeting plays over HTTP TTS as before.
+    const wantLive = liveAllowed && LIVE_LANGS.includes(resp.lang) && resp.session_id && !liveModeRef.current;
+    await apply(resp, run, !wantLive);
+    if (wantLive) {
+      (async () => {
+        try {
+          const token = await api.getLive(resp.session_id);
+          if (token.enabled && await live.start(token, resp.reply, resp.session_id)) {
+            if (sidRef.current !== resp.session_id) return; // the visitor restarted meanwhile
+            stopPlayRef.current?.();
+            srRef.current?.abort();
+            rec.cancel(); // the mic belongs to Gemini Live from here; never close live itself
+            liveModeRef.current = true;
+            return;
+          }
+        } catch { /* keep the HTTP voice flow */ }
+        if (sidRef.current === resp.session_id && dataRef.current === resp) play(resp);
+      })();
     }
-    await apply(resp, run, !liveModeRef.current);
   }
 
   useEffect(() => {
