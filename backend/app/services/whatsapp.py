@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 from app import config
-from app.services import i18n
+from app.services import i18n, whatsapp_history
 
 
 def chat_message(reply: str, choices: list[dict] | None = None, lang: str = i18n.DEFAULT) -> str:
@@ -35,26 +35,35 @@ def send_letter(mobile: str, pdf: Path, title: str) -> None:
     """Raises on failure; the caller records the status."""
     base = f"https://graph.facebook.com/{config.GRAPH_VERSION}/{config.WHATSAPP_PHONE_ID}"
     auth = {"Authorization": f"Bearer {config.WHATSAPP_TOKEN}"}
-    up = httpx.post(
-        f"{base}/media", headers=auth, timeout=30,
-        data={"messaging_product": "whatsapp", "type": "application/pdf"},
-        files={"file": ("cheppu-letter.pdf", pdf.read_bytes(), "application/pdf")},
-    )
-    up.raise_for_status()
-    media_id = up.json()["id"]
-    for to in filter(None, [mobile, config.WHATSAPP_OFFICE_TO]):
-        r = httpx.post(f"{base}/messages", headers=auth, timeout=30, json={
-            "messaging_product": "whatsapp", "to": _to_e164(to), "type": "template",
-            "template": {
-                "name": config.WHATSAPP_TEMPLATE, "language": {"code": config.WHATSAPP_TEMPLATE_LANG},
-                "components": [
-                    {"type": "header", "parameters": [{"type": "document", "document": {"id": media_id, "filename": "cheppu-letter.pdf"}}]},
-                    {"type": "body", "parameters": [{"type": "text", "text": title}]},
-                ],
-            },
-        })
-        if r.status_code >= 400:
-            raise RuntimeError(f"WhatsApp {r.status_code}")
+    to, response = mobile, None
+    summary = f"[PDF document] {title}"
+    try:
+        response = httpx.post(
+            f"{base}/media", headers=auth, timeout=30,
+            data={"messaging_product": "whatsapp", "type": "application/pdf"},
+            files={"file": ("cheppu-letter.pdf", pdf.read_bytes(), "application/pdf")},
+        )
+        response.raise_for_status()
+        media_id = response.json()["id"]
+        for to in filter(None, [mobile, config.WHATSAPP_OFFICE_TO]):
+            response = None
+            response = httpx.post(f"{base}/messages", headers=auth, timeout=30, json={
+                "messaging_product": "whatsapp", "to": _to_e164(to), "type": "template",
+                "template": {
+                    "name": config.WHATSAPP_TEMPLATE, "language": {"code": config.WHATSAPP_TEMPLATE_LANG},
+                    "components": [
+                        {"type": "header", "parameters": [{"type": "document", "document": {"id": media_id, "filename": "cheppu-letter.pdf"}}]},
+                        {"type": "body", "parameters": [{"type": "text", "text": title}]},
+                    ],
+                },
+            })
+            if response.status_code >= 400:
+                raise RuntimeError(f"WhatsApp {response.status_code}")
+            whatsapp_history.record(to, "outbound", summary, "sent")
+    except Exception as exc:
+        error = f"HTTP {response.status_code}" if response is not None and response.status_code >= 400 else "timeout" if isinstance(exc, httpx.TimeoutException) else "delivery_failed"
+        whatsapp_history.record(to, "outbound", summary, "failed", error=error)
+        raise
 
 
 if __name__ == "__main__":

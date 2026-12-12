@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 
 from app import config
+from app.services import whatsapp_history
 from app.services.whatsapp import _to_e164
 
 SECRET_HEADER = "x-cheppu-webhook-secret"
@@ -64,14 +65,27 @@ def logout() -> None:
     _ok(_call("DELETE", f"/instance/logout/{config.EVOLUTION_INSTANCE}"))
 
 
-def send_text(number: str, text: str) -> None:
-    _ok(_call("POST", f"/message/sendText/{config.EVOLUTION_INSTANCE}", {"number": _to_e164(number), "text": text}))
+def _send(number: str, route: str, body: dict, summary: str, timeout: int = 30, log_history: bool = True) -> None:
+    try:
+        _ok(_call("POST", f"/message/{route}/{config.EVOLUTION_INSTANCE}", body, timeout=timeout))
+    except Exception as exc:
+        error = f"HTTP {exc.response.status_code}" if isinstance(exc, httpx.HTTPStatusError) else "timeout" if isinstance(exc, httpx.TimeoutException) else "delivery_failed"
+        if log_history:
+            whatsapp_history.record(number, "outbound", summary, "failed", error=error)
+        raise
+    if log_history:
+        whatsapp_history.record(number, "outbound", summary, "sent")
+
+
+def send_text(number: str, text: str, *, log_history: bool = True) -> None:
+    _send(number, "sendText", {"number": _to_e164(number), "text": text}, text, log_history=log_history)
 
 
 def send_document(number: str, pdf: Path, filename: str, caption: str = "") -> None:
-    _ok(_call("POST", f"/message/sendMedia/{config.EVOLUTION_INSTANCE}", {
+    _send(number, "sendMedia", {
         "number": _to_e164(number), "mediatype": "document", "mimetype": "application/pdf",
-        "media": base64.b64encode(pdf.read_bytes()).decode(), "fileName": filename, "caption": caption}, timeout=60))
+        "media": base64.b64encode(pdf.read_bytes()).decode(), "fileName": filename, "caption": caption},
+        f"[PDF document] {caption}", timeout=60)
 
 
 def audio_bytes(key: dict) -> tuple[bytes, str]:

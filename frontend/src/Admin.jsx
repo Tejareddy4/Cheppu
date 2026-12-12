@@ -13,6 +13,7 @@ import { Settings } from './AdminSettings.jsx';
 import { Forms } from './AdminForms.jsx';
 import { Citizens } from './AdminCitizens.jsx';
 import { KnowledgeBase } from './AdminKnowledge.jsx';
+import WhatsAppHistory from './AdminWhatsAppHistory.jsx';
 import { navigate, usePath } from './router.js';
 import { Dictate } from './voice.jsx';
 
@@ -488,7 +489,7 @@ function WhatsApp() {
     timer = setTimeout(poll, 10000);
     return () => { stopped = true; clearTimeout(timer); };
   }, [connection?.state]);
-  return <section className="adm-card">
+  return <><section className="adm-card">
     <h1>WhatsApp connection</h1>
     <p role="status">{connection?.state === 'open' ? 'Connected' : `State: ${connection?.state || 'checking'}`}</p>
     <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below. The code and connection status refresh automatically.</p>
@@ -498,7 +499,7 @@ function WhatsApp() {
     {connection?.qr && <img src={connection.qr} alt="WhatsApp device linking QR code" width="280" height="280" style={{ maxWidth: '100%', height: 'auto' }} />}
     {connection?.pairing_code && <p>Pairing code: <strong>{connection.pairing_code}</strong></p>}
     {connection && connection.state !== 'open' && !connection.qr && !busy && <p>If the QR code has not appeared or has expired, select Show QR code again.</p>}
-  </section>;
+  </section><WhatsAppHistory /></>;
 }
 
 /* ---------- sign-in and shell ---------- */
