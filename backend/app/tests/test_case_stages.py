@@ -72,3 +72,16 @@ def test_overview_shows_where_requests_stand_and_departments(admin):
     assert after["Citizen says not fixed"] == before["Citizen says not fixed"] + 1
     assert after["Sent to the office"] == before["Sent to the office"]  # already counted when it arrived
     assert any(d["count"] >= 1 for d in s["by_department"])
+
+
+def test_phone_status_reads_the_office_acknowledgement_number(admin):
+    from app.services import phone_lookup
+
+    key = "stages-phone:water_or_streetlight_complaint"
+    store.add_submission(key, "en-IN", "water_or_streetlight_complaint", "9000066666", {"description": "Streetlight off"}, {}, "MPDO", "phone")
+    ref = store.ref(key)
+    assert "acknowledged" not in phone_lookup.status("9000066666", ref, "en-IN")["speech"]
+    assert admin.put(f"/api/admin/submissions/{key}/case", json={"office_ref": "PGRS-26/9"}).status_code == 200
+    speech = phone_lookup.status("9000066666", ref, "en-IN")["speech"]
+    assert "acknowledged it with number P G R S 2 6 9." in speech
+    assert "నంబరు P G R S 2 6 9 తో" in phone_lookup.status("9000066666", ref, "te-IN")["speech"]
