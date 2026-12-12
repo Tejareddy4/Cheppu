@@ -11,7 +11,7 @@ from app.graph.drafter import drafter_node
 from app.graph.extractor import extractor_node
 from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
-from app.services import eligibility, i18n, rag, store
+from app.services import eligibility, i18n, store
 from app.services.privacy import redact
 
 _SPLIT = re.compile(r"[\s,.!?;:।]+")
@@ -188,7 +188,9 @@ def _on_start(s: TurnState) -> dict:
     # A question interrupts collection; it must never become a name, address or confirmation.
     if "?" in text or re.match(r"^(?:what|which|where|when|why|how|who|can i|do i|is there)\b", text, re.I) or set(_SPLIT.split(text)) & {"ఏమిటి", "ఎక్కడ", "ఎప్పుడు", "ఎంత", "ఎలా", "ఎందుకు", "क्या", "कहाँ", "कब", "कितना", "कैसे", "क्यों"}:
         try:
-            answer = rag.answer(redact(text), c.lang, c.channel)
+            from app.services import phone_lookup
+
+            answer = phone_lookup.answer(redact(text), c.lang, c.channel)
         except Exception:
             answer = i18n.ui(c.lang, "rag_unknown")
         return _ask([answer or i18n.ui(c.lang, "rag_unknown")], no_history=True)

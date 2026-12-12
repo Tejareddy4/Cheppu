@@ -219,11 +219,11 @@ def verify_skip(sid: str):
 @router.post("/{sid}/ask")
 def ask(sid: str, body: AskIn):
     """A question about documents, offices or rules in the middle of the form: answer it, then repeat the pending question."""
-    from app.services import rag
+    from app.services import phone_lookup
 
     c = load_conv(sid)
     try:
-        answer = rag.answer(redact(body.question), c.lang, c.channel or "web") or i18n.ui(c.lang, "rag_unknown")
+        answer = phone_lookup.answer(redact(body.question), c.lang, c.channel or "web") or i18n.ui(c.lang, "rag_unknown")
     except Exception:
         answer = i18n.ui(c.lang, "rag_unknown")
     return {"say": f"{answer} {c.last_reply}".strip(), "answer": answer, "pace": pace(c)}

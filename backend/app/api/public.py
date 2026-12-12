@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import eligibility, form_agent, i18n, meetings, rag, store
+from app.services import eligibility, form_agent, i18n, meetings, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api")
@@ -92,4 +92,6 @@ class AskIn(BaseModel):
 def ask(body: AskIn) -> dict:
     """A free question from the homepage, typed or spoken, answered from the knowledge base."""
     lang = _lang(body.lang)
-    return {"answer": rag.answer(redact(body.question), lang, "web")}
+    from app.services import phone_lookup
+
+    return {"answer": phone_lookup.answer(redact(body.question), lang, "web")}
