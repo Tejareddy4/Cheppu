@@ -99,3 +99,13 @@ def test_closing_message_asks_the_citizen_if_it_is_fixed(admin, monkeypatch):
     assert admin.put(f"/api/admin/submissions/{key}/status", json={"status": "closed", "note": "Drain cleaned"}).status_code == 200
     msg = cases.status_message(row())
     assert "Is the problem really fixed?" in msg and f"https://cheppu.example/track?ref={store.ref(key)}" in msg
+
+
+def test_citizen_not_fixed_stays_in_the_open_list(admin):
+    key = "stages-open:water_or_streetlight_complaint"
+    store.add_submission(key, "en-IN", "water_or_streetlight_complaint", "9000044444", {"description": "Drain blocked"}, {}, "MPDO", "web")
+    ref = store.ref(key)
+    admin.put(f"/api/admin/submissions/{key}/status", json={"status": "closed", "note": "Done"})
+    assert ref not in {r["ref"] for r in store.list_submissions(limit=1000, open_only=True)}
+    admin.post("/api/track/fixed", json={"mobile": "9000044444", "ref": ref, "fixed": False})
+    assert ref in {r["ref"] for r in store.list_submissions(limit=1000, open_only=True)}

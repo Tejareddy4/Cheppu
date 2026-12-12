@@ -370,7 +370,7 @@ def get_submissions(sid: str) -> list[dict]:
 def list_submissions(mobile: str | None = None, limit: int = 200, with_letter: bool = False, open_only: bool = False) -> list[dict]:
     where, args = ("WHERE mobile=?", (_mobile(mobile),)) if mobile else ("", ())
     if open_only:
-        where = f"{where} {'AND' if where else 'WHERE'} (status IS NULL OR status IN ('received', 'in_progress'))"
+        where = f"{where} {'AND' if where else 'WHERE'} (status IS NULL OR status IN ('received', 'in_progress') OR citizen_fixed = 'no')"  # a citizen's "not fixed" still needs the office
     cols = f"{', '.join(_SUB_COLS[1:])}{', letter' if with_letter else ''}"
     rows = _run(f"SELECT session_id, {cols} FROM submissions {where} ORDER BY created_at DESC LIMIT ?", (*args, limit), fetch=True)
     return [_with_letter(_sub(r), r) if with_letter else _sub(r) for r in rows]
