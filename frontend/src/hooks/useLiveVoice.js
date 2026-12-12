@@ -10,7 +10,7 @@ const b64 = (buffer) => {
 };
 
 export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) {
-  const state = useRef({ ws: null, stream: null, input: null, output: null, source: null, node: null, gain: null, paused: true, active: false, errors: 0, setupTimer: null, toolTimer: null, nextAt: 0, sources: new Set(), sawVoice: false, userSpoke: false, userText: '', awaitingTool: false, drift: false, level: 0, closeAfterTurn: false });
+  const state = useRef({ ws: null, stream: null, input: null, output: null, source: null, node: null, gain: null, paused: true, active: false, errors: 0, setupTimer: null, toolTimer: null, nextAt: 0, sources: new Set(), sawVoice: false, userSpoke: false, userText: '', awaitingTool: false, drift: false, held: false, level: 0, closeAfterTurn: false });
   const sayText = (text) => `${state.current.pace ? state.current.pace + ' ' : ''}${SAY}${text}`;
   const close = useCallback(() => {
     const s = state.current; s.active = false; clearTimeout(s.setupTimer); clearTimeout(s.toolTimer);
@@ -29,7 +29,9 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
       s.active = true; s.paused = true;
       const sendReply = (msg) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
       // After the letter is done Live closes; the HTTP recorder keeps listening for "print".
-      const finishAudio = () => { if (s.paused && s.active && s.sources.size === 0) { if (s.closeAfterTurn) { close(); onFallback(); return; } s.paused = false; onStatus('listening'); } };
+      // While 'held' (the verification sheet is open) the mic never resumes, even after audio
+      // drains — the pending question must not be asked or heard in the background.
+      const finishAudio = () => { if (s.paused && s.active && s.sources.size === 0) { if (s.closeAfterTurn) { close(); onFallback(); return; } if (s.held) return; s.paused = false; onStatus('listening'); } };
       const handle = (raw) => {
         let msg; try { msg = JSON.parse(raw); } catch { return; }
         if (msg.setupComplete) {
@@ -105,5 +107,10 @@ export function useLiveVoice({ onStatus, onTool, onFallback, onLevel, speech }) 
     s.ws.send(JSON.stringify({ realtimeInput: { text: sayText(text) } }));
     return true;
   }, []);
-  return { start, close, say, active: () => state.current.active, pause: () => { const s = state.current; s.paused = true; onStatus('idle'); }, interrupt: () => { officer.interrupt(); const s = state.current; s.paused = false; s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); } };
+  return { start, close, say, active: () => state.current.active,
+    // Held (the verification sheet is open): stop hearing, let the current speech finish,
+    // stay silent after. Resume returns the mic the moment the sheet closes.
+    hold: () => { const s = state.current; s.held = true; s.paused = true; onStatus('idle'); },
+    resume: () => { const s = state.current; s.held = false; if (s.active && s.paused && s.sources.size === 0) { s.paused = false; onStatus('listening'); } },
+    pause: () => { const s = state.current; s.paused = true; onStatus('idle'); }, interrupt: () => { officer.interrupt(); const s = state.current; s.paused = false; s.sources.forEach((x) => { try { x.stop(); } catch {} }); s.sources.clear(); } };
 }
