@@ -23,7 +23,7 @@ WINDOW = (9, 20)  # calls only 09:00-20:00 IST
 MAX_ATTEMPTS = 2  # no-answer is retried once
 RETRY_SECONDS = 2 * 3600
 STALE_SECONDS = 15 * 60  # a call with no result webhook this long is marked failed
-MAX_LINES = 2000
+MAX_TEXT = 1200  # what to tell one person, sent to the agent as `followup`
 SARVAM_URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds"
 LANG_NAME = {"te": "Telugu", "hi": "Hindi", "en": "English", "ta": "Tamil", "kn": "Kannada", "ml": "Malayalam", "mr": "Marathi",
              "gu": "Gujarati", "bn": "Bengali", "od": "Odia", "pa": "Punjabi"}
@@ -47,50 +47,33 @@ def mask(mobile: str) -> str:
     return "******" + mobile[-4:]
 
 
-# ---- number parsing --------------------------------------------------------
-
-normalize = store.mobile10
-
-
-def parse_numbers(text: str, skip: set[str] = frozenset()) -> tuple[list[tuple[str, str]], list[dict]]:
-    """'name,mobile' per line (or 'mobile,name'; comma, semicolon or tab). Returns ([(name, mobile)], [{line, reason}]).
-    A header row and blank lines are ignored; `skip` holds mobiles already in the campaign."""
-    ok, rejected, seen = [], [], set(skip)
-    for n, line in enumerate(text.splitlines()[:MAX_LINES], 1):
-        line = line.strip()
-        if not line or (n == 1 and re.search(r"name|mobile|phone", line, re.I) and not re.search(r"\d{6}", line)):
-            continue
-        parts = [p.strip().strip('"') for p in re.split(r"[,;\t]", line)]
-        i = next((i for i, p in enumerate(parts) if normalize(p)), None)
-        if i is None:
-            rejected.append({"line": n, "reason": "no valid 10-digit mobile"})
-            continue
-        mobile = normalize(parts[i])
-        if mobile in seen:
-            rejected.append({"line": n, "reason": "duplicate"})
-            continue
-        seen.add(mobile)
-        ok.append((" ".join(p for j, p in enumerate(parts) if j != i and p)[:60], mobile))
-    return ok, rejected
-
-
 # ---- campaigns -------------------------------------------------------------
 
-def create(name: str, purpose: str, lang: str, by: str | None) -> str:
+def create(name: str, purpose: str, lang: str, by: str | None, source: str | None = None) -> str:
+    """source: "auto:<service>:<lang>" for a draft made by services/intents.py."""
     cid = uuid.uuid4().hex[:12]
-    store._run("INSERT INTO campaigns (id, name, purpose, lang, status, created_at, created_by) VALUES (?,?,?,?,?,?,?)",
-               (cid, name.strip()[:80], purpose.strip()[:1000], lang, "draft", time.time(), by))
+    store._run("INSERT INTO campaigns (id, name, purpose, lang, status, created_at, created_by, source) VALUES (?,?,?,?,?,?,?,?)",
+               (cid, name.strip()[:80], purpose.strip()[:1000], lang, "draft", time.time(), by, source))
     return cid
 
 
-def add_numbers(cid: str, text: str) -> dict:
-    have = {r[0] for r in store._run("SELECT mobile FROM campaign_calls WHERE campaign_id=?", (cid,), fetch=True)}
-    ok, rejected = parse_numbers(text, have)
-    now = time.time()
-    for name, mobile in ok:
-        store._run("INSERT INTO campaign_calls (id, campaign_id, name, mobile, status, token, updated_at) VALUES (?,?,?,?,?,?,?)",
-                   (f"{time.time_ns():016x}{secrets.token_hex(2)}", cid, name, mobile, "queued", secrets.token_urlsafe(24), now))
-    return {"added": len(ok), "rejected": rejected}
+def add_people(cid: str, people: list[tuple[str, str, str | None]]) -> int:
+    """(name, 10-digit mobile, what to tell this person or None). One call per number: a second person on it adds their text to that call.
+    Returns the calls added."""
+    have = dict(store._run("SELECT mobile, followup FROM campaign_calls WHERE campaign_id=?", (cid,), fetch=True))
+    now, added = time.time(), 0
+    for name, mobile, text in people:
+        text = text and (f"{name}: {text}" if name else text)[:MAX_TEXT]
+        if mobile in have:
+            if text:
+                have[mobile] = "\n".join(x for x in (have[mobile], text) if x)[:2 * MAX_TEXT]
+                store._run("UPDATE campaign_calls SET followup=? WHERE campaign_id=? AND mobile=?", (have[mobile], cid, mobile))
+            continue
+        store._run("INSERT INTO campaign_calls (id, campaign_id, name, mobile, status, token, updated_at, followup) VALUES (?,?,?,?,?,?,?,?)",
+                   (f"{time.time_ns():016x}{secrets.token_hex(2)}", cid, name[:60], mobile, "queued", secrets.token_urlsafe(24), now, text))
+        have[mobile] = text
+        added += 1
+    return added
 
 
 def _counts(cid: str | None = None) -> dict[str, dict]:
@@ -102,7 +85,17 @@ def _counts(cid: str | None = None) -> dict[str, dict]:
     return out
 
 
-_COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by")
+def _outcomes(cid: str | None = None) -> dict[str, dict]:
+    """How the answered calls ended, per campaign: the agent's `disposition`, e.g. {"interested": 12, "not_interested": 3}."""
+    rows = store._run("SELECT campaign_id, outcome, count(*) FROM campaign_calls WHERE status IN ('completed', 'opted_out') AND outcome IS NOT NULL"
+                      + (" AND campaign_id=?" if cid else "") + " GROUP BY campaign_id, outcome", (cid,) if cid else (), fetch=True)
+    out: dict[str, dict] = {}
+    for c, o, n in rows:
+        out.setdefault(c, {})[o] = n
+    return out
+
+
+_COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by", "source")
 
 # ---- event details and FAQ: what the agent answers when a citizen asks back ("what time?", "where?") ----
 
@@ -167,7 +160,7 @@ def save_faq(cid: str, details: dict, faq: list[dict]) -> list[dict]:
     faq = clean_faq(faq)
     store._run("UPDATE campaigns SET details=?, faq=? WHERE id=?", (json.dumps(details, ensure_ascii=False), json.dumps(faq, ensure_ascii=False), cid))
     camp = get(cid, calls=False)
-    if store.PG and config.GEMINI_API_KEY:
+    if store.PG and config.GEMINI_API_KEY and not camp["auto"]:  # an automatic draft only repeats the service's own page, already indexed
         from app.services import rag
 
         source = f"campaign: {camp['name']}"
@@ -179,26 +172,26 @@ def save_faq(cid: str, details: dict, faq: list[dict]) -> list[dict]:
 
 
 def _row(r) -> dict:
-    d = dict(zip(_COLS, r[:7]))
-    d["details"] = json.loads(r[7]) if r[7] else {}
-    d["faq"] = json.loads(r[8]) if r[8] else []
+    d = dict(zip((*_COLS, "details", "faq"), r))
+    d["details"], d["faq"] = json.loads(d["details"] or "{}"), json.loads(d["faq"] or "[]")
+    d["auto"] = (d.pop("source") or "").startswith("auto:")
     return d
 
 
 def list_all() -> list[dict]:
-    counts = _counts()
-    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns ORDER BY created_at DESC", fetch=True)
-    return [{**_row(r), "counts": counts.get(r[0], {})} for r in rows]
+    counts, outcomes = _counts(), _outcomes()
+    rows = store._run(f"SELECT {', '.join(_COLS)}, details, faq FROM campaigns ORDER BY created_at DESC", fetch=True)
+    return [{**_row(r), "counts": counts.get(r[0], {}), "outcomes": outcomes.get(r[0], {})} for r in rows]
 
 
 def get(cid: str, calls: bool = True) -> dict | None:
-    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns WHERE id=?", (cid,), fetch=True)
+    rows = store._run(f"SELECT {', '.join(_COLS)}, details, faq FROM campaigns WHERE id=?", (cid,), fetch=True)
     if not rows:
         return None
-    c = {**_row(rows[0]), "counts": _counts(cid).get(cid, {})}
+    c = {**_row(rows[0]), "counts": _counts(cid).get(cid, {}), "outcomes": _outcomes(cid).get(cid, {})}
     if calls:
-        c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6]} for r in
-                      store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
+        c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6], "followup": r[7]} for r in
+                      store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at, followup FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
     return c
 
 
@@ -330,7 +323,9 @@ def follow_up(call_id: str, question: str, answer: str) -> bool:
 
 
 def apply_result(call: dict, body: dict, now: float | None = None) -> None:
-    """Sarvam's call-end body: status connected | no_answer | busy | failed, final_agent_variables.disposition. The transcript is never read or stored."""
+    """Sarvam's call-end body: status connected | no_answer | busy | failed, final_agent_variables.disposition, interaction_transcript (kept redacted)."""
+    from app.services import conversations
+
     now = now or time.time()
     if call["status"] not in ("calling", "queued"):
         return  # redelivered webhook
@@ -340,6 +335,7 @@ def apply_result(call: dict, body: dict, now: float | None = None) -> None:
     for q in open_questions(fv):  # shown under Calls -> not answered, so an admin can answer and call back
         store.log_question("outbound", camp["lang"] if camp else "", q, False, call.get("campaign_id"), call["id"])
     raw = str(body.get("status") or "").lower()
+    conversations.keep_call(f"out_{call['id']}", "outbound", camp["lang"] if camp else None, None, body.get("interaction_transcript"))
     if raw == "connected":
         store._run("UPDATE campaign_calls SET followup=NULL WHERE id=?", (call["id"],))  # a follow-up answer was delivered
     if disposition in OPT_OUT:

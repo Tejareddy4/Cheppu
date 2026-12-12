@@ -101,6 +101,9 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
     if step == "NOT_ELIGIBLE":
         return i18n.ui(L, "not_eligible", reason=eligibility.failure(c)), yes_no(L)
 
+    if step == "NOTIFY":
+        return i18n.ui(L, "notify_ask", title=rt["title"]), yes_no(L)
+
     if step == "COLLECT":
         fd = rt["fields"][c.current_field]
         text = fd["question"]

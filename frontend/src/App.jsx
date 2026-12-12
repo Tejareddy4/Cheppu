@@ -18,7 +18,7 @@ const TYPE_NAMES = ['pension', 'water', 'streetlight', 'land', 'record'];
 const yesWords = /^(yes|అవును|हाँ|होय|ஆம்|ಹೌದು|അതെ|હા|হ্যাঁ|ହଁ|ਹਾਂ)$/iu;
 const noWords = /^(no|కాదు|नहीं|नाही|இல்லை|ಇಲ್ಲ|ഇല്ല|ના|না|ନାହିଁ|ਨਹੀਂ)$/iu;
 const YES_NO = [yesWords, noWords];
-const stepNumber = (step) => ({ DESCRIBE: 1, CONFIRM_TYPE: 1, ELIGIBILITY: 1, NOT_ELIGIBLE: 1, COLLECT: 2, CONFIRM_VALUE: 2, SUMMARY: 2, LETTER_LANG: 3, DRAFT: 3, REVIEW: 3, DONE: 4 }[step] || 1);
+const stepNumber = (step) => ({ DESCRIBE: 1, CONFIRM_TYPE: 1, ELIGIBILITY: 1, NOT_ELIGIBLE: 1, NOTIFY: 1, COLLECT: 2, CONFIRM_VALUE: 2, SUMMARY: 2, LETTER_LANG: 3, DRAFT: 3, REVIEW: 3, DONE: 4 }[step] || 1);
 const iconForType = (value) => {
   const found = Object.keys(TYPE_ICONS).find((key) => TYPE_NAMES.some((word) => key.includes(word) && String(value).toLowerCase().includes(word)));
   return TYPE_ICONS[found] || '📄';
@@ -105,7 +105,7 @@ export default function App() {
   const officerTap = () => { ensureOfficer(); };
   const action = () => { onFirstPointer(); officerTap(); s.onMic(); };
   const choose = (value) => { onFirstPointer(); s.choose(value); };
-  const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE', 'ELIGIBILITY', 'NOT_ELIGIBLE'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
+  const isYesNo = ['CONFIRM_TYPE', 'CONFIRM_VALUE', 'ELIGIBILITY', 'NOT_ELIGIBLE', 'NOTIFY'].includes(step) && currentChoices.length === 2 && YES_NO.every((rx, i) => rx.test(currentChoices[i].label.trim()));
   let typeIcon = '📄';
   if (data?.request_type) typeIcon = TYPE_ICONS[data.request_type] || iconForType(data.request_type);
   const confirmedField = data?.fields?.find((f) => f.value && !f.confirmed) || data?.fields?.filter((f) => f.value).at(-1);

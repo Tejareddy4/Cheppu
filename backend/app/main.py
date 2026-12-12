@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.api import admin, agent, avatar, campaigns, desk, forms, letter, live, public, session, voice, whatsapp_chat, whatsapp_history
-from app.services import ai, auth, evolution, form_agent, notices, office, rag, service_forms, store, templates
+from app.services import ai, auth, evolution, form_agent, intents, notices, office, rag, service_forms, store, templates
 from app.services import campaigns as campaign_jobs
 
 logging.basicConfig(level=logging.INFO)
@@ -22,6 +22,7 @@ app.include_router(voice.router)
 app.include_router(voice.speak_router)
 app.include_router(voice.form_voice)
 app.include_router(letter.router)
+app.include_router(letter.shared)
 app.include_router(agent.router)
 app.include_router(admin.router)
 app.include_router(admin.public)
@@ -44,6 +45,7 @@ app.include_router(public.router)  # public pages: services, meetings, notices, 
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()
 if campaign_jobs.configured():
     campaign_jobs.start_worker()  # places queued campaign calls
+intents.start_worker()  # people who could not apply before and can now: a draft campaign for the admin
 app.include_router(avatar.router)
 if config.FORMS_AUTOSCAN:
     threading.Thread(target=form_agent.scan_folder, daemon=True).start()  # index the services' PDF forms once per new PDF

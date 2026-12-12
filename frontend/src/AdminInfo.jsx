@@ -180,6 +180,39 @@ export function Services() {
   );
 }
 
+/* ---------- new limits that a notice or an uploaded document states ---------- */
+
+// body: FormData with `file` or `text`. The document is already saved, so a failed check is only told, never thrown.
+export async function findLimits(body) {
+  try {
+    const r = await api('/services/limits/from-document', { method: 'POST', body });
+    return { changes: r.changes, note: r.ai ? '' : ' No AI model is set, so the text was not checked for new limits.' };
+  } catch (e) {
+    return { changes: [], note: ` It could not be checked for new limits: ${e.message}` };
+  }
+}
+
+export function LimitChanges({ changes, setChanges }) {
+  const task = useTask();
+  if (!changes.length) return null;
+  const drop = (x) => setChanges((l) => l.filter((y) => y !== x));
+  const apply = (x) => task.run('Saving the limit…', async () => { await api(`/services/${x.service}/limits`, json('PUT', { limits: { [x.limit]: x.value } })); drop(x); });
+  return (
+    <section className="adm-card adm-warn" aria-label="New limits found">
+      <h3>This document changes who can apply</h3>
+      <p className="adm-msg">Check each one against the document. Applying it changes the limit everywhere at once. People who were turned away by the old limit and can apply now go into a draft campaign.</p>
+      {changes.map((x) => (
+        <div key={`${x.service}:${x.limit}:${x.value}`} className="adm-elig">
+          <b>{x.title}</b>: {x.label}, {x.now.toLocaleString('en-IN')} now, <b>{x.value.toLocaleString('en-IN')}</b> in the document
+          <p className="adm-msg">“{x.quote}”</p>
+          <div className="adm-row"><button type="button" className="adm-primary" disabled={!!task.busy} onClick={() => apply(x)}>Apply</button><button type="button" disabled={!!task.busy} onClick={() => drop(x)}>Ignore</button></div>
+        </div>
+      ))}
+      <Status {...task} />
+    </section>
+  );
+}
+
 /* ---------- notices: notifications, orders, grievance routes ---------- */
 
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
@@ -191,6 +224,7 @@ export function Notices() {
   const [f, setF] = useState(blank);
   const [editId, setEditId] = useState(null);
   const [said, setSaid] = useState('');
+  const [changes, setChanges] = useState([]);
   const task = useTask();
   const load = async () => setD(await api('/notices'));
   useEffect(() => { task.run('Loading…', load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -204,7 +238,14 @@ export function Notices() {
       setSaid(`Saved, ${r.kb}.`);
       reset();
       await load();
-    });
+      return true;
+    }).then((ok) => ok && task.run('Checking for new limits…', async () => {
+      const body = new FormData();
+      body.set('text', [f.title, f.body, f.body_te].filter(Boolean).join('\n'));
+      const found = await findLimits(body);
+      setChanges(found.changes);
+      setSaid((s) => s + found.note);
+    }));
   };
   const remove = async (n) => {
     if (!(await ask({ title: 'Remove notice', message: `Remove "${n.title}" from the website and the knowledge base?`, confirmLabel: 'Remove' }))) return;
@@ -214,6 +255,7 @@ export function Notices() {
   return (
     <>
       <div className="adm-toolbar"><h2>Notices and orders</h2><Status {...task} /></div>
+      <LimitChanges changes={changes} setChanges={setChanges} />
       <form className="adm-card" onSubmit={submit}>
         <h3>{editId ? 'Edit notice' : 'Add a notice'}</h3>
         <div className="adm-row">

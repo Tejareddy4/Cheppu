@@ -8,6 +8,8 @@ const TABS = [['', 'All', 'all'], ['pending', 'Waiting', 'pending'], ['eligible'
 const day = (t) => (t ? new Date(typeof t === 'number' ? t * 1000 : t).toLocaleDateString() : '–'); // unix seconds or a date string
 const pill = (status) => <span className={`adm-pill st-${STANDING[standing(status)]}`}>{label(status)}</span>;
 const noName = (n) => n || 'Name not recorded';
+const CAME = { submitted: ['Applied', 'good'], not_eligible: ['Could not apply', 'critical'], incomplete: ['Did not finish', 'warning'] }; // backend intents outcomes
+const Came = ({ outcome }) => <span className={`adm-pill st-${(CAME[outcome] || [])[1] || 'neutral'}`}>{(CAME[outcome] || [label(outcome)])[0]}</span>;
 
 // One person's profile. Saved people can be corrected: the details fill their next form.
 function Details({ c, onChange }) {
@@ -44,7 +46,7 @@ function Profile({ id, onClose, onOpen, onSaved }) {
   const title = Object.fromEntries((c?.eligibility || []).map((e) => [e.request_type, e.title]));
   return (
     <Drawer title={c ? noName(c.name) : err ? 'Citizen' : 'Loading…'} onClose={onClose}
-      sub={c && `${c.mobile || 'No number'} · ${c.saved ? 'Saved on this number' : 'Applied, but not saved yet'}`}>
+      sub={c && `${c.mobile || 'No number'} · ${c.saved ? 'Saved on this number' : c.history.length ? 'Applied, but not saved yet' : 'Came to Cheppu, has not applied'}`}>
       {err && <p className="adm-err" role="alert">{err}</p>}
       {c && (
         <>
@@ -59,6 +61,17 @@ function Profile({ id, onClose, onOpen, onSaved }) {
               <dl className="adm-dl">{Object.entries(c.details).map(([k, v]) => <div key={k}><dt>{label(k)}</dt><dd>{String(v)}</dd></div>)}</dl>
             </section>
           )}
+          <section className="adm-stack"><h4>What they came for ({c.intents.length})</h4>
+            {!c.intents.length && <p className="adm-msg">No visits recorded yet.</p>}
+            {c.intents.map((i) => (
+              <div key={i.id} className="adm-elig">
+                <Came outcome={i.outcome} /> <b>{i.title}</b><small> · {day(i.at)}, {i.channel}</small>
+                {i.reason && <p className="adm-msg">{i.reason}</p>}
+                {i.missing.length > 0 && <p className="adm-msg">Still missing: {i.missing.join(', ')}</p>}
+                {i.outcome !== 'submitted' && <p className="adm-msg">{i.campaign_id ? 'They can apply now: Cheppu put them in a campaign.' : i.notify ? 'Cheppu adds them to a campaign when they can apply.' : 'They asked not to be told later.'}</p>}
+              </div>
+            ))}
+          </section>
           <section className="adm-stack"><h4>Eligibility by service</h4>
             {!c.eligibility.length && <p className="adm-msg">No applications yet.</p>}
             {c.eligibility.map((e) => (
@@ -129,7 +142,7 @@ export function Citizens() {
         {!data && busy && <p className="adm-msg">Loading…</p>}
         {data && data.items.length > 0 && (
           <table className="adm-table cit-table">
-            <thead><tr><th>Citizen</th><th>Mobile</th><th>Applications</th><th>Latest application</th><th>Last activity</th></tr></thead>
+            <thead><tr><th>Citizen</th><th>Mobile</th><th>Applications</th><th>Latest application</th><th>Came for, not finished</th><th>Last activity</th></tr></thead>
             <tbody>{data.items.map((p) => (
               <tr key={p.id} className="adm-click" aria-selected={open === p.id} onClick={() => setOpen(p.id)}>
                 <td><button type="button" className="cit-name" onClick={() => setOpen(p.id)}>{noName(p.name)}</button>
@@ -137,6 +150,7 @@ export function Citizens() {
                 <td>{p.mobile || 'No number'}</td>
                 <td>{p.applications}{p.open > 0 && <small className="adm-msg">{p.open} waiting</small>}</td>
                 <td>{p.latest ? <>{p.latest.title} {pill(p.latest.status)}<small className="adm-msg">{p.latest.ref}, {day(p.latest.date)}</small></> : <span className="adm-msg">None yet</span>}</td>
+                <td>{p.came_for ? <>{p.came_for.title} <Came outcome={p.came_for.outcome} /></> : '–'}</td>
                 <td>{day(p.updated)}</td>
               </tr>
             ))}</tbody>

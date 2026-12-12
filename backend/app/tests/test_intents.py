@@ -1,0 +1,131 @@
+"""What people came for, the follow-up campaign when a rule changes or a birthday passes, conversations, and encryption at rest."""
+import time
+
+import pytest
+from cryptography.fernet import Fernet
+
+from app import config
+from app.main import app
+from app.services import auth, eligibility, intents, profiles, seal, store
+
+
+@pytest.fixture
+def admin(client):
+    app.dependency_overrides[auth.require_admin] = lambda: {"email": "admin@example.com"}
+    for t in ("campaign_calls", "campaigns", "call_optout", "intents", "submissions"):
+        store._run(f"DELETE FROM {t}")
+    yield client
+    app.dependency_overrides.pop(auth.require_admin, None)
+    eligibility.set_limits("pension_new", {"age_old_age": 57, "income": 150000})
+
+
+def turned_away(client, say, mobile, name, answers=("old_age", "50"), notify="yes"):
+    sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
+    say(client, sid, "pension_new")
+    for a in (*answers, "no"):
+        r = say(client, sid, a)
+    assert r["step"] == "NOTIFY", r
+    for a in (notify, *((mobile, "yes", name, "yes") if notify == "yes" else ())):
+        r = say(client, sid, a)
+    assert r["step"] == "DESCRIBE", r
+    return sid, r
+
+
+def test_a_person_who_could_not_apply_is_remembered_with_the_reason(admin, say_fn):
+    sid, r = turned_away(admin, say_fn, "9200000001", "Lakshmi")
+    assert "We will call you" in r["reply"]
+    [i] = store.list_intents("9200000001")
+    assert i["name"] == "Lakshmi" and i["outcome"] == "not_eligible" and "57" in i["reason"] and i["answers"] == {"pension_type": "old_age", "age": 50}
+    row = admin.get("/api/admin/citizens?q=9200000001").json()["items"][0]  # never submitted anything, still a citizen on the list
+    assert row["came_for"]["outcome"] == "not_eligible"
+    seen = admin.get(f"/api/admin/citizens/{row['id']}").json()["intents"][0]
+    assert "57" in seen["reason"] and seen["missing"] and seen["notify"]
+    store.delete(sid, submissions=True)  # "delete my data"
+    assert not store.list_intents("9200000001") and not store.get_conversation(sid)
+
+
+def test_a_lower_age_limit_makes_one_draft_campaign_once(admin, say_fn):
+    turned_away(admin, say_fn, "9200000002", "Lakshmi")
+    turned_away(admin, say_fn, "9200000002", "Ramulu", ("old_age", "52"))  # two people, one phone
+    turned_away(admin, say_fn, "9200000003", "Sita", ("old_age", "30"))  # still too young
+    turned_away(admin, say_fn, "", "", notify="no")
+    assert intents.sweep() == {}
+    eligibility.set_limits("pension_new", {"age_old_age": 50})
+    [(cid, n)] = intents.sweep().items()
+    c = admin.get(f"/api/admin/campaigns/{cid}").json()
+    assert n == 2 and c["auto"] and c["status"] == "draft" and c["counts"] == {"queued": 1} and c["lang"] == "en-IN"
+    text = c["calls"][0]["followup"]
+    assert "Lakshmi:" in text and "Ramulu:" in text and "57" in text and "Village" in text and "Income within the limit" in text
+    assert intents.sweep() == {}  # nobody is put in twice
+
+
+def test_a_birthday_is_enough_and_someone_who_applied_since_is_left_alone(admin, say_fn):
+    turned_away(admin, say_fn, "9200000004", "Lakshmi", ("old_age", "55"))
+    assert not intents.candidates()
+    later = time.time() + 2.1 * intents.YEAR
+    assert [p["mobile"] for p in intents.candidates(later)] == ["9200000004"]
+    time.sleep(2.1)  # created_at has whole seconds
+    store.add_submission("int1:pension_new", "en-IN", "pension_new", "9200000004", {"applicant_name": "Lakshmi"}, {}, "o", "web")
+    assert not intents.candidates(later)
+
+
+def test_a_raised_income_limit_asks_the_income_question_again(admin, say_fn):
+    turned_away(admin, say_fn, "9200000005", "Lakshmi", ("old_age", "60", "no"))
+    eligibility.set_limits("pension_new", {"income": 100000})
+    assert not intents.candidates()  # stricter: still no
+    eligibility.set_limits("pension_new", {"income": 200000})
+    [p] = intents.candidates()
+    assert "Income within the limit" in p["text"]
+
+
+def test_a_document_no_longer_needed_brings_back_those_it_stopped(admin):
+    docs = profiles.documents("en-IN", "pension_new")
+    for key, missing in (("doc1", docs[:1]), ("doc2", docs[:2])):
+        store.add_submission(f"{key}:pension_new", "te-IN", "pension_new", "9200000006" if key == "doc1" else "9200000007", {"applicant_name": key}, {}, "o", "web")
+        store.set_status(f"{key}:pension_new", "rejected", None, "missing_documents", missing)
+    intents.documents_changed("pension_new", docs, docs[1:])
+    try:
+        assert [p["name"] for p in intents.candidates()] == ["doc1"]
+        intents.documents_changed("pension_new", docs[1:], docs)  # put back on the list
+        assert not intents.candidates()
+    finally:
+        store.set_setting("dropped_docs:pension_new", [])
+
+
+def test_limits_read_from_an_order_need_its_own_words(admin, monkeypatch):
+    from app.services import llm
+
+    order, url = "The income limit for Aasara pensions is now Rs. 2 lakh a year.", "/api/admin/services/limits/from-document"
+    assert admin.post(url, data={"text": order}).json() == {"changes": [], "ai": False}
+    monkeypatch.setattr(config, "USE_LLM", True)
+    change = {"service": "pension_new", "limit": "income", "value": 200000}
+    monkeypatch.setattr(llm, "json_call", lambda system, user, schema, **kw: schema(changes=[
+        {**change, "quote": order}, {**change, "quote": "Not in the order"}, {**change, "limit": "made_up", "quote": order}, {**change, "value": 150000, "quote": order}]))
+    [c] = admin.post(url, data={"text": order}).json()["changes"]
+    assert (c["now"], c["value"]) == (150000, 200000)
+    assert eligibility.limits("pension_new")["income"] == 150000  # only a proposal
+
+
+def test_answers_letters_and_sessions_are_encrypted_with_a_key(client, say_fn, monkeypatch):
+    store.add_submission("plain:pension_new", "en-IN", "pension_new", "9200000008", {"village": "Oldpur"}, {"body": "x"}, "o", "web")
+    monkeypatch.setattr(config, "DATA_KEY", Fernet.generate_key().decode())
+    store.add_submission("sealed:pension_new", "en-IN", "pension_new", "9200000008", {"village": "Secretpur"}, {"body": "y"}, "o", "web")
+    store.save_member("9200000008", None, "Lakshmi", {"village": "Secretpur"})
+    try:
+        raw = str(store._run("SELECT fields, letter FROM submissions WHERE session_id='sealed:pension_new'", fetch=True)) + str(
+            store._run("SELECT details FROM members WHERE mobile='9200000008'", fetch=True))
+        assert "Secretpur" not in raw and "enc:" in raw
+        assert store.get_submission("sealed:pension_new")["fields"] == {"village": "Secretpur"} and store.get_submission("sealed:pension_new")["letter"] == {"body": "y"}
+        assert store.get_submission("plain:pension_new")["fields"] == {"village": "Oldpur"}  # written before the key
+        assert "Secretpur" in [p["details"].get("village") for p in profiles.people("9200000008")]
+        sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
+        say_fn(client, sid, "my pension stopped, call 9848012345")
+        assert store._run("SELECT data FROM sessions WHERE id=?", (sid,), fetch=True)[0][0].startswith("enc:")
+        assert client.get(f"/api/session/{sid}").status_code == 200
+        said = [t["text"] for t in store.get_conversation(sid) if t["who"] == "citizen"]
+        assert "my pension stopped" in said[0] and "98480" not in said[0]
+        assert seal.loads({"a": 1}) == {"a": 1} and seal.loads(None, []) == []  # JSONB arrives parsed
+    finally:  # the other tests run without the key and could not read these rows
+        for table, where in (("submissions", "mobile='9200000008'"), ("members", "mobile='9200000008'"), ("sessions", "data LIKE 'enc:%'"),
+                             ("conversations", "turns LIKE '%enc:%'"), ("intents", "answers LIKE '%enc:%'")):
+            store._run(f"DELETE FROM {table} WHERE {where}")

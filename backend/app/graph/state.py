@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.config import REQUEST_TYPES
 
-STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "ELIGIBILITY", "NOT_ELIGIBLE", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
+STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "ELIGIBILITY", "NOT_ELIGIBLE", "NOTIFY", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
 CONFIRM_KINDS = {"name", "place", "number", "phone"}  # repeated back for yes/no; "free" fields are accepted directly
 
 
@@ -44,6 +44,7 @@ class Conv(BaseModel):
     channel: str = "web"  # "web" | "phone" | "whatsapp"
     members: list[dict] = Field(default_factory=list)  # people saved on this mobile number: [{"id", "name", "details"}]
     member_id: str | None = None  # the saved person this form is for; None = a new person
+    intent_id: str | None = None  # this form's row in `intents` (services/intents.py)
     age_band: str | None = None  # "young" | "adult" | "senior", guessed from the voice; sets speaking pace
     # Identity verification gate (see services/verify.py): {"stage": "asked"|"done"|"skipped",
     # "eligible": bool, "reason", "required_doc", "doc": {verdict, doc_type, name, dob, age, id_last4, ...}}

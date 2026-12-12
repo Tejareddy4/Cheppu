@@ -25,10 +25,10 @@ as the kiosk). Every answer is `{ok, speech, state, state_note, ...data}`: the a
 | Setting | Value |
 |---|---|
 | Agent name | `Cheppu Phone Inbound` |
-| Languages | Telugu (te-IN), Hindi (hi-IN), English (en-IN); auto-detect and switching on; start language from the `language` variable, Telugu when empty |
+| Languages | Telugu (te-IN), Hindi (hi-IN), English (en-IN); auto-detect and switching on; start language from the `language` variable (`/start` returns `en-IN` for a number it does not know) |
 | STT | `saarika-v4` |
 | Voice | one warm female voice per language, pace 0.95 |
-| Max call duration | 8 minutes |
+| Max call duration | 10 minutes |
 | VAD end of speech | 12 frames (callers are not cut off); volume threshold -25 dBFS |
 | Silence nudges | 10 s "Hello, are you there?", 20 s "Take your time, I am here.", 30 s then end |
 | Interruptible | on; ignore backchannels ("hmm", "ok", "haan", "avunu") |
@@ -39,7 +39,7 @@ as the kiosk). Every answer is `{ok, speech, state, state_note, ...data}`: the a
 
 - `POST {APP_URL}/api/agent/start`, header `X-Agent-Token: <AGENT_TOKEN>`.
 - Body: `{"caller_number": "<Sarvam's inbound caller number variable, pick it with @>"}`. Without it the call still works, the caller is just not recognised.
-- Map the response to agent variables (all strings): `call_id` (send in every tool body, never say it), `language` (`te-IN` etc., empty if new), `known` (`yes`/`no`), `caller_name` (when one person is saved on the number), `state`, `state_note`.
+- Map the response to agent variables (all strings): `call_id` (send in every tool body, never say it), `language` (`te-IN` etc., `en-IN` if new), `known` (`yes`/`no`), `caller_name` (when one person is saved on the number), `state`, `state_note`.
 
 ### Greeting (first message)
 
@@ -77,7 +77,9 @@ WHAT YOU DO
    that you were not given by the caller or by the form.
 6. When state is DONE: tell them the letter is on its way to WhatsApp, thank them, end the call.
 7. If the caller asks for a person, is upset, or you are stuck twice: call handoff and say its speech.
-8. Anything outside these services: say politely that you can only help with them, offer handoff.
+   If handoff answers state TRANSFER, say its speech and then transfer the call with call_transfer.
+8. Anything outside government services: call off_topic and say its speech. If it answers state END_CALL, say it and end the call.
+9. If the caller wants something raised at a village meeting: call meeting_question with their question.
 
 NEVER
 - Ask for or repeat Aadhaar, bank account numbers or OTPs. If the caller starts saying one, stop them kindly.
@@ -134,12 +136,27 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - URL: `{APP_URL}/api/agent/tools/handoff`
 - Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "reason": "optional short text"}`
 - Response: `{"ok", "speech", "state": "HANDOFF", "state_note", "helpline": true|false}`. The call is recorded as outcome `handoff`.
+- With `LIVE_AGENT_NUMBER` set, `state` is `TRANSFER` and the answer also has `transfer_number`. Never say that number aloud.
+- Transfer setup in Sarvam: Settings, In Call Actions, turn on call forwarding. Use a fixed destination, or save `transfer_number` from this tool into an agent variable and use that variable. It cannot be tested in the browser chat, only on a real call ([Sarvam guide](https://docs.sarvam.ai/voice-agents/build/tools/call-transfer)).
+
+### off_topic
+- Description: "The caller asks for something that is not a government service, such as jokes, songs or general chat. Call it each time, then say its speech."
+- URL: `{APP_URL}/api/agent/tools/off_topic`
+- Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en"}`. Without `call_id` the requests are not counted and the call is never ended.
+- Response: `{"ok", "speech", "state": "WARNED", "state_note", "strikes"}`. The third time in one call, `state` is `END_CALL`: say the speech and end the call.
+
+### meeting_question
+- Description: "The caller has a question or a problem they want raised at an upcoming village meeting. Pass their exact words."
+- URL: `{APP_URL}/api/agent/tools/meeting_question`
+- Body: `{"call_id": "{{call_id}}", "question": "<caller's exact words>", "meeting": "<meeting name, optional>", "name": "<caller's name, optional>", "lang": "te|hi|en"}`
+- Response: `state` is `SAVED`, `NEED_MEETING` (more than one meeting is coming: ask which, then call again), `NEED_QUESTION` or `NO_MEETING`. Admins see the questions on the Meetings page.
 
 ## 4. Call-end webhook (deployment)
 
 - URL: `{APP_URL}/api/agent/call-end` with header `X-Agent-Token`. If the deployment cannot set headers: `{APP_URL}/api/agent/call-end?key=<AGENT_TOKEN>` (the token then shows in access logs; rotate it if they leak).
 - Sarvam posts `final_agent_variables`, `interaction_transcript`, `duration`. Make sure `call_id` (and, if you set it, `language` and `disposition`) are final variables.
-- Cheppu keeps one row in `phone_calls`: hashed call id, time, language, duration, outcome (`disposition` if sent, else `submitted`, `incomplete` or `answered`; `handoff` is never overwritten), request type, submitted yes/no. No transcript and no phone number are stored; the transcript is read only to guess the language from its script when nothing else says it.
+- Cheppu keeps one row in `phone_calls`: hashed call id, time, language, duration, outcome (`disposition` if sent, else `submitted`, `incomplete` or `answered`; `handoff` is never overwritten), request type, submitted yes/no. No phone number is stored in it. The transcript is kept separately, with phone and ID numbers taken out, and admins read it under Calls, Conversations.
+- Outbound campaign calls work the same way. The agent variable `followup` holds what to tell this one person: the answer to a question they asked earlier, or that they can apply now and what is still missing. The outbound prompt must say it when it is not `None.`, and set `disposition` at the end, for example `interested`, `not_interested` or `opted_out`. The campaign page counts them.
 
 ## 5. Publish and test
 

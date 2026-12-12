@@ -11,6 +11,7 @@ import uuid
 from contextlib import contextmanager
 
 from app.config import DATABASE_URL, DB_PATH, PDF_DIR
+from app.services import seal
 
 _lock = threading.Lock()  # ponytail: one global lock, fine for a single-process demo.
 PG = bool(DATABASE_URL)
@@ -33,7 +34,7 @@ _SCHEMA = [
     "request_type TEXT, office TEXT, submission_key TEXT, note TEXT, status TEXT NOT NULL, created {real} NOT NULL, "
     "updated {real} NOT NULL, handled {real}, by_email TEXT)",
     "CREATE INDEX IF NOT EXISTS desk_tokens_day ON desk_tokens (day)",
-    # Inbound phone calls: no transcript, no number; id is a hash of the agent's call id.
+    # Inbound phone calls: no number; id is a hash of the agent's call id. What was said is in `conversations` under the same id.
     "CREATE TABLE IF NOT EXISTS phone_calls (id TEXT PRIMARY KEY, at {real} NOT NULL, lang TEXT, duration INTEGER, outcome TEXT, request_type TEXT, submitted INTEGER)",
     # Outbound call campaigns (services/campaigns.py). call_optout is the do-not-call list.
     "CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, name TEXT NOT NULL, purpose TEXT NOT NULL, lang TEXT NOT NULL, "
@@ -63,6 +64,19 @@ _SCHEMA = [
     # Admin meeting notices: saved here and indexed into the knowledge base (doc_chunks) as one document each.
     "CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, "
     "date TEXT NOT NULL, time TEXT NOT NULL, agenda {json}, created {real} NOT NULL)",
+    # Questions citizens ask before a Gram Sabha, so the office can answer the popular ones there.
+    "CREATE TABLE IF NOT EXISTS meeting_questions (id TEXT PRIMARY KEY, at {real} NOT NULL, meeting_id TEXT NOT NULL, channel TEXT, lang TEXT, "
+    "name TEXT, question TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS meeting_questions_meeting ON meeting_questions (meeting_id)",
+    # Every service a person started on, how far they got and why they could not go on (services/intents.py).
+    "CREATE TABLE IF NOT EXISTS intents (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, at {real} NOT NULL, updated {real} NOT NULL, channel TEXT, "
+    "lang TEXT, mobile TEXT, name TEXT, request_type TEXT NOT NULL, outcome TEXT NOT NULL, answers TEXT, limits TEXT, reason TEXT, missing TEXT, "
+    "notify INTEGER, campaign_id TEXT)",
+    "CREATE INDEX IF NOT EXISTS intents_mobile ON intents (mobile)",
+    # Redacted conversations, so the office can see what was said. `turns` is sealed JSON: [{who, text}].
+    "CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, at {real} NOT NULL, updated {real} NOT NULL, channel TEXT NOT NULL, lang TEXT, "
+    "request_type TEXT, turns TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS conversations_updated ON conversations (updated)",
 ]
 _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
     "CREATE EXTENSION IF NOT EXISTS vector",
@@ -77,7 +91,8 @@ _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{b
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
                 ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT"), ("submissions", "eligibility", "TEXT"),
-                ("submissions", "department", "TEXT"), ("submissions", "assignee", "TEXT"), ("submissions", "priority", "TEXT"), ("submissions", "due_at", "{real}")]
+                ("submissions", "department", "TEXT"), ("submissions", "assignee", "TEXT"), ("submissions", "priority", "TEXT"), ("submissions", "due_at", "{real}"),
+                ("submissions", "campaign_id", "TEXT"), ("campaigns", "source", "TEXT")]
 STATUSES = ("received", "in_progress", "approved", "rejected", "closed")
 REASONS = ("missing_documents", "not_eligible", "wrong_details", "duplicate", "other")  # why a request was rejected
 
@@ -186,11 +201,12 @@ def ping() -> None:
 
 def load(sid: str) -> str | None:
     rows = _run("SELECT data FROM sessions WHERE id=?", (sid,), fetch=True)
-    return rows[0][0] if rows else None
+    return seal.open_text(rows[0][0]) if rows else None
 
 
 def save(sid: str, data: str) -> None:
-    _run("INSERT INTO sessions (id, data, updated) VALUES (?,?,?) ON CONFLICT (id) DO UPDATE SET data=excluded.data, updated=excluded.updated", (sid, data, time.time()))
+    _run("INSERT INTO sessions (id, data, updated) VALUES (?,?,?) ON CONFLICT (id) DO UPDATE SET data=excluded.data, updated=excluded.updated",
+         (sid, seal.seal_text(data), time.time()))
 
 
 def delete(sid: str, submissions: bool = False) -> None:
@@ -199,6 +215,8 @@ def delete(sid: str, submissions: bool = False) -> None:
     if submissions:
         _run("DELETE FROM submissions WHERE session_id LIKE ?", (sid + ":%",))
         _run("DELETE FROM case_events WHERE submission_key LIKE ?", (sid + ":%",))
+        _run("DELETE FROM intents WHERE session_id=?", (sid,))
+        _run("DELETE FROM conversations WHERE id=?", (sid,))
         if sid.startswith("wa_"):
             _run("DELETE FROM whatsapp_activity WHERE peer_key=?", (sid[3:],))
             _run("DELETE FROM whatsapp_contacts WHERE peer_key=?", (sid[3:],))
@@ -214,8 +232,8 @@ def add_submission(sid: str, lang: str, rtype: str, mobile: str | None, fields: 
     rows = _run(
         "INSERT INTO submissions (session_id, lang, request_type, mobile, fields, letter, office, channel, member_id, pdf, eligibility) VALUES (?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT (session_id) DO NOTHING RETURNING session_id",
-        (sid, lang, rtype, _mobile(mobile), json.dumps(fields, ensure_ascii=False), json.dumps(letter, ensure_ascii=False), office, channel, member_id, pdf,
-         json.dumps(eligibility, ensure_ascii=False) if eligibility else None),
+        (sid, lang, rtype, _mobile(mobile), seal.dumps(fields), seal.dumps(letter), office, channel, member_id, pdf,
+         seal.dumps(eligibility) if eligibility else None),
         fetch=True,
     )
     return bool(rows)
@@ -335,10 +353,10 @@ def _sub(r) -> dict:
     d["created_at"] = str(d["created_at"])
     d["status"] = d["status"] or "received"
     d["missing_docs"] = json.loads(d["missing_docs"]) if d["missing_docs"] else []
-    d["eligibility"] = json.loads(d["eligibility"]) if d["eligibility"] else None
+    d["eligibility"] = seal.loads(d["eligibility"])
     d["priority"] = d["priority"] or "normal"
     d["ref"] = ref(d["id"])
-    d["fields"] = d["fields"] if isinstance(d["fields"], dict) else json.loads(d["fields"] or "{}")
+    d["fields"] = seal.loads(d["fields"], {})
     return d
 
 
@@ -399,24 +417,22 @@ def get_submission(key: str) -> dict | None:
 
 def _with_letter(d: dict, row: tuple) -> dict:
     """Attach the letter JSON, which arrives as a dict on Neon and JSON text on SQLite."""
-    letter = row[len(_SUB_COLS)]
-    if isinstance(letter, str):
-        try:
-            letter = json.loads(letter or "{}")
-        except ValueError:
-            letter = {}
+    try:
+        letter = seal.loads(row[len(_SUB_COLS)], {})
+    except ValueError:
+        letter = {}
     d["letter"] = letter if isinstance(letter, dict) else {}
     return d
 
 
 def set_submission_fields(key: str, fields: dict, mobile: str | None = None) -> None:
-    _run("UPDATE submissions SET fields=?, mobile=COALESCE(?, mobile) WHERE session_id=?", (json.dumps(fields, ensure_ascii=False), _mobile(mobile), key))
+    _run("UPDATE submissions SET fields=?, mobile=COALESCE(?, mobile) WHERE session_id=?", (seal.dumps(fields), _mobile(mobile), key))
 
 
 def set_submission_result(key: str, letter: dict, pdf: bytes | None = None) -> None:
     """Overwrite the JSON result and attach the filled PDF (COALESCE keeps any existing bytes)."""
     _run("UPDATE submissions SET letter=?, pdf=COALESCE(?, pdf) WHERE session_id=?",
-         (json.dumps(letter, ensure_ascii=False), pdf, key))
+         (seal.dumps(letter), pdf, key))
 
 
 # ---- templates ----------------------------------------------------------
@@ -465,12 +481,12 @@ def delete_template(tid: str) -> None:
 
 def members(mobile: str) -> list[dict]:
     rows = _run("SELECT id, name, details FROM members WHERE mobile=? ORDER BY updated DESC", (_mobile(mobile),), fetch=True)
-    return [{"id": r[0], "name": r[1], "details": json.loads(r[2])} for r in rows]
+    return [{"id": r[0], "name": r[1], "details": seal.loads(r[2], {})} for r in rows]
 
 
 def get_member(member_id: str) -> dict | None:
     rows = _run("SELECT id, mobile, name, details FROM members WHERE id=?", (member_id,), fetch=True)
-    return {"id": rows[0][0], "mobile": rows[0][1], "name": rows[0][2], "details": json.loads(rows[0][3])} if rows else None
+    return {"id": rows[0][0], "mobile": rows[0][1], "name": rows[0][2], "details": seal.loads(rows[0][3], {})} if rows else None
 
 
 def citizen_rows(mobile: str | None = None) -> tuple[list, list]:
@@ -488,7 +504,7 @@ def save_member(mobile: str, member_id: str | None, name: str, details: dict) ->
     mobile = _mobile(mobile) or mobile
     if member_id:
         _run("UPDATE members SET name=?, details=?, updated=? WHERE id=? AND mobile=?",
-             (name, json.dumps(details, ensure_ascii=False), time.time(), member_id, mobile))
+             (name, seal.dumps(details), time.time(), member_id, mobile))
         return member_id
     with _db() as c:  # count + insert under one lock so two calls cannot both add a 5th person
         n = c.execute(_q("SELECT count(*) FROM members WHERE mobile=?"), (mobile,)).fetchone()[0]
@@ -496,8 +512,67 @@ def save_member(mobile: str, member_id: str | None, name: str, details: dict) ->
             return None
         mid = uuid.uuid4().hex[:12]
         c.execute(_q("INSERT INTO members (id, mobile, name, details, updated) VALUES (?,?,?,?,?)"),
-                  (mid, mobile, name, json.dumps(details, ensure_ascii=False), time.time()))
+                  (mid, mobile, name, seal.dumps(details), time.time()))
         return mid
+
+
+# ---- intents: what each person came for, and how it ended ------------------
+
+_INTENT_COLS = ("id", "session_id", "at", "updated", "channel", "lang", "mobile", "name", "request_type", "outcome", "answers", "limits",
+                "reason", "missing", "notify", "campaign_id")
+
+
+def save_intent(row: dict) -> None:
+    """Insert or update by id. The first `at` stays; a mobile, name or notify answer once given is not lost by a later turn without it."""
+    now = time.time()
+    d = {**dict.fromkeys(_INTENT_COLS), **row, "at": now, "updated": now, "mobile": _mobile(row.get("mobile")), "answers": seal.dumps(row.get("answers") or {}),
+         "limits": json.dumps(row.get("limits") or {}), "missing": json.dumps(row.get("missing") or [], ensure_ascii=False)}
+    keep = "".join(f", {k}=COALESCE(excluded.{k}, intents.{k})" for k in ("mobile", "name", "notify", "campaign_id"))
+    _run(f"INSERT INTO intents ({', '.join(_INTENT_COLS)}) VALUES ({', '.join('?' * len(_INTENT_COLS))}) ON CONFLICT (id) DO UPDATE SET "
+         + ", ".join(f"{k}=excluded.{k}" for k in ("updated", "lang", "request_type", "outcome", "answers", "limits", "reason", "missing")) + keep,
+         tuple(d[k] for k in _INTENT_COLS))
+
+
+def list_intents(mobile: str | None = None) -> list[dict]:
+    """Newest first. ponytail: whole table when no number is given; page it once there are ~50k intents."""
+    where, args = (" WHERE mobile=?", (_mobile(mobile),)) if mobile else ("", ())
+    out = []
+    for r in _run(f"SELECT {', '.join(_INTENT_COLS)} FROM intents{where} ORDER BY at DESC", args, fetch=True):
+        d = dict(zip(_INTENT_COLS, r))
+        out.append({**d, "answers": seal.loads(d["answers"], {}), "limits": json.loads(d["limits"] or "{}"), "missing": json.loads(d["missing"] or "[]")})
+    return out
+
+
+def mark_campaigned(table: str, key: str, campaign_id: str) -> None:
+    """Remember that this intent or rejected application was followed up, so the next sweep does not call the person again."""
+    col = {"intents": "id", "submissions": "session_id"}[table]
+    _run(f"UPDATE {table} SET campaign_id=? WHERE {col}=?", (campaign_id, key))
+
+
+def campaigned_submissions() -> set[str]:
+    return {r[0] for r in _run("SELECT session_id FROM submissions WHERE campaign_id IS NOT NULL", fetch=True)}
+
+
+# ---- conversations (redacted before they get here) ---------------------------
+
+def save_conversation(cid: str, channel: str, lang: str | None, request_type: str | None, turns: list[dict]) -> None:
+    now = time.time()
+    _run("INSERT INTO conversations (id, at, updated, channel, lang, request_type, turns) VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET "
+         "updated=excluded.updated, lang=excluded.lang, request_type=COALESCE(excluded.request_type, conversations.request_type), turns=excluded.turns",
+         (cid, now, now, channel, lang, request_type, seal.dumps(turns)))
+
+
+def get_conversation(cid: str) -> list[dict]:
+    rows = _run("SELECT turns FROM conversations WHERE id=?", (cid,), fetch=True)
+    return seal.loads(rows[0][0], []) if rows else []
+
+
+def list_conversations(channel: str = "", limit: int = 25, offset: int = 0) -> dict:
+    where, args = (" WHERE channel=?", (channel,)) if channel else ("", ())
+    total = _run("SELECT count(*) FROM conversations" + where, args, fetch=True)[0][0]
+    rows = _run(f"SELECT id, at, updated, channel, lang, request_type, turns FROM conversations{where} ORDER BY updated DESC LIMIT ? OFFSET ?",
+                (*args, limit, offset), fetch=True)
+    return {"total": total, "items": [{**dict(zip(("id", "at", "updated", "channel", "lang", "request_type"), r)), "turns": seal.loads(r[6], [])} for r in rows]}
 
 
 # ---- front desk queue ------------------------------------------------------
@@ -601,6 +676,18 @@ def get_meeting(mid: str) -> dict | None:
 
 def delete_meeting(mid: str) -> None:
     _run("DELETE FROM meetings WHERE id=?", (mid,))
+    _run("DELETE FROM meeting_questions WHERE meeting_id=?", (mid,))
+
+
+def add_meeting_question(mid: str, question: str, name: str = "", channel: str = "", lang: str = "") -> None:
+    _run("INSERT INTO meeting_questions (id, at, meeting_id, channel, lang, name, question) VALUES (?,?,?,?,?,?,?)",
+         (uuid.uuid4().hex, time.time(), mid, channel, lang, name, question))
+
+
+def meeting_questions(mid: str) -> list[dict]:
+    """Oldest first."""
+    cols = ("id", "at", "channel", "lang", "name", "question")
+    return [dict(zip(cols, r)) for r in _run(f"SELECT {', '.join(cols)} FROM meeting_questions WHERE meeting_id=? ORDER BY at", (mid,), fetch=True)]
 
 
 # ---- notices (public information; also indexed into the knowledge base) ------

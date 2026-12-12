@@ -95,6 +95,7 @@ def sarvam_failed(status: int) -> None:
 
 # Neon Postgres for sessions, submissions and RAG chunks; empty = local SQLite and no RAG.
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+DATA_KEY = os.getenv("DATA_KEY", "").strip()  # Fernet key: encrypts citizens' answers, letters and conversations at rest (services/seal.py)
 GEMINI_EMBED_MODEL = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
 # Meta WhatsApp Cloud API. The template needs a DOCUMENT header and one body variable (the request title).
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
@@ -136,6 +137,7 @@ VOICE_CALL_TO_OVERRIDE = os.getenv("VOICE_CALL_TO_OVERRIDE", "")  # test mode: e
 APP_URL = os.getenv("APP_URL", "").rstrip("/")  # public base URL; Sarvam posts each call result to <APP_URL>/api/campaigns/webhook/<token>
 # Optional spoken text for callers who ask for a person, e.g. "040 1234 5678, Monday to Friday 10 to 5". Empty = promise a callback.
 OFFICE_HELPLINE = os.getenv("OFFICE_HELPLINE", "")
+LIVE_AGENT_NUMBER = os.getenv("LIVE_AGENT_NUMBER", "").strip()  # a person the phone agent transfers the call to; empty = only the help line is read out
 # LiveKit Cloud project (wss://<project>.livekit.cloud) for the desk's talking avatar. Empty = avatar off.
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")

@@ -162,6 +162,13 @@ body{margin:0;background:#f3ece0}
 .adm-docs { display: grid; gap: .2rem; border: 1px solid #d0d5dd; border-radius: .5rem; padding: .4rem .6rem; font-size: .85rem; }
 .adm-elig { padding: .35rem 0; border-bottom: 1px solid #eaecf0; }
 .adm-elig p { margin: .2rem 0 0; }
+/* campaigns: who to call */
+.cmp-group { max-height: 13rem; overflow-y: auto; margin: 0; padding: .4rem .7rem; border: 1px solid var(--line); min-width: 0; }
+.cmp-group legend { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 0 .3rem; }
+.cmp-pick { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
+.adm .cmp-pick input { width: auto; flex: none; }
+.cmp-pick small, .cmp-note { color: var(--ink-2); }
+.cmp-note { display: block; max-width: 60ch; }
 /* overview: what needs attention */
 .adm-today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
 .adm .adm-today button{display:flex;align-items:center;gap:12px;text-align:left;white-space:normal;line-height:1.25;padding:12px 14px}

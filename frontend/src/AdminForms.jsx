@@ -9,7 +9,7 @@ const KINDS = ['name', 'place', 'number', 'phone', 'free']; // backend templates
 const LANG_NAME = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
 const PAGE = 15;
 
-const seed = (t) => ({ title: t.title, office: t.office, service: t.service || '', form_lang: t.form_lang || 'en-IN', documents: t.documents.join('\n'), fields: t.fields });
+const seed = (t) => ({ title: t.title, description: t.description || '',office: t.office, service: t.service || '', form_lang: t.form_lang || 'en-IN', documents: t.documents.join('\n'), fields: t.fields });
 const asked = (fields) => fields.filter((f) => f.key !== 'mobile'); // the mobile question is always added, so it does not count
 const Pill = ({ live }) => <span className={`adm-pill ${live ? 'st-good' : 'st-neutral'}`}>{live ? 'Live' : 'Draft'}</span>;
 
@@ -32,7 +32,7 @@ function TemplateEditor({ t, services, onSaved, onDeleted, onClose }) {
     onClose();
   };
   const save = (active, words) => task.run('Saving and translating…', async () => {
-    const body = { title: d.title, office: d.office, documents: d.documents.split('\n').map((x) => x.trim()).filter(Boolean), fields: d.fields, active, service: d.service, form_lang: d.form_lang };
+    const body = { title: d.title, description: d.description, office: d.office, documents: d.documents.split('\n').map((x) => x.trim()).filter(Boolean), fields: d.fields, active, service: d.service, form_lang: d.form_lang };
     onSaved(await api(`/templates/${t.id}`, json('PUT', body)));
     setSaid(words);
   });
@@ -60,6 +60,8 @@ function TemplateEditor({ t, services, onSaved, onDeleted, onClose }) {
 
       <section className="svc-sec"><h4>Details</h4>
         <label className="adm-field">Form name<input type="text" value={d.title} onChange={(e) => edit({ title: e.target.value })} maxLength={200} required /></label>
+        <label className="adm-field">What this form is for<textarea rows={2} value={d.description} onChange={(e) => edit({ description: e.target.value })} maxLength={500} placeholder="For widows who want to start a monthly pension" /></label>
+        <small className="adm-msg">Cheppu reads this to pick the right form when someone describes a problem.</small>
         <div className="adm-limits">
           <label className="adm-field">Office<input type="text" value={d.office} onChange={(e) => edit({ office: e.target.value })} /></label>
           <label className="adm-field">Linked service<select value={d.service} onChange={(e) => edit({ service: e.target.value })}>
