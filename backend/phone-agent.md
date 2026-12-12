@@ -178,7 +178,10 @@ What changed in Cheppu:
 - `.github/workflows/keep-warm.yml` pings `/api/health` every 10 minutes (runs once merged to `main`).
 
 ### New tool: lookup
-- Description: "Look up anything you do not know: services and their documents, forms, notices and government orders, village meetings, the knowledge base. Pass the caller's question in their own words."
+- Description: "Look up anything you do not know: services and their documents, forms, notices and government orders, village meetings, the knowledge base. Pass one complete question that stands on its own: fill in the service, scheme, form or meeting the caller means from earlier turns, keeping their key words."
+- Within the tool's time limit the knowledge base answer gets `PHONE_TOOL_TIMEOUT - 2` seconds. If the model or the
+  embedding call is slower, or fails, the tool says the opening sentences of the best matching record (found by words,
+  no model) instead of a generic apology; the agent translates them. Only when nothing matches is it `NOT_FOUND`.
 - URL: `{APP_URL}/api/agent/tools/lookup`, POST, timeout 10 s
 - Body: `{"call_id": "{{call_id}}", "question": "<let the agent decide: the caller's question>", "lang": "<let the agent decide: te|hi|en>", "caller_number": "<caller number variable>"}`
 - Response: `{"ok", "speech", "state": "ANSWERED|NOT_FOUND|FALLBACK", "state_note", "source": "services|forms|notices|meetings|knowledge_base"}`. A status question is answered as `application_status`.

@@ -1,12 +1,18 @@
 """What the phone agent looks up when it does not know: services, forms, notices and orders, meetings, then the knowledge base,
 and a caller's own application or grievance status. Everything here is plain Python over the store, so it answers without
 any AI model; only the last step (knowledge base) may call one, and the caller of this module puts a time limit on it."""
+import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import datetime, timedelta, timezone
 
 from app import config
 from app.graph.classifier import classify_rules
 from app.services import eligibility, form_agent, i18n, rag, store
+
+log = logging.getLogger("cheppu.phone_lookup")
+KB_HEADROOM = 2.0  # seconds left for the words-only answer and the network after a slow knowledge base answer
 
 # Words that say which kind of thing the caller is asking about (English, Telugu, Hindi; the agent may also pass English).
 _KIND_WORDS = {
@@ -141,10 +147,28 @@ def search(question: str, lang: str) -> dict:
         return {"state": "ANSWERED", "source": "forms", "speech": ". ".join([hit["title"], hit["office"], *docs]) + "."}
     if "form" in ks and forms and not detail and not (q - {"form", "forms", "available", "list"}):
         return {"state": "ANSWERED", "source": "forms", "speech": say("forms", lang, names=", ".join(f["title"] for f in forms[:5]))}
-    ans = rag.answer(question, lang, "phone")  # may call an AI model: the tool dispatcher limits the time
+    ans = kb_answer(question, lang)
     if ans and ans != i18n.ui(lang, "rag_unknown"):
         return {"state": "ANSWERED", "source": "knowledge_base", "speech": ans}
     return {"state": "NOT_FOUND", "source": "", "speech": say("none", lang)}
+
+
+_kb_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="phone-kb")
+
+
+def kb_answer(question: str, lang: str) -> str:
+    """The knowledge base answer within the phone tool's time limit. The model (and the embedding call before it) can be slow;
+    rather than let the whole tool time out into a generic "sorry", a slow answer is replaced by the best matching record,
+    found by words alone, which the agent says in the caller's language. None found: the "I do not know" line as before."""
+    budget = max(1.0, config.PHONE_TOOL_TIMEOUT - KB_HEADROOM)
+    job = _kb_pool.submit(rag.answer, question, lang, "phone")
+    try:
+        return job.result(timeout=budget)
+    except FutureTimeout:
+        log.warning("phone lookup: knowledge base answer took over %ss, answering from the best record", budget)
+    except Exception as e:
+        log.warning("phone lookup: knowledge base answer failed: %s", e)
+    return rag.quick_answer(question)
 
 
 def status(mobile: str, ref: str, lang: str) -> dict:
