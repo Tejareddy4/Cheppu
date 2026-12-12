@@ -109,3 +109,16 @@ def test_citizen_not_fixed_stays_in_the_open_list(admin):
     assert ref not in {r["ref"] for r in store.list_submissions(limit=1000, open_only=True)}
     admin.post("/api/track/fixed", json={"mobile": "9000044444", "ref": ref, "fixed": False})
     assert ref in {r["ref"] for r in store.list_submissions(limit=1000, open_only=True)}
+
+
+def test_overview_still_loads_if_case_stages_fail(admin, monkeypatch):
+    from app.services import cases
+
+    def boom(_r):
+        raise RuntimeError("odd old row")
+
+    monkeypatch.setattr(cases, "stages", boom)
+    r = admin.get("/api/admin/stats?days=7")
+    assert r.status_code == 200
+    s = r.json()
+    assert all(x["count"] == 0 for x in s["stages"]) and s["by_department"] == []
