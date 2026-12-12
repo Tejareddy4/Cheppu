@@ -26,12 +26,16 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 });
 
-export const createSession = (lang) => req('/session', json('POST', { lang }));
+// Fire and forget on page load: wakes the server, its database and its AI connections before the first turn.
+export const warm = () => fetch(BASE + '/warm').catch(() => {});
+// speak "later": the reply text comes back at once; its voice is fetched with getSpeech while it is shown.
+export const createSession = (lang) => req('/session', json('POST', { lang, speak: 'later' }));
 export const getSession = (id) => req(`/session/${id}`);
 export const getLive = (id) => req(`/session/${id}/live`, { method: 'POST' });
-export const sendText = (id, text, event = 'text', lang, speak = true) =>
-  req(`/session/${id}/text`, json('POST', { text, event, ...(lang && { lang }), ...(!speak && { speak: false }) }));
-export const getTranscript = (id) => req(`/session/${id}/transcript`);
+export const sendText = (id, text, event = 'text', lang, speak = true, ageBand) =>
+  req(`/session/${id}/text`, json('POST', { text, event, ...(lang && { lang }), speak: speak ? 'later' : false, ...(ageBand && { age_band: ageBand }) }));
+export const getSpeech = (id) => req(`/session/${id}/speech`);
+export const ask = (id, question) => req(`/session/${id}/ask`, json('POST', { question }));
 export const deleteSession = (id) => req(`/session/${id}`, { method: 'DELETE' });
 export const letterUrl = (id) => `${BASE}/session/${id}/letter.pdf`;
 export const letterDownloadUrl = (id) => `${letterUrl(id)}?download=1`;
@@ -39,5 +43,5 @@ export const letterDownloadUrl = (id) => `${letterUrl(id)}?download=1`;
 export function sendAudio(id, blob) {
   const fd = new FormData();
   fd.append('file', blob, 'speech.wav');
-  return req(`/session/${id}/audio`, { method: 'POST', body: fd });
+  return req(`/session/${id}/audio?speak=later`, { method: 'POST', body: fd });
 }

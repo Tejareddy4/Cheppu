@@ -1,8 +1,18 @@
 import { useState } from 'react';
 import { letterDownloadUrl } from '../api';
 import { STATUS } from '../languages';
+import Icon from './Icon';
 
 const FILE = 'cheppu-letter.pdf';
+
+// Prints without a new tab, so it also works from a voice command (no click, so popups would be blocked).
+export function printPdf(url) {
+  document.getElementById('cheppu-print')?.remove();
+  const frame = Object.assign(document.createElement('iframe'), { id: 'cheppu-print', src: url });
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  frame.onload = () => { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch { window.open(url, '_blank'); } };
+  document.body.appendChild(frame);
+}
 function download(blob) {
   const href = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = href; a.download = FILE; a.click();
@@ -22,10 +32,10 @@ export default function DoneActions({ url, sessionId, lang }) {
   }
   return <div className="done-actions">
     {url && <>
-      <a className="done-action primary" href={sessionId ? letterDownloadUrl(sessionId) : `${url}?download=1`} aria-label={labels.download}><span>⬇️</span>{labels.download}</a>
-      <button className="done-action" onClick={share} aria-label={labels.share}><span>📤</span>{labels.share}</button>
-      <button className="done-action" onClick={() => { const w = window.open(url, '_blank'); if (w) w.addEventListener('load', () => w.print()); }} aria-label={labels.print}><span>🖨️</span>{labels.print}</button>
+      <a className="done-action primary" href={sessionId ? letterDownloadUrl(sessionId) : `${url}?download=1`} aria-label={labels.download}><Icon name="download" size={26} /><span>{labels.download}</span></a>
+      <button className="done-action" onClick={share} aria-label={labels.share}><Icon name="share" size={24} /><span>{labels.share}</span></button>
+      <button className="done-action" onClick={() => printPdf(url)} aria-label={labels.print}><Icon name="print" size={24} /><span>{labels.print}</span></button>
     </>}
-    {message && <p role="alert">{message}</p>}
+    {message && <p className="done-note" role="alert">{message}</p>}
   </div>;
 }

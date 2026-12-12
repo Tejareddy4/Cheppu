@@ -1,12 +1,12 @@
 import { useRef, useCallback } from 'react';
 
 // Local endpointing (ported from the Tourism widget): noise floor from the first ~350 ms,
-// voiced = rms > max(0.012, floor * 2.2), "talking" after 180 ms voiced, stop on 1100 ms of silence.
+// voiced = rms > max(0.012, floor * 2.2), "talking" after 180 ms voiced, stop on 900 ms of silence.
 const NOISE_MS = 350;
 const MIN_RMS = 0.012;
 const NOISE_MULT = 2.2;
 const TALK_MS = 180;
-const END_SILENCE_MS = 1100;
+const END_SILENCE_MS = 900;
 const MAX_MS = 20000;
 const NO_SPEECH_MS = 8000;
 const TARGET_RATE = 16000;

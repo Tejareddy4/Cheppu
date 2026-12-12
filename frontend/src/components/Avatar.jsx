@@ -1,16 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { Rive, Layout, Fit, Alignment } from '@rive-app/canvas';
 
-// Original 2D SVG "clerk". Everything animates from one rAF loop that writes SVG attributes directly
-// (no React re-render per frame). Props: status (hook status), gesture ({type, id}), speech (hook ref), happy.
+// Photo avatar from /avatar.riv (Rive CLI project rive-first). Its view model has mouthOpen (0-100) and
+// talking (bool, a canned loop; we keep it false and drive mouthOpen ourselves). One rAF loop sets mouthOpen
+// and moves the wrapper for head pose / gestures (no React re-render per frame).
+// Props: status (hook status), gesture ({type, id}), speech (hook ref), happy.
 
-const MOUTH = {
-  closed: { d: 'M87 139 Q100 146 113 139', fill: 'none', t: '' },
-  smile: { d: 'M84 135 Q100 153 116 135', fill: 'none', t: '' },
-  small: { d: 'M90 138 Q100 136 110 138 Q100 150 90 138 Z', fill: '#5a1f1f', t: 'M93 138.5 Q100 137.3 107 138.5 L106 141 Q100 140 94 141 Z' },
-  wide: { d: 'M86 136 Q100 133 114 136 Q112 158 100 158 Q88 158 86 136 Z', fill: '#5a1f1f', t: 'M89 136.5 Q100 134 111 136.5 L110 141 Q100 139 90 141 Z' },
-  laugh: { d: 'M82 134 Q100 140 118 134 Q114 161 100 161 Q86 161 82 134 Z', fill: '#5a1f1f', t: 'M85 134.5 Q100 140 115 134.5 L113 141 Q100 146 87 141 Z' },
-};
-const LEVELS = ['closed', 'small', 'wide'];
+const OPEN = [0, 45, 100]; // mouthLevel 0 closed, 1 small, 2 wide
 
 const GESTURE_MS = { nod: 900, shake: 800, laugh: 2000 };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -45,6 +41,7 @@ function mouthLevel(A, sp, now) {
   A.mouthAt = now;
   const an = sp.audio ? tap(A, sp.audio) : sp.analyser || null;
   if (an) {
+    if (A.buf?.length !== an.fftSize) A.buf = new Float32Array(an.fftSize); // an analyser passed in (sp.analyser) never went through tap()
     an.getFloatTimeDomainData(A.buf);
     let sum = 0;
     for (let i = 0; i < A.buf.length; i++) sum += A.buf[i] * A.buf[i];
@@ -62,15 +59,13 @@ function mouthLevel(A, sp, now) {
   return A.level;
 }
 
+
 export default function Avatar({ status, gesture, speech, happy }) {
-  const el = useRef({});
+  const canvas = useRef(null);
+  const wrap = useRef(null);
   const live = useRef({});
   live.current = { status, happy, speech };
-  const st = useRef({
-    g: null, prev: '', nextBlink: 0, blinkAt: -1, nextNod: 0, mouthAt: 0, level: 0, peak: -45,
-    rot: 0, tx: 0, ty: 0, brow: 0, px: 0, py: 0, shape: '',
-  });
-  const ref = (k) => (n) => { el.current[k] = n; };
+  const st = useRef({ g: null, prev: '', nextNod: 0, mouthAt: 0, level: 0, peak: -45, open: 0, rot: 0, tx: 0, ty: 0 });
 
   useEffect(() => {
     if (gesture) st.current.g = { type: gesture.type, start: performance.now(), dur: GESTURE_MS[gesture.type] || 900 };
@@ -79,130 +74,79 @@ export default function Avatar({ status, gesture, speech, happy }) {
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const A = st.current;
+    let vm = null;
+    const r = new Rive({
+      src: '/avatar.riv',
+      canvas: canvas.current,
+      stateMachines: 'State Machine 1',
+      autoplay: true,
+      autoBind: true,
+      layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
+      onLoad: () => {
+        r.resizeDrawingSurfaceToCanvas();
+        vm = r.viewModelInstance;
+        const talking = vm?.boolean('talking');
+        if (talking) talking.value = false;
+        vm = vm?.number('mouthOpen') || null;
+      },
+    });
+    const onResize = () => r.resizeDrawingSurfaceToCanvas();
+    window.addEventListener('resize', onResize);
+
     let raf;
     let last = performance.now();
-    A.nextBlink = last + rnd(3000, 6000);
-
     const tick = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const t = now / 1000;
-      const { status: s, happy: glad, speech: sp } = live.current;
-      const calm = mq.matches;
+      const { status: s, speech: sp } = live.current;
       const k = Math.min(1, dt * 7);
-      const E = el.current;
-      // React can briefly clear callback refs while replacing the SVG between stages.
-      if (!E.head || !E.body || !E.mouth || !E.teeth || !E.browL || !E.browR || !E.eyeL || !E.eyeR || !E.pupL || !E.pupR) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
 
       if (s !== A.prev) { A.prev = s; A.nextNod = now + rnd(2500, 5500); }
 
-      // pose targets per status
-      let rot = 0, tx = 0, ty = 0, brow = 0, px = Math.sin(t * 0.7) * 0.8, py = 0, squint = 1;
-      if (s === 'listening') { rot = -5 + Math.sin(t * 0.5) * 0.8; brow = -4; }
-      else if (s === 'thinking') { rot = 4; px = 3.5; py = -3; brow = -2; }
-      else if (s === 'speaking') { rot = Math.sin(t * 2.1) * 1.6; ty = Math.sin(t * 5.2) * 1.2; }
-      else { rot = Math.sin(t * 0.6) * 1.2; tx = Math.sin(t * 0.4); }
-      if (glad && s !== 'speaking') brow = -2;
+      // head pose per status, applied to the wrapper
+      let rot = 0, tx = 0, ty = 0;
+      if (s === 'listening') rot = -2 + Math.sin(t * 0.5) * 0.5;
+      else if (s === 'thinking') rot = 2;
+      else if (s === 'speaking') { rot = Math.sin(t * 2.1) * 0.8; ty = Math.sin(t * 5.2) * 0.8; }
+      else { rot = Math.sin(t * 0.6) * 0.6; tx = Math.sin(t * 0.4) * 0.6; }
       if (s === 'listening' && !A.g && now > A.nextNod) {
         A.g = { type: 'nod', start: now, dur: 700, amp: 0.5 };
         A.nextNod = now + rnd(4000, 7000);
       }
 
-      // gesture envelope
-      let laughing = false;
-      let lp = 0;
+      let target = 0;
       if (A.g) {
         const p = (now - A.g.start) / A.g.dur;
         if (p >= 1) A.g = null;
-        else if (A.g.type === 'nod') ty += Math.abs(Math.sin(p * Math.PI * 2)) * 6 * (A.g.amp || 1);
-        else if (A.g.type === 'shake') {
-          rot += Math.sin(p * Math.PI * 4) * (1 - p * 0.3) * 9;
-          tx += Math.sin(p * Math.PI * 4) * 3;
-        } else if (A.g.type === 'laugh') {
-          laughing = true; lp = p; squint = 0.45; brow = -3;
-          ty += -Math.abs(Math.sin(p * Math.PI * 7)) * 3;
-          rot += Math.sin(p * Math.PI * 5) * 2.5;
-        }
+        else if (A.g.type === 'nod') ty += Math.abs(Math.sin(p * Math.PI * 2)) * 5 * (A.g.amp || 1);
+        else if (A.g.type === 'shake') { rot += Math.sin(p * Math.PI * 4) * (1 - p * 0.3) * 4; tx += Math.sin(p * Math.PI * 4) * 3; }
+        else if (A.g.type === 'laugh') { ty -= Math.abs(Math.sin(p * Math.PI * 7)) * 3; target = Math.floor(p * 12) % 2 ? 35 : 80; }
       }
-      // prefers-reduced-motion: blink + lips only
-      if (calm) { rot = 0; tx = 0; ty = 0; brow = 0; px = 0; py = 0; }
+      if (s === 'speaking' && sp) target = OPEN[mouthLevel(A, sp, now)];
+
+      // ease the mouth; the blend state in the file maps 0-100 straight to the jaw pose
+      A.open += (target - A.open) * Math.min(1, dt * 18);
+      if (vm) vm.value = A.open;
+
+      if (mq.matches) { rot = 0; tx = 0; ty = 0; } // prefers-reduced-motion: lips only
       A.rot += (rot - A.rot) * k; A.tx += (tx - A.tx) * k; A.ty += (ty - A.ty) * k;
-      A.brow += (brow - A.brow) * k; A.px += (px - A.px) * k; A.py += (py - A.py) * k;
-
-      // blink every 3-6 s
-      if (A.blinkAt < 0 && now > A.nextBlink) A.blinkAt = now;
-      let open = squint;
-      if (A.blinkAt >= 0) {
-        const p = (now - A.blinkAt) / 160;
-        if (p >= 1) { A.blinkAt = -1; A.nextBlink = now + rnd(3000, 6000); }
-        else open = squint * (1 - 0.92 * Math.sin(p * Math.PI));
-      }
-
-      // mouth
-      let shape;
-      if (laughing) shape = Math.floor(lp * 12) % 2 ? 'smile' : 'laugh';
-      else if (s === 'speaking') shape = LEVELS[mouthLevel(A, sp, now)];
-      else shape = glad ? 'smile' : 'closed';
-      if (shape !== A.shape) {
-        A.shape = shape;
-        const m = MOUTH[shape];
-        E.mouth.setAttribute('d', m.d);
-        E.mouth.setAttribute('fill', m.fill);
-        E.teeth.setAttribute('d', m.t);
-      }
-
-      const f = (n) => n.toFixed(2);
-      E.head.setAttribute('transform', `translate(${f(A.tx)} ${f(A.ty)}) rotate(${f(A.rot)} 100 190)`);
-      E.body.setAttribute('transform', `translate(100 240) scale(1 ${(1 + (calm ? 0 : Math.sin(t * 1.6) * 0.008)).toFixed(4)}) translate(-100 -240)`);
-      E.browL.setAttribute('transform', `translate(0 ${f(A.brow)})`);
-      E.browR.setAttribute('transform', `translate(0 ${f(A.brow * (s === 'thinking' ? 2 : 1))})`);
-      E.eyeL.setAttribute('transform', `translate(79 100) scale(1 ${open.toFixed(3)}) translate(-79 -100)`);
-      E.eyeR.setAttribute('transform', `translate(121 100) scale(1 ${open.toFixed(3)}) translate(-121 -100)`);
-      E.pupL.setAttribute('transform', `translate(${f(A.px)} ${f(A.py)})`);
-      E.pupR.setAttribute('transform', `translate(${f(A.px)} ${f(A.py)})`);
+      if (wrap.current) wrap.current.style.transform = `translate(${A.tx.toFixed(2)}px, ${A.ty.toFixed(2)}px) rotate(${A.rot.toFixed(2)}deg)`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+      r.cleanup();
+    };
   }, []);
 
-  const ink = '#1d1a19';
-  const skin = '#c98d62';
   return (
     <div className="avatar" aria-hidden="true">
-      <svg viewBox="0 0 200 240" height="100%">
-        <g ref={ref('head')}>
-          <rect x="85" y="140" width="30" height="55" rx="12" fill="#b47a52" />
-          <ellipse cx="48" cy="108" rx="7" ry="11" fill={skin} />
-          <ellipse cx="152" cy="108" rx="7" ry="11" fill={skin} />
-          <ellipse cx="100" cy="104" rx="52" ry="62" fill={skin} />
-          <path d="M46 100 Q38 36 100 32 Q162 36 154 100 Q150 70 128 62 Q100 54 76 64 Q52 72 46 100 Z" fill={ink} />
-          <circle cx="70" cy="128" r="8" fill="#e0866a" opacity="0.25" />
-          <circle cx="130" cy="128" r="8" fill="#e0866a" opacity="0.25" />
-          <path ref={ref('browL')} d="M64 84 Q78 77 92 83" stroke={ink} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-          <path ref={ref('browR')} d="M108 83 Q122 77 136 84" stroke={ink} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-          {[['eyeL', 'pupL', 79], ['eyeR', 'pupR', 121]].map(([e, p, cx]) => (
-            <g key={e} ref={ref(e)}>
-              <ellipse cx={cx} cy="100" rx="10" ry="7" fill="#fff" />
-              <g ref={ref(p)}>
-                <circle cx={cx} cy="100" r="5" fill="#2a1a12" />
-                <circle cx={cx + 2} cy="98" r="1.6" fill="#fff" />
-              </g>
-              <path d={`M${cx - 11} 99 Q${cx} 90 ${cx + 11} 99`} stroke="#2a1a12" strokeWidth="2" fill="none" strokeLinecap="round" />
-            </g>
-          ))}
-          <path d="M100 106 L96 123 Q100 127 104 123" stroke="#a2683f" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <path ref={ref('mouth')} d={MOUTH.closed.d} fill="none" stroke="#7a3b2e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <path ref={ref('teeth')} d="" fill="#fff" />
-        </g>
-        <g ref={ref('body')}>
-          <path d="M20 240 Q22 196 70 184 L130 184 Q178 196 180 240 Z" fill="#2f7f72" />
-          <path d="M82 184 L100 208 L118 184 Z" fill="#f1e9dc" />
-        </g>
-      </svg>
+      <div ref={wrap} style={{ height: '100%', aspectRatio: '1', margin: '0 auto', transformOrigin: '50% 90%' }}>
+        <canvas ref={canvas} style={{ width: '100%', height: '100%', borderRadius: 12, display: 'block' }} />
+      </div>
     </div>
   );
 }

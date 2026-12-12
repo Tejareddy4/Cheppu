@@ -1,0 +1,50 @@
+"""Send the letter PDF over the Meta WhatsApp Cloud API as an approved template with a DOCUMENT header.
+
+Business-initiated messages must be templates, so free-form document messages would fail outside a 24h chat window.
+"""
+from pathlib import Path
+
+import httpx
+
+from app import config
+
+
+def enabled() -> bool:
+    return bool(config.WHATSAPP_TOKEN and config.WHATSAPP_PHONE_ID)
+
+
+def _to_e164(mobile: str) -> str:
+    digits = "".join(ch for ch in mobile if ch.isdigit())
+    return digits if len(digits) > 10 else "91" + digits  # Indian 10-digit mobile
+
+
+def send_letter(mobile: str, pdf: Path, title: str) -> None:
+    """Raises on failure; the caller records the status."""
+    base = f"https://graph.facebook.com/{config.GRAPH_VERSION}/{config.WHATSAPP_PHONE_ID}"
+    auth = {"Authorization": f"Bearer {config.WHATSAPP_TOKEN}"}
+    up = httpx.post(
+        f"{base}/media", headers=auth, timeout=30,
+        data={"messaging_product": "whatsapp", "type": "application/pdf"},
+        files={"file": ("cheppu-letter.pdf", pdf.read_bytes(), "application/pdf")},
+    )
+    up.raise_for_status()
+    media_id = up.json()["id"]
+    for to in filter(None, [mobile, config.WHATSAPP_OFFICE_TO]):
+        r = httpx.post(f"{base}/messages", headers=auth, timeout=30, json={
+            "messaging_product": "whatsapp", "to": _to_e164(to), "type": "template",
+            "template": {
+                "name": config.WHATSAPP_TEMPLATE, "language": {"code": config.WHATSAPP_TEMPLATE_LANG},
+                "components": [
+                    {"type": "header", "parameters": [{"type": "document", "document": {"id": media_id, "filename": "cheppu-letter.pdf"}}]},
+                    {"type": "body", "parameters": [{"type": "text", "text": title}]},
+                ],
+            },
+        })
+        if r.status_code >= 400:
+            raise RuntimeError(f"WhatsApp {r.status_code}: {r.text[:300]}")
+
+
+if __name__ == "__main__":
+    assert _to_e164("98480 12345") == "919848012345"
+    assert _to_e164("+91 98480 12345") == "919848012345"
+    print("ok")

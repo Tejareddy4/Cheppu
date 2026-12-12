@@ -3,9 +3,9 @@ import base64
 import json
 import re
 
-import httpx
 
 from app import config
+from app.services import http
 from app.services.i18n import LANGS
 
 URL = "https://api.sarvam.ai/speech-to-text"
@@ -15,7 +15,8 @@ _PROMPT = (
     "{context}Transcribe this speech exactly, word for word, in the script of the language spoken (Telugu in Telugu script, Hindi in "
     "Devanagari, etc.; keep English words as spoken). Do not translate or summarise. If there is no clear speech, return an "
     "empty transcript. Also give the main language as one of: " + ", ".join(LANGS)
-    + '. Reply JSON: {"transcript": "...", "language_code": "te-IN"}'
+    + '. Also guess the speaker\'s age band from the voice: young (18-35), adult (36-59) or senior (60+).'
+    + ' Reply JSON: {"transcript": "...", "language_code": "te-IN", "age_band": "adult"}'
 )
 
 
@@ -32,7 +33,7 @@ def _context(question: str, lang: str | None) -> str:
     )
 
 
-def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None) -> tuple[str, str | None]:
+def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None) -> tuple[str, str | None, str | None]:
     from app.services.llm import gemini_generate
 
     mime = mime.split(";")[0].strip() or "audio/webm"  # browsers send "audio/webm;codecs=opus"
@@ -46,23 +47,23 @@ def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None
     text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
     m = re.search(r"\{.*\}", text, re.S)
     j = json.loads(m.group(0)) if m else {"transcript": text}
-    code = j.get("language_code")
-    return (j.get("transcript") or "").strip(), code if code in LANGS else None
+    code, age = j.get("language_code"), j.get("age_band")
+    return (j.get("transcript") or "").strip(), code if code in LANGS else None, age if age in ("young", "adult", "senior") else None
 
 
-def transcribe(audio: bytes, filename: str = "audio.webm", mime: str = "audio/webm", question: str = "", lang: str | None = None) -> tuple[str, str | None]:
-    """Returns (transcript, detected language code). question/lang bias recognition of short answers."""
+def transcribe(audio: bytes, filename: str = "audio.webm", mime: str = "audio/webm", question: str = "", lang: str | None = None) -> tuple[str, str | None, str | None]:
+    """Returns (transcript, detected language code, age band guess). question/lang bias recognition of short answers."""
     if config.SPEECH_PROVIDER == "gemini":
         return _gemini(audio, mime, question, lang)
     return _sarvam(audio, filename, mime)
 
 
-def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None]:
+def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None, str | None]:
     """language_code=unknown lets Sarvam detect any of its 11 languages."""
     err: Exception | None = None
     for _ in range(2):  # retry once
         try:
-            r = httpx.post(
+            r = http.post(
                 URL,
                 headers={"api-subscription-key": config.SARVAM_API_KEY},
                 files={"file": (filename, audio, mime)},
@@ -74,7 +75,7 @@ def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None]:
                 raise RuntimeError(f"Sarvam STT {r.status_code}: {r.text[:200]}")
             r.raise_for_status()
             j = r.json()
-            return (j.get("transcript") or "").strip(), j.get("language_code")
+            return (j.get("transcript") or "").strip(), j.get("language_code"), None
         except Exception as e:
             err = e
             if not config.sarvam_ok:

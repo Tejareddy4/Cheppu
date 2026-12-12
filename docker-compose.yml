@@ -7,7 +7,7 @@ services:
       - path: .env
         required: false
     ports:
-      - "8000:8000"
+      - "8741:8741"
     volumes:
       - cheppu-data:/data
 
@@ -15,9 +15,9 @@ services:
     profiles: ["dev"]
     build: ./frontend
     environment:
-      VITE_API_TARGET: http://app:8000
+      VITE_API_TARGET: http://app:8741
     ports:
-      - "5173:5173"
+      - "5741:5741"
     volumes:
       - ./frontend/src:/app/src
 

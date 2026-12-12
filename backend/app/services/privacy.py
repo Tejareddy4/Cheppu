@@ -7,10 +7,12 @@ _OTP = re.compile(r"(otp|ఓటీపీ|ఓటిపి|ఓ\.టి\.పి)\D{
 _IFSC = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
 
 
-def redact(text: str) -> str:
+def redact(text: str, keep_mobile: bool = False) -> str:
+    """keep_mobile: the user is answering the mobile-number question, so 10-digit numbers stay."""
     text = _OTP.sub("[OTP తొలగించబడింది]", text)
     text = _AADHAAR.sub("[నంబర్ తొలగించబడింది]", text)
-    text = _LONG_NUM.sub("[నంబర్ తొలగించబడింది]", text)
+    if not keep_mobile:
+        text = _LONG_NUM.sub("[నంబర్ తొలగించబడింది]", text)
     return _IFSC.sub("[IFSC తొలగించబడింది]", text)
 
 
@@ -19,4 +21,5 @@ if __name__ == "__main__":
     assert "445566" not in redact("OTP 445566")
     assert "12345678901" not in redact("account 12345678901")
     assert redact("సర్వే నంబర్ 123") == "సర్వే నంబర్ 123"
+    assert "9848012345" in redact("9848012345", keep_mobile=True)
     print("ok")

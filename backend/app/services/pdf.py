@@ -25,11 +25,32 @@ def render_html(letter: Letter) -> str:
     return _env.get_template("letter.html").render(letter=letter, t=labels, fonts=fonts)
 
 
+_rendered: dict[str, str] = {}  # session -> letter JSON last rendered. ponytail: per process; a restart renders once more.
+
+
+def ensure_pdf(session_id: str, letter: Letter) -> bool:
+    """Render only when the letter changed. Every reply at DONE lands here, and a Chromium render takes seconds.
+    True when it rendered (a new or changed letter)."""
+    key = letter.model_dump_json()
+    if _rendered.get(session_id) == key and (PDF_DIR / f"{session_id}.pdf").exists():
+        return False
+    make_pdf(session_id, letter)
+    if len(_rendered) > 2000:
+        _rendered.clear()
+    _rendered[session_id] = key
+    return True
+
+
 def make_pdf(session_id: str, letter: Letter) -> Path:
     from playwright.sync_api import sync_playwright
 
     PDF_DIR.mkdir(parents=True, exist_ok=True)
     out = PDF_DIR / f"{session_id}.pdf"
+    if letter.template_id:
+        from app.services import templates
+
+        out.write_bytes(templates.fill(letter.template_id, letter.values))
+        return out
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:

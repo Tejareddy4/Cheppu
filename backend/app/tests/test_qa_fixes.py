@@ -10,10 +10,10 @@ from app.services import llm, village_match
 def test_self_fill_requires_rule_evidence_and_no_relation():
     assert extractor.extract_all_rules("my mother has not got her pension", "pension_stopped", "en-IN")["extras"].get("self") is None
     assert extractor.extract_all_rules("I am not getting my pension", "pension_stopped", "en-IN")["extras"].get("self") == "1"
-    self_conv = Conv(id="self", request_type="pension_stopped", fields={"applicant_name": "Ramu"}, extras={"self": "1"})
+    self_conv = Conv(id="self", request_type="pension_stopped", fields={"mobile": "9000000000", "applicant_name": "Ramu"}, extras={"self": "1"})
     advance(self_conv)
     assert self_conv.fields["beneficiary_name"] == "Ramu"
-    relation_conv = Conv(id="relation", request_type="pension_stopped", fields={"applicant_name": "Ramu"}, extras={"self": "1", "relation_present": "1"})
+    relation_conv = Conv(id="relation", request_type="pension_stopped", fields={"mobile": "9000000000", "applicant_name": "Ramu"}, extras={"self": "1", "relation_present": "1"})
     advance(relation_conv)
     assert "beneficiary_name" not in relation_conv.fields
     assert relation_conv.current_field == "beneficiary_name"
@@ -52,7 +52,7 @@ def test_command_match_requires_standalone_command_phrase():
 def test_description_does_not_prefill_location_detail_or_second_type_description():
     ext = extractor.extract_all_rules("The water is not coming in our street", "water_or_streetlight_complaint", "en-IN")
     assert "location_detail" not in ext["fields"]
-    c = Conv(id="second", request_type="water_or_streetlight_complaint", fields={"applicant_name": "Ramu", "village": "X", "mandal": "Y", "district": "Z"})
+    c = Conv(id="second", request_type="water_or_streetlight_complaint", fields={"mobile": "9000000000", "applicant_name": "Ramu", "village": "X", "mandal": "Y", "district": "Z"})
     advance(c)
     assert c.current_field == "location_detail"  # must be asked explicitly
 
@@ -92,7 +92,7 @@ def test_llm_name_must_be_grounded_and_free_fields_keep_user_words(monkeypatch):
 
 def test_unlisted_summary_village_clears_old_implied_places():
     from app.graph.planner import _after_extract
-    c = Conv(id="summary-village", request_type="water_or_streetlight_complaint", current_field="village", fields={"applicant_name": "Ramu", "village": "Old", "mandal": "OldMandal", "district": "OldDistrict"})
+    c = Conv(id="summary-village", request_type="water_or_streetlight_complaint", current_field="village", fields={"mobile": "9000000000", "applicant_name": "Ramu", "village": "Old", "mandal": "OldMandal", "district": "OldDistrict"})
     _after_extract({"conv": c, "extraction": {"fields": {"village": "Unlisted"}, "extras": {}}, "extract_mode": "field"})
     assert "mandal" not in c.fields and "district" not in c.fields
     c.fields["village"] = c.candidates.pop("village")

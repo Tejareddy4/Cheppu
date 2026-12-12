@@ -25,3 +25,34 @@ def test_confirmer_interpretation():
 def test_rule_classifier():
     assert classify_rules("పెన్షన్ రావట్లేదు").types == ["pension_stopped"]
     assert classify_rules("ఉద్యోగం కావాలి").unsupported
+
+
+def test_pdf_renders_only_when_the_letter_changes(monkeypatch):
+    from app.config import PDF_DIR
+    from app.graph.state import Letter
+    from app.services import pdf
+
+    calls = []
+    monkeypatch.setattr(pdf, "make_pdf", lambda sid, letter: (calls.append(sid), PDF_DIR.mkdir(parents=True, exist_ok=True),
+                                                             (PDF_DIR / f"{sid}.pdf").write_bytes(b"%PDF")))
+    letter = Letter(date="1", from_lines=["a"], to="b", subject="s", body="x", enclosures=[], signer="a", readback="r")
+    assert pdf.ensure_pdf("cache-test", letter) and not pdf.ensure_pdf("cache-test", letter)
+    assert pdf.ensure_pdf("cache-test", letter.model_copy(update={"body": "y"}))
+    assert calls == ["cache-test", "cache-test"]
+
+
+def test_reply_comes_first_and_voice_follows(client, monkeypatch):
+    import threading
+
+    from app import config
+    from app.services import tts
+
+    gate = threading.Event()
+    monkeypatch.setattr(config, "speech_available", lambda: True)
+    monkeypatch.setattr(tts, "speak", lambda text, lang, age=None: gate.wait(5) and "QUJD")
+    r = client.post("/api/session", json={"lang": "en-IN", "speak": "later"}).json()
+    assert r["audio"] is None and r["audio_pending"] and r["reply"]  # text did not wait for the voice
+    gate.set()
+    assert client.get(f"/api/session/{r['session_id']}/speech").json() == {"audio": "QUJD", "audio_mime": "audio/wav"}
+    assert client.get("/api/session/nope/speech").status_code == 404
+    client.delete(f"/api/session/{r['session_id']}")

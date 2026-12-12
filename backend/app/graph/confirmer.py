@@ -1,4 +1,5 @@
 """Confirmer agent: interpret yes / no / change-request / numbered choice, in any supported language."""
+import difflib
 import re
 
 from app.graph.state import Conv, TurnState
@@ -31,6 +32,10 @@ def detect_field(text: str, conv: Conv) -> str | None:
     for key in _FIELD_ORDER:
         if key in keys and any(a.lower() in low for a in i18n.field_aliases(conv.lang, key)):
             return key
+    for key in keys:  # admin-uploaded forms: match the field's label in the user's language
+        label = i18n.field(conv.lang, conv.request_type, key)["label"].lower()
+        if len(label) > 2 and label in low:
+            return key
     return None
 
 
@@ -50,7 +55,13 @@ def interpret(text: str, conv: Conv) -> dict:
     if conv.step in ("SUMMARY", "REVIEW") and any(w.lower() in low for w in i18n.words(L, "change")):
         return {"intent": "change", "field": detect_field(t, conv)}
 
-    numbered_step = (conv.step in ("DESCRIBE", "CONFIRM_TYPE") and conv.fails >= 2) or (conv.step == "COLLECT" and conv.current_field in ("village", "mandal", "district") and conv.fails >= 2)
+    if conv.step == "MEMBER":  # a saved person's name, or "new person", said aloud
+        for i, ch in enumerate(choices, 1):
+            lab = ch["label"].lower()
+            if lab in low or any(difflib.SequenceMatcher(None, lab, x).ratio() >= .75 for x in [low, *toks]):
+                return {"intent": "choice", "choice": i, "value": ch["value"]}
+
+    numbered_step = conv.step == "MEMBER" or (conv.step in ("DESCRIBE", "CONFIRM_TYPE") and conv.fails >= 2) or (conv.step == "COLLECT" and conv.current_field in ("village", "mandal", "district") and conv.fails >= 2)
     if choices and numbered_step and len(toks) <= 3:
         nums = i18n.numbers(L)
         for x in toks:
