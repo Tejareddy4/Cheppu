@@ -9,10 +9,17 @@ import Icon from './Icon.jsx';
    (submissions, WhatsApp chats, calls) plus the knowledge base and exact counts. Questions can
    be spoken (the mic uses the same Sarvam speech-to-text as the rest of the app, with the
    browser's own as the fallback) or typed; the history stays in localStorage, and the window
-   keeps working with plain records when the AI is down. */
+   keeps working with plain records when the AI is down.
+
+   The button is draggable: pointer-capture drag with a small tap/drag threshold (a tap opens
+   the chat, a drag moves the button), the position is clamped to the viewport, kept across
+   page loads (localStorage), re-clamped on window resize, and the chat window opens beside
+   wherever the button was parked. */
 
 const KEY = 'adm-chat';
+const POS_KEY = 'adm-chat-pos';
 const LANG_KEY = 'dictate_lang'; // shared with the dictation bar: one language choice
+const FAB = 54; // the button's size, used to clamp and to place the window
 const SUGGESTIONS = [
   'How many requests came this week?',
   'Show the pending submissions',
@@ -20,16 +27,51 @@ const SUGGESTIONS = [
   'Any calls handed to the office?',
 ];
 
+const clamp = (p) => ({
+  x: Math.min(Math.max(p.x, 8), window.innerWidth - FAB - 8),
+  y: Math.min(Math.max(p.y, 8), window.innerHeight - FAB - 8),
+});
+
+const loadPos = () => {
+  try {
+    const p = JSON.parse(localStorage.getItem(POS_KEY));
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return clamp(p);
+  } catch { /* private mode */ }
+  return null; // null: the default spot, bottom right above the dictation bar
+};
+
+/** Where the window sits for a parked button: above it (below it when that does not fit),
+ *  aligned to the button's side of the screen, never off the viewport. */
+const panelStyle = (pos) => {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(420, vw - 24);
+  const h = Math.min(540, vh - 200);
+  const onRight = pos.x + FAB / 2 > vw / 2;
+  const left = Math.min(Math.max(8, onRight ? pos.x + FAB - w : pos.x), Math.max(8, vw - w - 8));
+  let top = pos.y - 10 - h;
+  if (top < 8) top = Math.min(pos.y + FAB + 10, Math.max(8, vh - h - 8));
+  return { left, top, right: 'auto', bottom: 'auto', maxHeight: Math.max(180, vh - top - 12) };
+};
+
 export default function AdminChat() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [lang, setLang] = useState(() => { try { return localStorage.getItem(LANG_KEY) || 'te-IN'; } catch { return 'te-IN'; } });
+  const [pos, setPos] = useState(loadPos);
+  const [dragging, setDragging] = useState(false);
   const endRef = useRef(null);
+  const drag = useRef(null);
+  const suppress = useRef(false); // a drag ends with a click event; that click must not open the chat
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(msgs.slice(-40))); } catch { /* private mode */ } }, [msgs]);
   useEffect(() => { if (open) endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs, open, busy]);
+  useEffect(() => { // a smaller window must not leave the button off screen
+    const on = () => setPos((p) => (p ? clamp(p) : p));
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
 
   const send = async (q) => {
     const question = (q ?? text).trim();
@@ -52,13 +94,53 @@ export default function AdminChat() {
     try { localStorage.setItem(LANG_KEY, code); } catch { /* private mode */ }
   };
 
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.currentTarget;
+    el.setPointerCapture?.(e.pointerId);
+    const rect = el.getBoundingClientRect();
+    const base = pos ?? { x: rect.left, y: rect.top };
+    drag.current = { startX: e.clientX, startY: e.clientY, base, moved: false };
+  };
+
+  const onPointerMove = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return; // still a tap, not a drag
+    d.moved = true;
+    setDragging(true);
+    setPos(clamp({ x: d.base.x + dx, y: d.base.y + dy }));
+  };
+
+  const onPointerUp = (e) => {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (!d || !d.moved) return;
+    const final = clamp({ x: d.base.x + (e.clientX - d.startX), y: d.base.y + (e.clientY - d.startY) });
+    setPos(final);
+    try { localStorage.setItem(POS_KEY, JSON.stringify(final)); } catch { /* private mode */ }
+    suppress.current = true;
+  };
+
+  const onClick = () => {
+    if (suppress.current) { suppress.current = false; return; }
+    setOpen(!open);
+  };
+
   return (
     <>
-      <button type="button" className="adm-chat-fab" aria-expanded={open} aria-label={open ? 'Close the office assistant' : 'Open the office assistant chat'} onClick={() => setOpen(!open)}>
+      <button type="button" className={`adm-chat-fab${dragging ? ' dragging' : ''}`} aria-expanded={open}
+        aria-label={open ? 'Close the office assistant' : 'Open the office assistant chat; drag to move it'}
+        title="Tap to chat, drag to move"
+        style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp} onClick={onClick}>
         <Icon name={open ? 'xmark' : 'chat'} size={26} weight={2.4} />
       </button>
       {open && (
-        <section className="adm-chat" aria-label="Office assistant">
+        <section className="adm-chat" style={pos ? panelStyle(pos) : undefined} aria-label="Office assistant">
           <header>
             <div>
               <b>Office assistant</b>
