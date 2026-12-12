@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import admin, agent, avatar, desk, letter, live, session, voice
+from app.api import admin, agent, avatar, desk, letter, live, session, voice, whatsapp_chat
 from app.services import ai, auth, templates
 
 logging.basicConfig(level=logging.INFO)
@@ -22,6 +22,7 @@ app.include_router(letter.router)
 app.include_router(agent.router)
 app.include_router(admin.router)
 app.include_router(desk.router)
+app.include_router(whatsapp_chat.router)
 ai.load()  # admin model/key overrides from the DB
 templates.load_all()  # admin-uploaded forms become voice request types
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()

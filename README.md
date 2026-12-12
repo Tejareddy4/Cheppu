@@ -109,6 +109,15 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 - **RAG.** Put official checklists and circulars as `.md`/`.txt` files in `backend/app/data/policies/`, then run `python scripts/ingest_docs.py` from `backend/`. It embeds them with Gemini (`gemini-embedding-001`, 768 dimensions) into Neon pgvector, along with each request type's office and document checklist. In Gemini Live, a question such as "which documents do I need?" calls the `cheppu_ask` tool. Cheppu answers only from those documents, then repeats the pending question.
 - **Phone line (Sarvam).** Full setup (agent prompt, tools, webhooks): [backend/phone-agent.md](backend/phone-agent.md). Short version: set `AGENT_TOKEN`, deploy the backend on HTTPS, and give the Sarvam voice agent two tools. `cheppu_turn` POSTs `{call_id, text, lang, caller}` to `/api/agent/turn`. `cheppu_ask` POSTs `{question, lang}` to `/api/agent/ask`. Both send header `X-Agent-Token`. The agent speaks each returned `say` text word for word, using the returned `pace`. The caller's number is offered as the WhatsApp number and confirmed by voice.
 
+### WhatsApp (Evolution API)
+
+Citizens can also chat with Cheppu on WhatsApp (text or voice notes) through a self-hosted [Evolution API](https://github.com/EvolutionAPI/evolution-api): a linked WhatsApp Web session, no Meta templates. It is unofficial, so use it for pilots; the number can be banned for bulk messaging.
+
+1. Set `EVOLUTION_API_URL=http://127.0.0.1:8090`, `EVOLUTION_API_KEY` (any long random string), `WHATSAPP_WEBHOOK_SECRET`, and `WHATSAPP_WEBHOOK_URL` (a public URL of this backend ending in `/api/whatsapp/webhook`; use a tunnel in dev, and `http://app:8741/api/whatsapp/webhook` when both run in this compose file).
+2. `docker compose --profile whatsapp up -d evolution`
+3. As an admin, `POST /api/whatsapp/connection/link` (Bearer token as for `/admin`). It creates the instance, registers the webhook and returns `qr` (base64 image) or `pairing_code`. Scan it in WhatsApp > Linked devices. `GET /api/whatsapp/connection` shows the state; `POST .../connection/logout` unlinks.
+4. Message the linked number. Replies with options are numbered ("1", "2" pick one); "restart" / "new" starts over. When Evolution is enabled, finished letters are also delivered through it instead of the Meta Cloud API.
+
 Gemini Live has no unlimited tier: limits are per project and model (see AI Studio). Use a paid key for real users.
 
 ## Front desk
