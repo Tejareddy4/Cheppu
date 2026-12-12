@@ -58,3 +58,17 @@ def test_assigning_an_officer_counts_as_acknowledged(admin):
     assert admin.put(f"/api/admin/submissions/{key}/case", json={"assignee": "Panchayat Secretary"}).status_code == 200
     r = admin.get(f"/api/track?mobile=9000066666&ref={store.ref(key)}").json()
     assert _stages(r)["acknowledged"]["done"] and r["office_ref"] is None
+
+
+def test_overview_shows_where_requests_stand_and_departments(admin):
+    key = "stages-stats:water_or_streetlight_complaint"
+    store.add_submission(key, "en-IN", "water_or_streetlight_complaint", "9000044444", {"description": "No water for a week"}, {}, "MPDO", "web")
+    before = {r["name"]: r["count"] for r in admin.get("/api/admin/stats?days=7").json()["stages"]}
+    admin.put(f"/api/admin/submissions/{key}/status", json={"status": "closed", "note": "Pipe repaired"})
+    admin.post("/api/track/fixed", json={"mobile": "9000044444", "ref": store.ref(key), "fixed": False})
+    s = admin.get("/api/admin/stats?days=7").json()
+    after = {r["name"]: r["count"] for r in s["stages"]}
+    assert after["Answered by the office"] == before["Answered by the office"] + 1
+    assert after["Citizen says not fixed"] == before["Citizen says not fixed"] + 1
+    assert after["Sent to the office"] == before["Sent to the office"]  # already counted when it arrived
+    assert any(d["count"] >= 1 for d in s["by_department"])

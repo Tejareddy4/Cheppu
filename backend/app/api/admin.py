@@ -747,6 +747,16 @@ def stats(days: int = 30, _: dict = Depends(auth.require_admin)):
         m["avg_ms"] = round(m.pop("ms") / m["calls"])
         m["cost"] = ai.cost(m["model"], m["tokens_in"], m["tokens_out"], prices)
     ai_day = Counter(time.strftime("%Y-%m-%d", time.gmtime(c[0])) for c in calls)
+    # Where requests really stand: sent is not acknowledged, and the office closing a case is not the citizen saying it is fixed.
+    cases_now = cases.view([r for r in store.list_submissions(None, limit=5000) if r["created_at"][:10] >= start])
+    stand = Counter()
+    for r in cases_now:
+        st = {x["key"]: x for x in cases.stages(r)}
+        stand["Sent to the office"] += 1
+        stand["Acknowledged by the office"] += st["acknowledged"]["done"]
+        stand["Answered by the office"] += st["office_done"]["done"]
+        stand["Citizen confirmed fixed"] += r.get("citizen_fixed") == "yes"
+        stand["Citizen says not fixed"] += r.get("citizen_fixed") == "no"
     costs = [m["cost"] for m in models.values() if m["cost"] is not None]
     return {
         "days": days,
@@ -762,6 +772,9 @@ def stats(days: int = 30, _: dict = Depends(auth.require_admin)):
         "by_lang": [{"name": k or "?", "count": n} for k, n in Counter(r[1] for r in subs).most_common()],
         "by_channel": [{"name": k or "web", "count": n} for k, n in Counter(r[3] for r in subs).most_common()],
         "whatsapp": [{"name": k, "count": n} for k, n in wa.most_common()],
+        "stages": [{"name": k, "count": stand[k]} for k in ("Sent to the office", "Acknowledged by the office", "Answered by the office",
+                                                           "Citizen confirmed fixed", "Citizen says not fixed")],
+        "by_department": [{"name": k, "count": n} for k, n in Counter(r["department_name"] for r in cases_now).most_common()],
         "household_sizes": [{"name": f"{k} {'person' if k == 1 else 'people'}", "count": n}
                             for k, n in sorted(Counter(n for _, n in members).items())],
         "ai_models": sorted(models.values(), key=lambda m: -m["calls"]),
