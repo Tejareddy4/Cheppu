@@ -479,3 +479,4 @@ button:not(:disabled):active, .done-action:active, .letter-preview:active { tran
   border: 0; border-radius: 999px; padding: 10px 16px; min-height: 40px; font: inherit; font-size: 14px; font-weight: 600;
   background: var(--tint-fill); color: #fff; box-shadow: var(--shadow-2); cursor: pointer; }
 .verify-chip:active { transform: scale(.97); }
+.orb-connecting { opacity: .85; }
