@@ -106,6 +106,33 @@ def test_application_status_by_caller_number_and_reference(client):
     assert r["state"] == "ANSWERED" and r["ref"] == ref
 
 
+def test_lookup_never_gives_a_status_without_the_token(client):
+    store.add_submission("phone-status-2:pension_stopped", "en-IN", "pension_stopped", "9123456781", {}, {}, "MPDO office", "phone")
+    body = {"question": "what is the status of my application", "caller_number": "9123456781", "lang": "en", "_authed": True}
+    r = tool(client, "lookup", body, headers={}).json()
+    assert r["state"] == "NO_ACCESS" and r["speech"] and "ref" not in r
+    assert tool(client, "lookup", body).json()["ref"] == store.ref("phone-status-2:pension_stopped")
+
+
+def test_questions_from_real_calls_are_answered_without_a_model(client, request, monkeypatch):
+    """Asked on the help line on 12 Dec 2026 and not answered."""
+    from app.services import phone_lookup, rag
+    monkeypatch.setattr(rag, "answer", lambda *a: pytest.fail("needed the slow knowledge base"))
+    mid = store.save_meeting("Gram Sabha", "Roads and water.", "2999-01-05", "10:00", [])
+    request.addfinalizer(lambda: store.delete_meeting(mid))
+
+    def ask(q):
+        return phone_lookup.search(q, "te-IN")
+
+    assert ask("నేను ఒక అప్లికేషన్ పెట్టా గానీ అది ఏమైంది?")["state"] == "NEED_STATUS"
+    assert ask("అప్లికేషన్ స్టేటస్ గురించి తెలుసుకోవాలనుకుంటున్నాను")["state"] == "NEED_STATUS"
+    assert ask("రేపు ఏదో మీటింగ్ ఉంది అన్నారు కదా, దాని స్టేటస్ ఏంటో చెప్పారా?")["source"] == "meetings"
+    assert ask("ఇన్కమ్ సర్టిఫికెట్ ఉంది కదా ఎక్కడ అప్లై చేయాలి?")["service"] == "income_certificate"
+    assert ask("ఆదాయం సర్టిఫికెట్ కి ఏ పత్రాలు కావాలి")["service"] == "income_certificate"
+    r = ask("పెన్షన్ అప్లై చేద్దాం అనుకుంటున్నాను. నాకు ఎలిజిబిలిటీ ఉందా లేదా?")
+    assert r["service"] == "pension_new" and "57" in r["speech"]
+
+
 def test_request_without_call_id_uses_the_caller_number(client):
     r = tool(client, "start_request", {"caller_number": "9988776655", "lang": "en"}).json()
     assert r["state"] == "COLLECT" and r["speech"]

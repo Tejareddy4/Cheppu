@@ -46,6 +46,10 @@ _SCHEMA = [
     # Citizens' free questions (redacted) and whether Cheppu could answer: the FAQ / gaps view in /admin Calls.
     "CREATE TABLE IF NOT EXISTS questions (at {real} NOT NULL, channel TEXT, lang TEXT, question TEXT NOT NULL, answered INTEGER NOT NULL)",
     "CREATE INDEX IF NOT EXISTS questions_at ON questions (at)",
+    "CREATE TABLE IF NOT EXISTS whatsapp_activity (id TEXT PRIMARY KEY, at {real} NOT NULL, peer_key TEXT NOT NULL, "
+    "phone_last4 TEXT NOT NULL, direction TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, error TEXT NOT NULL, message_key TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS whatsapp_activity_at ON whatsapp_activity (at)",
+    "CREATE INDEX IF NOT EXISTS whatsapp_activity_peer ON whatsapp_activity (peer_key)",
     "CREATE TABLE IF NOT EXISTS desk_resolutions (id TEXT PRIMARY KEY, by_email TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL, "
     "candidates TEXT, status TEXT NOT NULL, expires {real} NOT NULL, confirm_key TEXT, result TEXT)",
     # What people want to know from government: notifications, orders (G.O.s), eligibility, grievance routes, guides.
@@ -191,6 +195,8 @@ def delete(sid: str, submissions: bool = False) -> None:
     if submissions:
         _run("DELETE FROM submissions WHERE session_id LIKE ?", (sid + ":%",))
         _run("DELETE FROM case_events WHERE submission_key LIKE ?", (sid + ":%",))
+        if sid.startswith("wa_"):
+            _run("DELETE FROM whatsapp_activity WHERE peer_key=?", (sid[3:],))
     for p in PDF_DIR.glob(f"{sid}*.pdf"):
         p.unlink(missing_ok=True)
 
@@ -216,6 +222,32 @@ def set_submission_member(key: str, member_id: str) -> None:
 
 def set_whatsapp(sid: str, status: str, error: str | None = None) -> None:
     _run("UPDATE submissions SET whatsapp_status=?, whatsapp_error=? WHERE session_id=?", (status, error, sid))
+
+
+def add_whatsapp_activity(event_id: str, peer_key: str, last4: str, direction: str, body: str, status: str, error: str, message_key: str) -> None:
+    _run("INSERT INTO whatsapp_activity (id, at, peer_key, phone_last4, direction, body, status, error, message_key) VALUES (?,?,?,?,?,?,?,?,?)",
+         (event_id, time.time(), peer_key, last4, direction, body, status, error, message_key))
+
+
+def update_whatsapp_activity(event_id: str, status: str, error: str, body: str | None = None) -> None:
+    _run("UPDATE whatsapp_activity SET status=?, error=?, body=COALESCE(?, body) WHERE id=?", (status, error, body, event_id))
+
+
+def whatsapp_activity(limit: int = 25, offset: int = 0, status: str = "", direction: str = "") -> dict:
+    limit, offset = min(100, max(1, limit)), max(0, offset)
+    conditions, args = [], []
+    for field, value in (("status", status), ("direction", direction)):
+        if value:
+            conditions.append(f"{field}=?")
+            args.append(value)
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+    total = _run("SELECT count(*) FROM whatsapp_activity" + where, tuple(args), fetch=True)[0][0]
+    rows = _run("SELECT id, at, phone_last4, direction, body, status, error FROM whatsapp_activity" + where + " ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",
+                (*args, limit, offset), fetch=True)
+    items = [dict(zip(("id", "at", "phone", "direction", "body", "status", "error"), row)) for row in rows]
+    for item in items:
+        item["phone"] = "******" + item["phone"] if item["phone"] else "Unknown"
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 _SUB_COLS = ("id", "created_at", "lang", "request_type", "mobile", "member_id", "office", "channel", "whatsapp_status", "whatsapp_error",
