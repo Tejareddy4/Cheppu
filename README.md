@@ -265,7 +265,7 @@ The language chosen at the start is used for the conversation and letter. It is 
 - A copy of each website, kiosk, help line and campaign conversation is kept for the office, with phone and ID numbers taken out. It stays after a kiosk reset. Names and other details said aloud can still be in it.
 - For each visit with a confirmed mobile number, Cheppu also keeps which form the person came for, the answers to the eligibility questions, and why they could not finish. People are asked whether they want to be told when they can apply.
 - "Delete my data" removes the conversation copy, the visit record and the submissions of that session.
-- With `DATA_KEY` set, answers, letters, saved details and conversations are encrypted in the database. Names and mobile numbers stay readable, because rows are found by them. Rows saved earlier are encrypted the next time they are saved. If the key is lost, the encrypted rows cannot be recovered.
+- With `DATA_KEY` set, answers, letters, saved details and conversations are encrypted in the database. Names and mobile numbers stay readable, because rows are found by them. Rows saved earlier are encrypted the next time they are saved. If the key is lost, the encrypted rows cannot be recovered. The admin chat assistant keeps its own search copy of each request (name, mobile, village, mandal, status), which is not encrypted. A deleted request leaves that copy at the assistant's next sync.
 - When WhatsApp cannot deliver the PDF, a text with a signed link to the letter is sent instead. The link works for 7 days, for anyone who has it.
 - Gemini's free tier may use submitted data for model training. Use a paid API key before real people use the service.
 
