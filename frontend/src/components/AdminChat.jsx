@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, json } from '../Admin.jsx';
 import { LANGS } from '../languages.js';
-import { MicButton } from '../voice.jsx';
+import { MicButton, hush, speak } from '../voice.jsx';
 import Icon from './Icon.jsx';
 
 /* The office assistant: a round button on every admin page that opens a small chat window.
@@ -18,6 +18,7 @@ import Icon from './Icon.jsx';
 
 const KEY = 'adm-chat';
 const POS_KEY = 'adm-chat-pos';
+const VOICE_KEY = 'adm-chat-voice'; // '0' mutes the assistant: answers stay silent
 const LANG_KEY = 'dictate_lang'; // shared with the dictation bar: one language choice
 const FAB = 54; // the button's size, used to clamp and to place the window
 const SUGGESTIONS = [
@@ -31,6 +32,27 @@ const clamp = (p) => ({
   x: Math.min(Math.max(p.x, 8), window.innerWidth - FAB - 8),
   y: Math.min(Math.max(p.y, 8), window.innerHeight - FAB - 8),
 });
+
+/** The small speaker on each reply: tap to hear it again, tap again to stop. */
+function Hear({ text, lang }) {
+  const [on, setOn] = useState(false);
+  const live = useRef(true);
+  const mine = useRef(false);
+  useEffect(() => { live.current = true; return () => { live.current = false; if (mine.current) hush(); }; }, []);
+  const tap = async () => {
+    if (on) { hush(); return; }
+    setOn(true); mine.current = true;
+    await speak(text, lang);
+    mine.current = false;
+    if (live.current) setOn(false);
+  };
+  return (
+    <button type="button" className={`adm-chat-hear${on ? ' on' : ''}`} onClick={tap}
+      aria-label={on ? 'Stop reading' : 'Read this answer aloud'} title={on ? 'Stop reading' : 'Read aloud'}>
+      <Icon name={on ? 'xmark' : 'speaker'} size={15} />
+    </button>
+  );
+}
 
 const loadPos = () => {
   try {
@@ -59,6 +81,7 @@ export default function AdminChat() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [lang, setLang] = useState(() => { try { return localStorage.getItem(LANG_KEY) || 'te-IN'; } catch { return 'te-IN'; } });
+  const [voice, setVoice] = useState(() => { try { return localStorage.getItem(VOICE_KEY) !== '0'; } catch { return true; } });
   const [pos, setPos] = useState(loadPos);
   const [dragging, setDragging] = useState(false);
   const endRef = useRef(null);
@@ -67,6 +90,7 @@ export default function AdminChat() {
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(msgs.slice(-40))); } catch { /* private mode */ } }, [msgs]);
   useEffect(() => { if (open) endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs, open, busy]);
+  useEffect(() => { if (!open) hush(); }, [open]); // closing the window also stops the reading
   useEffect(() => { // a smaller window must not leave the button off screen
     const on = () => setPos((p) => (p ? clamp(p) : p));
     window.addEventListener('resize', on);
@@ -82,6 +106,7 @@ export default function AdminChat() {
     try {
       const r = await api('/chat', json('POST', { question }));
       setMsgs((m) => [...m, { role: 'bot', text: r.answer, records: r.records }]);
+      if (voice) speak(String(r.answer).slice(0, 1500), lang).catch(() => {}); // the answer is read aloud, in the selected language
     } catch (e) {
       setMsgs((m) => [...m, { role: 'bot', text: e.message, error: true }]);
     } finally {
@@ -92,6 +117,12 @@ export default function AdminChat() {
   const pickLang = (code) => {
     setLang(code);
     try { localStorage.setItem(LANG_KEY, code); } catch { /* private mode */ }
+  };
+
+  const pickVoice = (on) => { // off also stops whatever is being read right now
+    setVoice(on);
+    if (!on) hush();
+    try { localStorage.setItem(VOICE_KEY, on ? '1' : '0'); } catch { /* private mode */ }
   };
 
   const onPointerDown = (e) => {
@@ -146,7 +177,14 @@ export default function AdminChat() {
               <b>Office assistant</b>
               <small>Answers from this office&rsquo;s records — submissions, WhatsApp chats and calls</small>
             </div>
-            <button type="button" aria-label="Close chat" onClick={() => setOpen(false)}><Icon name="xmark" size={18} /></button>
+            <span className="adm-chat-hbtns">
+              <button type="button" className={`adm-chat-voice${voice ? '' : ' off'}`} aria-pressed={voice}
+                title={voice ? 'Answers are read aloud — tap to mute' : 'Answers are muted — tap to read them aloud'}
+                onClick={() => pickVoice(!voice)}>
+                <Icon name="speaker" size={18} />
+              </button>
+              <button type="button" aria-label="Close chat" onClick={() => setOpen(false)}><Icon name="xmark" size={18} /></button>
+            </span>
           </header>
           <div className="adm-chat-log">
             {!msgs.length && !busy && SUGGESTIONS.map((s) => (
@@ -154,6 +192,7 @@ export default function AdminChat() {
             ))}
             {msgs.map((m, i) => (
               <div key={i} className={`adm-chat-msg ${m.role}${m.error ? ' error' : ''}`}>
+                {m.role === 'bot' && !m.error && <Hear text={m.text} lang={lang} />}
                 {m.text}
                 {!!m.records && <small>{m.records} record{m.records === 1 ? '' : 's'} matched</small>}
               </div>
