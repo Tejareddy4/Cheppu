@@ -103,6 +103,7 @@ def update_template(tid: str, body: TemplateIn, _: dict = Depends(auth.require_a
     templates.unregister(tid)
     if body.active:
         templates.register(tid, data)
+        rag.sync_later()
     return _summary(store.get_template(tid))
 
 
@@ -422,26 +423,8 @@ class MeetingIn(BaseModel):
     agenda: list[AgendaItemIn] = []
 
 
-def _pretty(value: str, fmt: str, out: str) -> str:
-    try:
-        return datetime.strptime(value, fmt).strftime(out).lstrip("0")
-    except ValueError:
-        return value
-
-
 def _meeting_doc(m: dict) -> str:
-    """The meeting as one knowledge-base document, so citizens can ask about it by voice."""
-    lines = ["MEETING NOTICE", f"Name: {m['name']}",
-             f"Date: {_pretty(m['date'], '%Y-%m-%d', '%d %B %Y')}",
-             f"Time: {_pretty(m['time'], '%H:%M', '%I:%M %p')}"]
-    if m.get("description"):
-        lines.append(f"Description: {m['description']}")
-    items = [(i.get("name", "").strip(), i.get("description", "").strip()) for i in m.get("agenda", [])]
-    items = [(n, d) for n, d in items if n or d]
-    if items:
-        lines.append("Agenda:")
-        lines += [f"{k}. {n}" + (f" — {d}" if d else "") for k, (n, d) in enumerate(items, 1)]
-    return "\n".join(lines)
+    return rag.meeting_doc(m)
 
 
 def _kb_ready() -> bool:
@@ -461,13 +444,14 @@ def _meeting_fields(body: MeetingIn) -> tuple[str, str, str, list[dict]]:
 
 
 def _index_meeting(m: dict, old_name: str | None = None) -> str:
-    """(Re-)index the meeting notice; when the name changed, the old document is dropped."""
-    if old_name and old_name != m["name"] and store.PG:
-        store.kb_delete(f"Meeting: {old_name}")
+    """Use the stable meeting ID so duplicate titles and renamed meetings never share a document."""
+    if store.PG:
+        for name in {m["name"], old_name} - {None}:
+            store.kb_delete(f"Meeting: {name}")  # legacy documents were keyed by title
     if not _kb_ready():
         return "not indexed: the knowledge base needs a Neon database and a Gemini key"
     try:
-        source = f"Meeting: {m['name']}"
+        source = f"Meeting: {m['id']}"
         return f"indexed into the knowledge base ({rag.ingest(source, _meeting_doc(m))} pieces)"
     except Exception as e:
         log.warning("meeting %s not indexed: %s", m["name"], e)
@@ -504,17 +488,9 @@ def meeting_remove(mid: str, _: dict = Depends(auth.require_admin)):
     if not m:
         raise HTTPException(404, "meeting not found")
     store.delete_meeting(mid)
-    if _kb_ready():
-        source = f"Meeting: {m['name']}"
-        # Two meetings with the same name share one knowledge-base document; the survivor is re-indexed.
-        twin = next((x for x in store.list_meetings() if x["name"] == m["name"]), None)
-        if twin:
-            try:
-                rag.ingest(source, _meeting_doc(twin))
-            except Exception as e:
-                log.warning("meeting %s not re-indexed: %s", m["name"], e)
-        else:
-            store.kb_delete(source)
+    if store.PG:
+        store.kb_delete(f"Meeting: {mid}")
+        store.kb_delete(f"Meeting: {m['name']}")
     return {"deleted": True}
 
 

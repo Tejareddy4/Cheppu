@@ -1,4 +1,4 @@
-"""Send the letter PDF over the Meta WhatsApp Cloud API as an approved template with a DOCUMENT header.
+"""WhatsApp copy and Meta letter delivery using a configured approved template with a DOCUMENT header.
 
 Business-initiated messages must be templates, so free-form document messages would fail outside a 24h chat window.
 """
@@ -7,6 +7,19 @@ from pathlib import Path
 import httpx
 
 from app import config
+from app.services import i18n
+
+
+def chat_message(reply: str, choices: list[dict] | None = None, lang: str = i18n.DEFAULT) -> str:
+    """WhatsApp-native formatting; the conversation engine keeps owning the words and choices."""
+    parts = ["*Cheppu*", reply.strip()]
+    if choices:
+        parts += ["\n".join(f"{n}. {c['label']}" for n, c in enumerate(choices, 1)), i18n.ui(lang, "wa_choices")]
+    return "\n\n".join(parts)
+
+
+def document_caption(title: str, lang: str) -> str:
+    return f"*Cheppu* · 📄\n\n{title}\n\n{i18n.ui(lang, 'wa_document')}"
 
 
 def enabled() -> bool:
@@ -41,7 +54,7 @@ def send_letter(mobile: str, pdf: Path, title: str) -> None:
             },
         })
         if r.status_code >= 400:
-            raise RuntimeError(f"WhatsApp {r.status_code}: {r.text[:300]}")
+            raise RuntimeError(f"WhatsApp {r.status_code}")
 
 
 if __name__ == "__main__":

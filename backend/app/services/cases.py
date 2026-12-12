@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 
 from app import config
-from app.services import evolution, i18n, store
+from app.services import evolution, i18n, store, whatsapp
 
 log = logging.getLogger("cheppu.cases")
 PRIORITIES = ("normal", "urgent")
@@ -190,7 +190,7 @@ def status_message(row: dict) -> str:
     lines = [i18n.ui(lang, "case_update", ref=row["ref"], title=name, status=i18n.ui(lang, f"case_{row['status']}"))]
     if row["status"] == "rejected" and row["reason"]:
         lines.append(i18n.ui(lang, f"reason_{row['reason']}"))
-    return "\n".join([*lines, *([row["status_note"]] if row["status_note"] else [])])
+    return whatsapp.chat_message("\n\n".join([*lines, *([row["status_note"]] if row["status_note"] else [])]), lang=lang)
 
 
 def _send(mobile: str, text: str) -> None:

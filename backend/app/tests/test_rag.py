@@ -44,6 +44,7 @@ def kb(monkeypatch):
             (3, "order", "G.O. 1187 gives 50,000 rupees for a house"), (4, "te", "పింఛను కోసం ఆధార్ కార్డు తీసుకురండి।")]
     monkeypatch.setattr(store, "kb_fingerprint", lambda: object())
     monkeypatch.setattr(store, "kb_all", lambda: rows)
+    monkeypatch.setattr(rag, "public_sources", lambda: {})
     monkeypatch.setattr(rag, "embed", lambda *_: [0.0])
     monkeypatch.setattr(config, "GEMINI_API_KEY", "test")
     monkeypatch.setattr(config, "USE_LLM", True)
@@ -99,3 +100,76 @@ def test_new_cutting_rules_index_again_but_a_removed_document_stays_removed(monk
     done.clear()
     assert rag.reindex_all()["failed"] == []
     assert sorted(done) == [("kept", "a"), ("new", "c"), ("removed", "b"), ("upload", "text of upload")]
+
+
+def test_published_forms_answer_without_embedding_credentials(monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(config, "USE_LLM", True)
+    monkeypatch.setattr(store, "list_templates", lambda active_only=False: [
+        {"id": "form1", "title": "Orchard registration", "active": True,
+         "data": {"office": "Agriculture office", "documents": ["Land record"], "fields": []}},
+    ] if active_only else [])
+    monkeypatch.setattr(rag, "embed", lambda *_: pytest.fail("No embedding credentials: do not call the provider"))
+    prompts = []
+    monkeypatch.setattr(rag, "json_call", lambda system, *_, **__: prompts.append(system) or rag.Answer(answer="Bring your land record."))
+    assert rag.answer("Orchard registration documents", "en-IN") == "Bring your land record."
+    assert "Land record" in prompts[0]
+
+
+def test_current_public_records_replace_stale_vectors_and_include_meeting_status(monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "test")
+    monkeypatch.setattr(rag, "embed", lambda *_: [0.0])
+    monkeypatch.setattr(store, "kb_fingerprint", lambda: "unchanged")
+    old = [(1, "Notice: live", "Orchard grant closes in May"), (2, "Notice: deleted", "Orchard grant closes in June")]
+    monkeypatch.setattr(store, "kb_all", lambda: old)
+    monkeypatch.setattr(store, "search_chunks", lambda *_: [(*row, 0.9) for row in old])
+    notice = {"id": "live", "kind": "notification", "title": "Orchard grant", "date": "2026-01-01", "body": "Applications close in July."}
+    monkeypatch.setattr(store, "list_notices", lambda: [notice])
+    monkeypatch.setattr(store, "list_meetings", lambda: [
+        {"id": "old", "name": "Orchard meeting", "date": "2001-01-01", "time": "10:00", "description": "Archive", "agenda": []},
+        {"id": "new", "name": "Orchard meeting", "date": "2099-01-01", "time": "10:00", "description": "New meeting", "agenda": []},
+    ])
+    hits = rag.search("Orchard grant")
+    assert any("July" in h["text"] for h in hits)
+    assert all("May" not in h["text"] and "June" not in h["text"] for h in hits)
+    assert all(h["source"] != "Notice: deleted" for h in hits)
+    notice["body"] = "Applications close in August."
+    assert any("August" in h["text"] for h in rag.search("Orchard grant"))
+    docs = rag.builtin_sources()
+    meetings = [text for source, text in docs.items() if source.startswith("Meeting:")]
+    assert len(meetings) == 2
+    assert any("Past meeting" in text for text in meetings)
+    assert any("Upcoming meeting" in text for text in meetings)
+
+
+def test_blank_model_answer_uses_localized_handoff(kb, monkeypatch):
+    kb({1: 0.8})
+    monkeypatch.setattr(rag, "json_call", lambda *_, **__: rag.Answer(answer=" \n "))
+    assert rag.answer("old age pension", "te-IN") == i18n.ui("te-IN", "rag_unknown")
+
+
+def test_unpublished_forms_and_deleted_records_cannot_survive_in_vectors(monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "test")
+    monkeypatch.setattr(rag, "embed", lambda *_: [0.0])
+    monkeypatch.setattr(store, "list_templates", lambda active_only=False: [] if active_only else [
+        {"id": "draft", "title": "Secret draft grant", "active": False, "data": {}},
+    ])
+    stale = [(50, "Form: draft", "Secret draft grant"), (51, "checklist:tpl_draft", "Secret draft grant")]
+    monkeypatch.setattr(store, "kb_all", lambda: stale)
+    monkeypatch.setattr(store, "kb_fingerprint", lambda: "stale-draft")
+    monkeypatch.setattr(store, "search_chunks", lambda *_: [(*row, 0.99) for row in stale])
+    assert not any("Secret draft" in h["text"] for h in rag.search("Secret draft grant"))
+
+
+def test_meeting_index_uses_stable_id_and_current_public_document(monkeypatch):
+    from app.api import admin
+
+    saved, removed = [], []
+    monkeypatch.setattr(admin, "_kb_ready", lambda: True)
+    monkeypatch.setattr(store, "PG", True)
+    monkeypatch.setattr(store, "kb_delete", removed.append)
+    monkeypatch.setattr(rag, "ingest", lambda source, text: saved.append((source, text)) or 1)
+    m = {"id": "abc", "name": "Gram Sabha", "date": "2099-01-01", "time": "10:00", "description": "Water review", "agenda": []}
+    admin._index_meeting(m, old_name="Old title")
+    assert saved == [("Meeting: abc", rag.meeting_doc(m))]
+    assert set(removed) == {"Meeting: Gram Sabha", "Meeting: Old title"}

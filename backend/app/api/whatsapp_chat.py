@@ -12,12 +12,13 @@ from pydantic import BaseModel
 from app import config
 from app.api.session import load_conv, turn
 from app.graph.state import Conv
-from app.services import auth, evolution, i18n, stt, store
+from app.services import auth, evolution, i18n, stt, store, whatsapp
 from app.services.privacy import redact
 
 log = logging.getLogger("cheppu.whatsapp")
 router = APIRouter(prefix="/api/whatsapp")
 RESTART = {"restart", "new", "కొత్త"}
+HELP = {"help", "menu", "సహాయం", "मदद"}
 
 # ponytail: in-memory per process (one container); a restart may replay one message. Persist ids if that ever matters.
 _seen: OrderedDict[str, None] = OrderedDict()
@@ -44,14 +45,13 @@ async def webhook(request: Request, background: BackgroundTasks, x_cheppu_webhoo
         payload = await request.json()
     except ValueError:
         raise HTTPException(400, "expected a JSON body") from None
-    msg = evolution.parse_inbound(payload) if isinstance(payload, dict) else None
-    if msg and _fresh(msg.message_id):
-        background.add_task(handle, msg)
+    if isinstance(payload, dict):
+        batch = payload.get("data")
+        for data in batch if isinstance(batch, list) else [batch]:
+            msg = evolution.parse_inbound({**payload, "data": data})
+            if msg and msg.message_id and _fresh(f"{msg.phone}:{msg.message_id}"):
+                background.add_task(handle, msg)
     return {"ok": True}
-
-
-def _numbered(reply: str, choices: list[dict]) -> str:
-    return reply + "\n\n" + "\n".join(f"{i}. {c['label']}" for i, c in enumerate(choices, 1)) if choices else reply
 
 
 def handle(msg: evolution.Inbound) -> None:
@@ -61,11 +61,21 @@ def handle(msg: evolution.Inbound) -> None:
             _handle(msg, sid)
         except Exception as e:  # never log the number or the text
             log.warning("whatsapp turn failed for %s: %s", sid, type(e).__name__)
+            try:
+                c = load_conv(sid) if store.load(sid) else None
+                lang = c.lang if c else i18n.detect(msg.text) or i18n.DEFAULT
+                reply = i18n.ui(lang, "wa_recover")
+                if c and c.last_reply:
+                    reply += "\n\n" + c.last_reply
+                evolution.send_text(msg.phone, whatsapp.chat_message(reply, c.last_choices if c else [], lang))
+            except Exception as delivery_error:
+                log.warning("whatsapp recovery delivery failed for %s: %s", sid, type(delivery_error).__name__)
 
 
 def _handle(msg: evolution.Inbound, sid: str) -> None:
     c = load_conv(sid) if store.load(sid) else None
     text = msg.text
+    lang = c.lang if c else i18n.detect(text) or i18n.DEFAULT
     if msg.has_audio:
         try:
             audio, mime = evolution.audio_bytes(msg.key)
@@ -73,8 +83,14 @@ def _handle(msg: evolution.Inbound, sid: str) -> None:
         except Exception as e:
             log.warning("whatsapp voice note failed for %s: %s", sid, type(e).__name__)
         if not text:
-            evolution.send_text(msg.phone, i18n.ui(c.lang if c else i18n.DEFAULT, "not_heard"))
+            evolution.send_text(msg.phone, whatsapp.chat_message(i18n.ui(lang, "not_heard") + "\n\n" + i18n.ui(lang, "wa_help"), lang=lang))
             return
+    if msg.unsupported or text.strip().lower() in HELP:
+        reply = i18n.ui(lang, "wa_attachment" if msg.unsupported else "wa_help")
+        if c and c.last_reply:
+            reply += "\n\n" + c.last_reply
+        evolution.send_text(msg.phone, whatsapp.chat_message(reply, c.last_choices if c else [], lang))
+        return
     restart = text.strip().lower() in RESTART
     if restart:
         store.delete(sid)
@@ -86,19 +102,19 @@ def _handle(msg: evolution.Inbound, sid: str) -> None:
             c.candidates["mobile"] = digits
         out = turn(c, "", "start", speak=False)
         if restart:  # just the greeting, not "new" as an answer
-            evolution.send_text(msg.phone, _numbered(out["reply"], out["choices"]))
+            evolution.send_text(msg.phone, whatsapp.chat_message(out["reply"], out["choices"], c.lang))
             return
         c = load_conv(sid)
     elif text.strip().isdigit() and 1 <= int(text) <= len(c.last_choices):  # "2" picks the 2nd listed choice
         text = c.last_choices[int(text) - 1]["value"]
     was_done = c.step == "DONE"
     out = turn(c, text, "text", transcript=redact(text, keep_mobile=c.current_field == "mobile"), speak=False)
-    evolution.send_text(msg.phone, _numbered(out["reply"], out["choices"]))
     c = load_conv(sid)
+    evolution.send_text(msg.phone, whatsapp.chat_message(out["reply"], out["choices"], c.lang))
     pdf = config.PDF_DIR / f"{sid}.pdf"
     # submit() already sends the letter to the mobile typed in the form; only send here when that is another number.
     if out["letter_ready"] and not was_done and pdf.exists() and (c.fields.get("mobile") or "")[-10:] != msg.phone[-10:]:
-        evolution.send_document(msg.phone, pdf, "cheppu-letter.pdf", i18n.rtype(c.lang, c.request_type)["title"])
+        evolution.send_document(msg.phone, pdf, "cheppu-letter.pdf", whatsapp.document_caption(i18n.rtype(c.lang, c.request_type)["title"], c.lang))
 
 
 def _evo(fn, *a):

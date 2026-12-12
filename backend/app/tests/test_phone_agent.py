@@ -65,17 +65,19 @@ def test_slow_or_failing_tool_returns_a_fallback_line(client, monkeypatch):
     assert r.status_code == 200 and r.json()["state"] == "FALLBACK"
 
 
-def test_lookup_answers_services_meetings_notices_and_forms(client):
+def test_lookup_answers_services_meetings_notices_and_forms(client, request):
     r = tool(client, "lookup", {"question": "my pension has stopped, what papers?", "lang": "en"}).json()
     assert r["state"] == "ANSWERED" and r["source"] == "services" and r["request_type"] == "pension_stopped"
     assert "SAMPLE" not in r["speech"]
-    store.save_meeting("Gram Sabha", "Roads and water.", "2999-01-05", "10:00", [])
+    mid = store.save_meeting("Gram Sabha", "Roads and water.", "2999-01-05", "10:00", [])
+    request.addfinalizer(lambda: store.delete_meeting(mid))
     r = tool(client, "lookup", {"question": "when is the next gram sabha meeting", "lang": "en"}).json()
     assert r["state"] == "ANSWERED" and r["source"] == "meetings" and "Gram Sabha" in r["speech"] and "2999-01-05" in r["speech"]
     r = tool(client, "lookup", {"question": "సమావేశం ఎప్పుడు", "lang": "te-IN"}).json()
     assert r["source"] == "meetings"
     store.save_notice({"kind": "order", "title": "Ration card renewal deadline extended", "date": "2026-12-01",
                        "body": "Renewal of ration cards is extended to 31 January. Apply at the ward office."}, "n-test")
+    request.addfinalizer(lambda: store.delete_notice("n-test"))
     r = tool(client, "lookup", {"question": "is there any order about ration card renewal", "lang": "en"}).json()
     assert r["state"] == "ANSWERED" and r["source"] == "notices" and "Ration card renewal" in r["speech"]
     r = tool(client, "lookup", {"question": "", "lang": "en"}).json()

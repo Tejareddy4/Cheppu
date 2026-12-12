@@ -242,6 +242,8 @@ Only a hash of the key is stored. `X-Agent-Token: AGENT_TOKEN` also works. Every
 
 ## Conversation
 
+See [successful journeys and recovery paths](docs/experience-improvements.md) for the current retrieval, continuous voice, meeting and WhatsApp experience, including [message template examples](backend/whatsapp-templates.md).
+
 The planner guides the user through: **DESCRIBE → CONFIRM_TYPE → COLLECT → CONFIRM_VALUE → SUMMARY → DRAFT → REVIEW → DONE**. It asks for missing details, confirms names and places, then reads back the draft for review.
 
 Voice commands work during the conversation: repeat the last prompt, go back one step, restart, stop, or delete my data. The available phrases are translated for each language.

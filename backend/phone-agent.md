@@ -17,7 +17,7 @@ as the kiosk). Every answer is `{ok, speech, state, state_note, ...data}`: the a
 ## 1. Cheppu side
 
 1. Set `AGENT_TOKEN` (long random string). Empty = the whole `/api/agent` API answers 503.
-2. Optional `OFFICE_HELPLINE`: text the agent reads when a caller asks for a person, e.g. `040 1234 5678, Monday to Friday 10 to 5`. Empty = the agent promises a callback.
+2. Optional `OFFICE_HELPLINE`: text the agent reads when a caller asks for a person, e.g. `040 1234 5678, Monday to Friday 10 to 5`. Empty = the agent asks the caller to contact the office; no callback is booked or guaranteed.
 3. Deploy the backend on public HTTPS, or for a test run a tunnel (`cloudflared tunnel --url http://localhost:8000`, or ngrok) and use its `https://...` URL as `APP_URL` below. `GET {APP_URL}/api/health` must show `"phone_agent": true`.
 
 ## 2. Agent in Sarvam
@@ -130,7 +130,7 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - Response: same as start_request. `pace` says how slowly to speak.
 
 ### handoff
-- Description: "The caller wants a person, or you cannot help. Returns what to say: the office number and hours when configured, else a callback promise."
+- Description: "The caller wants a person, or you cannot help. Returns the office number and hours when configured, else guidance to contact the office. No callback is scheduled by this tool."
 - URL: `{APP_URL}/api/agent/tools/handoff`
 - Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "reason": "optional short text"}`
 - Response: `{"ok", "speech", "state": "HANDOFF", "state_note", "helpline": true|false}`. The call is recorded as outcome `handoff`.
@@ -167,7 +167,7 @@ What changed in Cheppu:
 
 - Every known tool answers **200 with a line to say**, within `PHONE_TOOL_TIMEOUT` seconds (default 8). A slow model, a
   database error or an exception returns `state: FALLBACK` with a short apology in the caller's language and a note to
-  answer from the prompt's built-in facts and offer a call back.
+  offer a retry or office help. Missing facts are never supplied from model memory.
 - Public answers (`documents_required`, `lookup`, `handoff`) work even with a missing or wrong token: the website shows
   the same information to anyone. Tools that touch a caller's own data (`identify_caller`, `application_status`,
   `start_request`, `continue_request`) still need the token; without it they answer `NO_ACCESS`/`FALLBACK` with a line to
@@ -197,3 +197,22 @@ What changed in Cheppu:
 3. Add the two tools above, then replace the prompt with `backend/phone-agent-prompt.md`.
 4. Commit a new version and point the deployment "Cheppu Helpline inbound" at it. Test in the playground first.
 5. Keep the server awake during the demo: an external monitor (UptimeRobot, cron-job.org) on `{APP_URL}/api/health` every 5 minutes.
+
+## Continuous kiosk voice and recovery
+
+The kiosk streams microphone audio directly to **Gemini Live** over an ephemeral-token WebSocket. **LiveKit** carries the LemonSlice avatar's returned audio/video; it is not the retrieval or microphone transport. The same server-side form planner serves the kiosk, phone tools and WhatsApp.
+
+| Journey | Expected behavior |
+| --- | --- |
+| Successful form | Ask one field, confirm it, continue, review, then submit only on confirmation. |
+| Question during collection | Answer from current published information, repeat the pending field, preserve confirmed answers. |
+| Interrupt an answer | Keep microphone audio flowing; stop queued speech and avatar playback when interrupted; discard canceled lookup replies. |
+| Verification sheet open | Hold microphone input until the sheet closes, then re-ask the pending question. |
+| Retrieval unavailable | Give an explicit limitation and repeat the pending form question; never save the question as a field. |
+| Voice connection closes | Switch to the existing recorder/browser voice flow after the first failure. |
+| Slow phone tool | Give the localized fallback within the configured tool timeout, offer retry or office help. |
+| Unknown information | Ask for clarification or offer office help. Do not invent fees, deadlines, rules or guaranteed callbacks. |
+
+The interrupt/cancellation behavior follows Google's [Live API troubleshooting](https://docs.cloud.google.com/gemini/platform/models/live-api/troubleshooting) and [tool use documentation](https://ai.google.dev/gemini-api/docs/live-tools). The Tourism_bot reference uses turn identifiers and cancellation to discard late answers; Cheppu applies that pattern to its existing transport without copying the reference's larger runtime.
+
+Checks use fake WebSockets/audio, offline API tests and isolated storage. Real microphone echo, Gemini voice latency, LiveKit avatar synchronization and deployed Sarvam routing still require live calls. An interrupted form tool may already have reached the server: client cancellation stops stale display/speech, not a completed server-side action. Form tool writes are serialized in the live client.
