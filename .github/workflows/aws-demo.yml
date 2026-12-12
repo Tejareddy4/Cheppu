@@ -1,0 +1,94 @@
+name: AWS demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws-demo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build frontend and backend
+        run: docker build -t cheppu:test .
+      - name: Test without external network or production credentials
+        run: |
+          docker run --rm --network none -e MOCK_MODE=true -e FORMS_AUTOSCAN=false cheppu:test python -m pytest -q
+          docker run --rm --network none cheppu:test python /opt/cheppu-deploy/test_deploy.py
+      - name: Smoke test the packaged frontend and API
+        run: |
+          docker run -d --name cheppu-smoke -p 127.0.0.1:8741:8741 -e MOCK_MODE=true -e FORMS_AUTOSCAN=false cheppu:test
+          python3 deploy/aws/smoke.py http://127.0.0.1:8741
+          docker exec cheppu-smoke python /opt/cheppu-deploy/test_ui.py http://127.0.0.1:8741
+      - name: Save tested image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: docker save cheppu:test | gzip > /tmp/cheppu-image.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: cheppu-image
+          path: /tmp/cheppu-image.tar.gz
+          retention-days: 1
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEMO_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-2
+      REPOSITORY_URI: ${{ vars.AWS_DEMO_REPOSITORY_URI }}
+      INSTANCE_ID: ${{ vars.AWS_DEMO_INSTANCE_ID }}
+      DEPLOY_DOCUMENT: ${{ vars.AWS_DEMO_DEPLOY_DOCUMENT }}
+      APP_URL: ${{ vars.AWS_DEMO_URL }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cheppu-image
+          path: /tmp
+      - uses: aws-actions/configure-aws-credentials@a7f813323b74cca5ad725a7438839cc3654d731d # v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEMO_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Publish tested image
+        run: |
+          set -euo pipefail
+          gzip -dc /tmp/cheppu-image.tar.gz | docker load
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${REPOSITORY_URI%%/*}"
+          docker tag cheppu:test "$REPOSITORY_URI:$tag"
+          docker push "$REPOSITORY_URI:$tag"
+          digest=$(aws ecr describe-images --repository-name "${REPOSITORY_URI#*/}" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+          echo "IMAGE_DIGEST=$digest" >> "$GITHUB_ENV"
+      - name: Deploy through Systems Manager and await health checks
+        run: |
+          set -euo pipefail
+          command=$(aws ssm send-command --document-name "$DEPLOY_DOCUMENT" --instance-ids "$INSTANCE_ID" --parameters "ImageDigest=$IMAGE_DIGEST" --query 'Command.CommandId' --output text)
+          for attempt in $(seq 1 120); do
+            status=$(aws ssm get-command-invocation --command-id "$command" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in
+              Success) exit 0 ;;
+              Failed|Cancelled|TimedOut|Cancelling)
+                aws ssm get-command-invocation --command-id "$command" --instance-id "$INSTANCE_ID"
+                exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo 'Deployment did not finish within 20 minutes.'
+          exit 1
+      - name: Check the public HTTPS frontend and API
+        run: python3 deploy/aws/smoke.py "$APP_URL"
