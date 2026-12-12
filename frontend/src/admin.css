@@ -205,7 +205,13 @@ body{margin:0;background:#f3ece0}
 .adm-chat-msg.typing{color:var(--ink-2);font-style:italic;background:none}
 .adm-chat-chip{align-self:flex-start;border-radius:999px;padding:6px 12px;background:var(--brand-soft);color:var(--ink);font-weight:400;text-align:left}
 .adm-chat-chip:hover{background:#d7e5d7}
-.adm-chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
-.adm-chat textarea{flex:1;min-width:0;resize:none;background:var(--surface);color:var(--ink)}
-.adm-chat form button{display:flex;align-items:center;gap:6px;border-radius:10px;background:#e8a317;color:#1d1612;font-weight:600}
-.adm-chat form button:disabled{background:var(--fill);color:var(--ink-2)}
+.adm-chat form{display:flex;flex-direction:column;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.adm-chat textarea{width:100%;min-width:0;resize:none;background:var(--surface);color:var(--ink)}
+.adm-chat-tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.adm-chat-tools select{width:auto;max-width:170px;padding:8px 10px;border:0;border-radius:10px;background:var(--fill);color:var(--ink)}
+.adm-chat-ask{display:flex;gap:8px}
+.adm-chat-ask button{display:flex;align-items:center;gap:6px;border-radius:10px;background:#e8a317;color:#1d1612;font-weight:600}
+.adm-chat-ask button:disabled{background:var(--fill);color:var(--ink-2)}
+.adm-chat .mic{display:grid;place-items:center;padding:8px;border-radius:10px;background:var(--fill);color:var(--ink)}
+.adm-chat .mic-listening{background:#b3261e!important;color:#fff!important}
+.adm-chat .mic-thinking{background:var(--fill)!important;color:var(--ink-2)!important}

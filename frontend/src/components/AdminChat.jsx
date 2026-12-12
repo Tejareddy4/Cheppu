@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, json } from '../Admin.jsx';
+import { LANGS } from '../languages.js';
+import { MicButton } from '../voice.jsx';
 import Icon from './Icon.jsx';
 
 /* The office assistant: a round button on every admin page that opens a small chat window.
    It asks POST /api/admin/chat, which answers with RAG over the office's own Postgres records
-   (submissions, WhatsApp chats, calls) plus the knowledge base and exact counts. The history
-   stays in localStorage; the window keeps working with plain records when the AI is down. */
+   (submissions, WhatsApp chats, calls) plus the knowledge base and exact counts. Questions can
+   be spoken (the mic uses the same Sarvam speech-to-text as the rest of the app, with the
+   browser's own as the fallback) or typed; the history stays in localStorage, and the window
+   keeps working with plain records when the AI is down. */
 
 const KEY = 'adm-chat';
+const LANG_KEY = 'dictate_lang'; // shared with the dictation bar: one language choice
 const SUGGESTIONS = [
   'How many requests came this week?',
   'Show the pending submissions',
@@ -20,6 +25,7 @@ export default function AdminChat() {
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState(() => { try { return localStorage.getItem(LANG_KEY) || 'te-IN'; } catch { return 'te-IN'; } });
   const endRef = useRef(null);
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(msgs.slice(-40))); } catch { /* private mode */ } }, [msgs]);
@@ -39,6 +45,11 @@ export default function AdminChat() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const pickLang = (code) => {
+    setLang(code);
+    try { localStorage.setItem(LANG_KEY, code); } catch { /* private mode */ }
   };
 
   return (
@@ -69,10 +80,19 @@ export default function AdminChat() {
             <div ref={endRef} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <textarea rows={2} placeholder="Ask about submissions, WhatsApp chats, calls…" value={text}
+            <textarea rows={2} placeholder="Ask about submissions, WhatsApp chats, calls — or tap the mic and speak" value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-            <button type="submit" disabled={busy || !text.trim()}><Icon name="share" size={18} />Send</button>
+            <div className="adm-chat-tools">
+              <select value={lang} aria-label="Speaking language" onChange={(e) => pickLang(e.target.value)}>
+                {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+              </select>
+              <span className="adm-chat-ask">
+                <MicButton lang={lang} question="A question to the office assistant about submissions, WhatsApp chats or calls"
+                  label="Ask by voice" onText={(heard) => (busy || !heard.trim() ? setText(heard) : send(heard))} />
+                <button type="submit" disabled={busy || !text.trim()}><Icon name="share" size={18} />Send</button>
+              </span>
+            </div>
           </form>
         </section>
       )}
