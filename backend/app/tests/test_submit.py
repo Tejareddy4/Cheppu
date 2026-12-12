@@ -190,7 +190,7 @@ def test_admin_needs_a_verified_allowlisted_neon_auth_user(client, monkeypatch):
 def test_age_band_is_kept_and_pace_returned(client):
     sid = start(client)["session_id"]
     r = client.post(f"/api/session/{sid}/text", json={"text": "మా అమ్మకు పెన్షన్ రావడం లేదు", "speak": False, "age_band": "senior"}).json()
-    assert r["age_band"] == "senior" and "slowly" in r["pace"]
+    assert r["age_band"] == "senior" and "warmly" in r["pace"]  # one warm voice for every citizen, never switched by age
 
 
 def test_ask_without_documents_says_unknown(client):

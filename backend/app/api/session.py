@@ -47,11 +47,13 @@ def _progress(c: Conv) -> float:
     return _PROGRESS.get(c.step, 0.0)
 
 
-AGE_BANDS = ("young", "adult", "senior")
+AGE_BANDS = ("young", "adult", "senior")  # still recorded for analytics; never changes the voice
+# One voice for everyone: warm, clear and unhurried. Guessing an age from the voice and
+# switching style made citizens feel judged; the calm pace simply serves everyone.
 PACE = {
-    "senior": "Speak slowly and clearly, with a short pause after each sentence. Say numbers and names one part at a time.",
-    "adult": "Speak at a calm, moderate pace.",
-    "young": "Speak at a natural, slightly brisk pace.",
+    "senior": "Speak warmly and clearly at a calm, unhurried pace, with a short pause after each sentence. Say numbers and names one part at a time.",
+    "adult": "Speak warmly and clearly at a calm, unhurried pace, with a short pause after each sentence. Say numbers and names one part at a time.",
+    "young": "Speak warmly and clearly at a calm, unhurried pace, with a short pause after each sentence. Say numbers and names one part at a time.",
 }
 
 

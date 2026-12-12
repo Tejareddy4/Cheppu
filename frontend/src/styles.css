@@ -481,3 +481,9 @@ button:not(:disabled):active, .done-action:active, .letter-preview:active { tran
 .verify-chip:active { transform: scale(.97); }
 .orb-connecting { opacity: .85; }
 .verify-auto { margin: 6px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--tint); min-height: 1.2em; }
+
+/* the long letter-writing wait: a calm, honest cue instead of a frozen screen */
+.caption-drafting { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--tint); }
+.caption-drafting .pen { display: inline-block; animation: pen-write 1.6s ease-in-out infinite; transform-origin: 70% 80%; }
+@keyframes pen-write { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-14deg) translateX(-3px); } 60% { transform: rotate(8deg) translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .caption-drafting .pen { animation: none; } }
