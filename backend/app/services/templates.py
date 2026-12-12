@@ -402,12 +402,13 @@ def fill(tid: str, values: dict, pdf: bytes | None = None, data: dict | None = N
             page = browser.new_page()
             page.set_content(html, wait_until="load")
             page.evaluate("document.fonts.ready")
-            # Shrink any value that is wider than its box, so answers never spill over the printed form.
-            # (Nothing is ever cut off: the scale is measured from the real rendered width.)
+            # Shrink any value bigger than its blank — width AND height (Telugu/Indic glyphs are taller
+            # than Latin and would otherwise get their tops clipped). Nothing is ever cut off: the
+            # scale is measured from the real rendered size, and the tick/centered cells stay centered.
             page.evaluate("""() => {
               for (const el of document.querySelectorAll('.v')) {
-                if (el.scrollWidth > el.clientWidth) {
-                  const s = Math.min(1, el.clientWidth / el.scrollWidth);
+                const s = Math.min(1, el.clientWidth / el.scrollWidth, el.clientHeight / el.scrollHeight);
+                if (s < 1) {
                   el.style.transformOrigin = el.classList.contains('c') ? 'center center' : 'left center';
                   el.style.transform = `scale(${s})`;
                 }
