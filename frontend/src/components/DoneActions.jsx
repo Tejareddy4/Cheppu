@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { letterDownloadUrl } from '../api';
 import { STATUS } from '../languages';
 import Icon from './Icon';
@@ -22,6 +22,10 @@ function download(blob) {
 export default function DoneActions({ url, sessionId, lang }) {
   const [message, setMessage] = useState('');
   const labels = STATUS[lang] || STATUS['en-IN'];
+  const [ref, setRef] = useState('');
+  useEffect(() => { // the CH- reference to track this request at /track
+    if (sessionId) fetch(`/api/session/${sessionId}/submission`).then((r) => r.json()).then((d) => setRef(d.submissions?.at(-1)?.ref || '')).catch(() => {});
+  }, [sessionId, url]);
   async function share() {
     try {
       const blob = await (await fetch(url)).blob();
@@ -36,6 +40,7 @@ export default function DoneActions({ url, sessionId, lang }) {
       <button className="done-action" onClick={share} aria-label={labels.share}><Icon name="share" size={24} /><span>{labels.share}</span></button>
       <button className="done-action" onClick={() => printPdf(url)} aria-label={labels.print}><Icon name="print" size={24} /><span>{labels.print}</span></button>
     </>}
+    {ref && <p className="done-note">Reference <b>{ref}</b> · <a href={`/track?ref=${ref}`}>Track status</a></p>}
     {message && <p className="done-note" role="alert">{message}</p>}
   </div>;
 }

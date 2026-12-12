@@ -363,3 +363,15 @@ button:not(:disabled):active, .done-action:active, .letter-preview:active { tran
 }
 .officer-video { aspect-ratio: 2 / 3; background: #cfe5e0; }
 .officer-video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* public /track page */
+.track { max-width: 28rem; margin: 2rem auto; padding: 0 1rem; font-family: inherit; }
+.track h1 { font-size: 1.4rem; } .track h1 small { display: block; font-size: 1rem; opacity: .7; }
+.track form { display: grid; gap: .8rem; }
+.track label { display: grid; gap: .3rem; font-size: .95rem; }
+.track input, .track button { font: inherit; padding: .7rem .8rem; border-radius: .6rem; border: 1px solid #bbb; }
+.track button { background: #0b6e5f; color: #fff; border: 0; cursor: pointer; }
+.track-err { color: #b42318; }
+.track-card { margin-top: 1.2rem; padding: 1rem; border-radius: .8rem; background: #f3f6f5; }
+.track-status { font-size: 1.3rem; font-weight: 700; margin: 0 0 .4rem; }
+.track-note { padding: .6rem; background: #fff; border-radius: .5rem; }

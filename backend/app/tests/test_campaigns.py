@@ -178,3 +178,63 @@ def test_admin_auth_required(client):
     for method, path in (("get", "/api/admin/campaigns"), ("post", "/api/admin/campaigns"), ("get", "/api/admin/campaigns/x"),
                          ("post", "/api/admin/campaigns/x/start"), ("post", "/api/admin/campaigns/x/pause"), ("post", "/api/admin/campaigns/x/numbers")):
         assert getattr(client, method)(path, **({"json": {}} if method == "post" else {})).status_code in (401, 403, 503), path
+
+
+def test_event_faq_is_drafted_saved_and_sent_to_the_agent(admin, monkeypatch):
+    c = make(admin)
+    details = {"who": "MPDO and the Sarpanch", "when": "Friday 20 December, 10 am", "where": "Panchayat office hall", "duration": "About 2 hours", "about": ""}
+    faq = admin.post(f"/api/admin/campaigns/{c['id']}/faq/draft", json={"details": details}).json()["faq"]
+    assert [x["a"] for x in faq] == ["MPDO and the Sarpanch", "Friday 20 December, 10 am", "Panchayat office hall", "About 2 hours"]  # empty details skipped
+    assert detail(admin, c["id"])["faq"] == []  # a draft is not saved
+    faq.append({"q": "Is there food?", "a": "Tea will be served."})
+    faq.append({"q": "  ", "a": "dropped: no question"})
+    saved = admin.put(f"/api/admin/campaigns/{c['id']}/faq", json={"details": details, "faq": faq}).json()
+    assert len(saved["faq"]) == 5 and saved["details"]["where"] == "Panchayat office hall"
+
+    seen = {}
+    monkeypatch.setattr(campaigns.http, "post", lambda url, **kw: seen.update(kw) or type("R", (), {"status_code": 200, "content": b"{}", "json": lambda s: {"attempt_id": "a"}})())
+    campaigns.place_call({"name": "Ramulu", "mobile": "9848012345", "token": "tok"}, campaigns.get(c["id"], calls=False))
+    sent = seen["json"]["app_config"]["agent_variables"]["faq"]
+    assert "Q: Where is it? What is the place or location?\nA: Panchayat office hall" in sent and "Tea will be served." in sent
+
+
+def test_open_question_is_answered_learned_and_called_back(admin, placed, monkeypatch):
+    c = make(admin, "Ramulu, 9848012345")
+    admin.put(f"/api/admin/campaigns/{c['id']}/faq", json={"details": {"where": "Panchayat hall"}, "faq": [{"q": "Where?", "a": "Panchayat hall"}]})
+    admin.post(f"/api/admin/campaigns/{c['id']}/start")
+    campaigns.tick(NOON)
+    token = store._run("SELECT token FROM campaign_calls", fetch=True)[0][0]
+    fv = {"disposition": "informed", "open_questions": "- Is there parking?\nnone"}
+    admin.post(f"/api/campaigns/webhook/{token}", json={"status": "connected", "attempt_id": "att-1", "final_agent_variables": fv})
+
+    open_q = [u for u in admin.get("/api/admin/calls?days=1").json()["unanswered"] if u["question"] == "Is there parking?"]
+    assert len(open_q) == 1 and open_q[0]["channel"] == "outbound" and open_q[0]["call_id"]
+    campaigns.tick(NOON)
+    assert detail(admin, c["id"])["status"] == "done"
+
+    r = admin.post("/api/admin/questions/answer", json={"question": "Is there parking?", "answer": "Yes, behind the hall.", "call_back": True}).json()
+    assert r == {"resolved": 1, "called_back": 1}
+    d = detail(admin, c["id"])
+    assert {"q": "Is there parking?", "a": "Yes, behind the hall."} in d["faq"]  # learned: every later call knows it
+    assert d["status"] == "running" and d["calls"][0]["status"] == "queued"
+    assert not [u for u in admin.get("/api/admin/calls?days=1").json()["unanswered"] if u["question"] == "Is there parking?"]
+
+    sent = {}
+    monkeypatch.setattr(campaigns, "place_call", lambda call, camp: sent.update(call) or "att-2")
+    campaigns.tick(NOON)
+    assert "Is there parking?" in sent["followup"] and "behind the hall" in sent["followup"]
+    admin.post(f"/api/campaigns/webhook/{token}", json={"status": "connected", "attempt_id": "att-2"})
+    assert store._run("SELECT followup FROM campaign_calls", fetch=True)[0][0] is None  # delivered once
+
+
+def test_faq_from_document_flags_missing_questions(admin, monkeypatch):
+    c = make(admin)
+    monkeypatch.setattr(config, "USE_LLM", True)
+    from app.services import llm
+    monkeypatch.setattr(llm, "json_call", lambda system, user, schema, **kw: schema(about="Gram Sabha", when="20 Dec, 10 am", where="School ground",
+                                                                                     extra=[{"q": "Is it open to all?", "a": "Yes"}]))
+    r = admin.post(f"/api/admin/campaigns/{c['id']}/faq/from-document", data={"text": "Gram Sabha on 20 Dec at 10 am, school ground."}).json()
+    assert r["details"]["where"] == "School ground"
+    assert set(r["missing"]) == {"who", "duration", "bring", "contact"}
+    assert {"q": "Is it open to all?", "a": "Yes"} in r["faq"] and len(r["faq"]) == 4
+    assert admin.post(f"/api/admin/campaigns/{c['id']}/faq/from-document", data={"text": " "}).status_code == 400

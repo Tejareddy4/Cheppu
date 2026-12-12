@@ -3,6 +3,7 @@
 Placement copies the Instant Outbound API shape used by the sibling CRM: POST apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds
 with X-API-Key; Sarvam answers {attempt_id} and later POSTs the result to the per-call webhook_config.url. Never log numbers or names.
 """
+import json
 import logging
 import re
 import secrets
@@ -10,6 +11,8 @@ import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
+
+from pydantic import BaseModel
 
 from app import config
 from app.services import http, store
@@ -109,18 +112,98 @@ def _counts(cid: str | None = None) -> dict[str, dict]:
 
 _COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by")
 
+# ---- event details and FAQ: what the agent answers when a citizen asks back ("what time?", "where?") ----
+
+DETAIL_KEYS = ("about", "who", "when", "where", "duration", "bring", "contact")
+_FAQ_FROM = {  # detail -> the questions citizens ask about it
+    "about": "What is this about? What will happen there?",
+    "who": "Who is coming? Who will be there?",
+    "when": "What is the date and time?",
+    "where": "Where is it? What is the place or location?",
+    "duration": "How long will it take?",
+    "bring": "What should I bring?",
+    "contact": "Whom can I contact for more details?",
+}
+MAX_FAQ = 30
+
+
+def draft_faq(details: dict) -> list[dict]:
+    """One question and answer per filled detail; the admin edits or adds more before saving. No LLM, so it never invents facts."""
+    return [{"q": _FAQ_FROM[k], "a": str(details[k]).strip()} for k in DETAIL_KEYS if str(details.get(k) or "").strip()]
+
+
+class _DocFaq(BaseModel):
+    about: str = ""
+    who: str = ""
+    when: str = ""
+    where: str = ""
+    duration: str = ""
+    bring: str = ""
+    contact: str = ""
+    extra: list[dict] = []
+
+
+def faq_from_document(text: str) -> dict:
+    """Event details and extra Q&A read from an uploaded notice or minutes. Details the document does not state come back
+    in `missing`, so the uploader answers them before saving."""
+    from app.services.llm import json_call
+
+    system = (
+        "You read a government notice, circular or meeting minutes for a village. Extract ONLY facts written in the document. "
+        "Fields: about (what it is), who (who will attend or speak), when (date and time), where (place), duration (how long), "
+        "bring (what citizens should bring), contact (whom to contact). Leave a field empty when the document does not say it; never guess. "
+        "extra: up to 8 other questions citizens would ask, as {\"q\": question, \"a\": answer}, answered only from the document. "
+        "Write in simple English."
+    )
+    r = json_call(system, text[:20000], _DocFaq, max_tokens=1500)
+    details = {k: getattr(r, k).strip() for k in DETAIL_KEYS}
+    return {"details": details, "faq": draft_faq(details) + clean_faq(r.extra), "missing": [k for k in DETAIL_KEYS if not details[k]]}
+
+
+def clean_faq(faq: list[dict]) -> list[dict]:
+    out = [{"q": str(x.get("q") or "").strip()[:300], "a": str(x.get("a") or "").strip()[:1000]} for x in faq[:MAX_FAQ]]
+    return [x for x in out if x["q"] and x["a"]]
+
+
+def faq_text(faq: list[dict]) -> str:
+    return "\n".join(f"Q: {x['q']}\nA: {x['a']}" for x in faq)
+
+
+def save_faq(cid: str, details: dict, faq: list[dict]) -> list[dict]:
+    """Store the details and FAQ; also put the FAQ in the knowledge base, so the app and the inbound line can answer it too."""
+    details = {k: str(details.get(k) or "").strip()[:500] for k in DETAIL_KEYS}
+    faq = clean_faq(faq)
+    store._run("UPDATE campaigns SET details=?, faq=? WHERE id=?", (json.dumps(details, ensure_ascii=False), json.dumps(faq, ensure_ascii=False), cid))
+    camp = get(cid, calls=False)
+    if store.PG and config.GEMINI_API_KEY:
+        from app.services import rag
+
+        source = f"campaign: {camp['name']}"
+        try:
+            rag.ingest(source, f"{camp['name']}\n\n{camp['purpose']}\n\n{faq_text(faq)}") if faq else store.kb_delete(source)
+        except Exception as e:
+            log.warning("campaign FAQ not indexed: %s", type(e).__name__)
+    return faq
+
+
+def _row(r) -> dict:
+    d = dict(zip(_COLS, r[:7]))
+    d["details"] = json.loads(r[7]) if r[7] else {}
+    d["faq"] = json.loads(r[8]) if r[8] else []
+    return d
+
 
 def list_all() -> list[dict]:
     counts = _counts()
-    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by FROM campaigns ORDER BY created_at DESC", fetch=True)
-    return [{**dict(zip(_COLS, r)), "counts": counts.get(r[0], {})} for r in rows]
+    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns ORDER BY created_at DESC", fetch=True)
+    return [{**_row(r), "counts": counts.get(r[0], {})} for r in rows]
 
 
 def get(cid: str, calls: bool = True) -> dict | None:
-    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by FROM campaigns WHERE id=?", (cid,), fetch=True)
+    rows = store._run("SELECT id, name, purpose, lang, status, created_at, created_by, details, faq FROM campaigns WHERE id=?", (cid,), fetch=True)
     if not rows:
         return None
-    c = {**dict(zip(_COLS, rows[0])), "counts": _counts(cid).get(cid, {})}
+    c = {**_row(rows[0]), "counts": _counts(cid).get(cid, {})}
     if calls:
         c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6]} for r in
                       store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
@@ -142,7 +225,9 @@ def _to_number(mobile: str) -> str:
 def place_call(call: dict, camp: dict) -> str:
     """Ask Sarvam to call one citizen; returns Sarvam's attempt id, raises CallError."""
     short = camp["lang"].split("-")[0]
-    variables = {"call_token": call["token"], "citizen_name": call["name"] or "", "purpose": camp["purpose"], "lang": short, "language_name": LANG_NAME.get(short, "")}
+    variables = {"call_token": call["token"], "citizen_name": call["name"] or "", "purpose": camp["purpose"], "lang": short, "language_name": LANG_NAME.get(short, ""),
+                 "faq": faq_text(camp.get("faq") or []) or "No extra details were given.",
+                 "followup": call.get("followup") or "None."}
     url = SARVAM_URL.format(org=config.SARVAM_ORG_ID, ws=config.SARVAM_WORKSPACE_ID)
 
     def dial(sent: dict):
@@ -196,10 +281,10 @@ def tick(now: datetime | None = None) -> int:
     if in_window(now):
         busy = store._run("SELECT count(*) FROM campaign_calls WHERE status='calling'", fetch=True)[0][0]
         rows = store._run(
-            "SELECT c.id, c.name, c.mobile, c.token, c.campaign_id FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
+            "SELECT c.id, c.name, c.mobile, c.token, c.campaign_id, c.followup FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
             "WHERE p.status='running' AND c.status='queued' AND (c.next_at IS NULL OR c.next_at<=?) ORDER BY c.id LIMIT 100", (t,), fetch=True)
         camps: dict[str, dict] = {}
-        for cid, name, mobile, token, camp_id in rows:
+        for cid, name, mobile, token, camp_id, followup in rows:
             if is_optout(mobile):
                 _finish(cid, "opted_out", "opted out")
                 continue
@@ -209,7 +294,7 @@ def tick(now: datetime | None = None) -> int:
             store._run("UPDATE campaign_calls SET status='calling', attempts=attempts+1, updated_at=? WHERE id=?", (t, cid))
             busy += 1
             try:
-                sid = place_call({"id": cid, "name": name, "mobile": mobile, "token": token}, camp)
+                sid = place_call({"id": cid, "name": name, "mobile": mobile, "token": token, "followup": followup}, camp)
                 store._run("UPDATE campaign_calls SET sarvam_id=? WHERE id=?", (sid, cid))
                 placed += 1
             except CallError as e:
@@ -227,10 +312,29 @@ def tick(now: datetime | None = None) -> int:
 # ---- Sarvam's per-call result ---------------------------------------------
 
 def call_by_token(token: str) -> dict | None:
-    rows = store._run("SELECT id, mobile, status, attempts, sarvam_id, token FROM campaign_calls WHERE token=?", (token,), fetch=True)
+    rows = store._run("SELECT id, mobile, status, attempts, sarvam_id, token, campaign_id FROM campaign_calls WHERE token=?", (token,), fetch=True)
     if not rows or not secrets.compare_digest(rows[0][5], token):
         return None
-    return dict(zip(("id", "mobile", "status", "attempts", "sarvam_id"), rows[0]))
+    return dict(zip(("id", "mobile", "status", "attempts", "sarvam_id", "token", "campaign_id"), rows[0]))
+
+
+def open_questions(fv: dict) -> list[str]:
+    """The agent's post-call `open_questions`: what the citizen asked that the FAQ could not answer, one per line."""
+    raw = fv.get("open_questions")
+    lines = raw if isinstance(raw, list) else str(raw or "").splitlines()
+    out = [str(x).strip(" -*•\t").strip() for x in lines]
+    return [q[:300] for q in out if q and q.lower() not in ("none", "none.", "no", "n/a", "-")][:10]
+
+
+def follow_up(call_id: str, question: str, answer: str) -> bool:
+    """Queue one more call to the citizen who asked, opening with the answer. False when they opted out or the call is unknown."""
+    rows = store._run("SELECT c.mobile, c.campaign_id FROM campaign_calls c WHERE c.id=?", (call_id,), fetch=True)
+    if not rows or is_optout(rows[0][0]):
+        return False
+    text = f"Last time you asked: {question} The answer is: {answer}"[:1200]
+    store._run("UPDATE campaign_calls SET status='queued', followup=?, next_at=NULL, updated_at=? WHERE id=?", (text, time.time(), call_id))
+    store._run("UPDATE campaigns SET status='running' WHERE id=? AND status='done'", (rows[0][1],))
+    return True
 
 
 def apply_result(call: dict, body: dict, now: float | None = None) -> None:
@@ -240,7 +344,12 @@ def apply_result(call: dict, body: dict, now: float | None = None) -> None:
         return  # redelivered webhook
     fv = body.get("final_agent_variables") if isinstance(body.get("final_agent_variables"), dict) else {}
     disposition = str(fv.get("disposition") or "").strip().lower()[:40]
+    camp = get(call["campaign_id"], calls=False) if call.get("campaign_id") else None
+    for q in open_questions(fv):  # shown under Calls -> not answered, so an admin can answer and call back
+        store.log_question("outbound", camp["lang"] if camp else "", q, False, call.get("campaign_id"), call["id"])
     raw = str(body.get("status") or "").lower()
+    if raw == "connected":
+        store._run("UPDATE campaign_calls SET followup=NULL WHERE id=?", (call["id"],))  # a follow-up answer was delivered
     if disposition in OPT_OUT:
         add_optout(call["mobile"])
         _finish(call["id"], "opted_out", disposition)

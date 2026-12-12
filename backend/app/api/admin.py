@@ -13,6 +13,7 @@ from app.services import ai, auth, rag, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
+public = APIRouter(prefix="/api")
 MAX_PDF = 10 * 1024 * 1024
 
 
@@ -142,6 +143,35 @@ def submission_pdf(key: str, _: dict = Depends(auth.require_admin)):
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{key.replace(":", "-")}.pdf"'})
 
 
+class StatusIn(BaseModel):
+    status: str
+    note: str = ""
+
+
+@router.put("/submissions/{key}/status")
+def submission_status(key: str, body: StatusIn, _: dict = Depends(auth.require_admin)):
+    if body.status not in store.STATUSES:
+        raise HTTPException(400, f"status must be one of {', '.join(store.STATUSES)}")
+    if not store.set_status(key, body.status, body.note.strip()[:300] or None):
+        raise HTTPException(404, "submission not found")
+    return {"status": body.status, "note": body.note.strip()[:300]}
+
+
+@public.get("/track")
+def track(mobile: str, ref: str):
+    """Public: a citizen checks a request with their mobile and its CH- reference. Only status and form, no personal details."""
+    digits = "".join(ch for ch in mobile if ch.isdigit())[-10:]
+    ref = ref.strip().upper()
+    if len(digits) != 10 or not ref:
+        raise HTTPException(400, "mobile (10 digits) and reference are required")
+    hit = next((r for r in store.list_submissions(digits) if r["ref"] == ref), None)
+    if not hit:
+        raise HTTPException(404, "no request found for this mobile and reference")
+    title = config.REQUEST_TYPES.get(hit["request_type"], {}).get("title_en", hit["request_type"])
+    return {"ref": ref, "title": title, "office": hit["office"], "submitted_at": hit["created_at"], "status": hit["status"],
+            "note": hit["status_note"], "updated_at": hit["status_at"], "lang": hit["lang"]}
+
+
 @router.get("/households/{mobile}")
 def household(mobile: str, _: dict = Depends(auth.require_admin)):
     return {"mobile": mobile, "max_members": store.MAX_MEMBERS, "members": store.members(mobile)}
@@ -164,10 +194,8 @@ def kb_doc(source: str, _: dict = Depends(auth.require_admin)):
     return {"source": source, "chunks": store.kb_chunks(source)}
 
 
-@router.post("/kb")
-def kb_upload(file: UploadFile | None = File(None), name: str = Form(""), text: str = Form(""), _: dict = Depends(auth.require_admin)):
-    """Add or replace a document: a .pdf / .md / .txt file, or pasted text with a name."""
-    _need_kb()
+def read_upload(file: UploadFile | None, name: str, text: str) -> tuple[str, str]:
+    """(name, text) from an uploaded .pdf / .md / .txt, or the pasted text."""
     if file is not None and file.filename:
         raw = file.file.read(MAX_PDF + 1)
         if len(raw) > MAX_PDF:
@@ -179,7 +207,14 @@ def kb_upload(file: UploadFile | None = File(None), name: str = Form(""), text: 
         else:
             text = raw.decode("utf-8", errors="replace")
         name = name.strip() or file.filename
-    name, text = name.strip(), text.strip()
+    return name.strip(), text.strip()
+
+
+@router.post("/kb")
+def kb_upload(file: UploadFile | None = File(None), name: str = Form(""), text: str = Form(""), _: dict = Depends(auth.require_admin)):
+    """Add or replace a document: a .pdf / .md / .txt file, or pasted text with a name."""
+    _need_kb()
+    name, text = read_upload(file, name, text)
     if not name or not text:
         raise HTTPException(400, "No text found. Scanned PDFs need a text layer; paste the text instead.")
     try:
@@ -296,3 +331,84 @@ def stats(days: int = 30, _: dict = Depends(auth.require_admin)):
                             for k, n in sorted(Counter(n for _, n in members).items())],
         "ai_models": sorted(models.values(), key=lambda m: -m["calls"]),
     }
+
+
+def _norm(q: str) -> str:
+    """Group the same question asked in different words loosely: lower case, no punctuation, single spaces."""
+    return " ".join("".join(ch if ch.isalnum() or ch.isspace() else " " for ch in q.lower()).split())
+
+
+@router.get("/calls")
+def calls(days: int = 30, _: dict = Depends(auth.require_admin)):
+    """Inbound (phone agent) and outbound (campaign) calls, plus what citizens asked and whether Cheppu could answer."""
+    days = max(1, min(days, 365))
+    since = time.time() - days * 86400
+    day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t))
+    day_list = [day(since + 86400 * (i + 1)) for i in range(days)]
+    rows = store.calls_since(since)
+    inbound, outbound = rows["inbound"], rows["outbound"]
+    qs = store.questions_since(since)
+    titles = {k: v.get("title_en", k) for k, v in config.REQUEST_TYPES.items()}
+    durs = [r[2] for r in inbound if r[2]]
+    groups: dict[str, dict] = {}
+    for at, channel, lang, q, ok, *_, answer in qs:  # newest first, so `question` is the latest wording
+        g = groups.setdefault(_norm(q), {"question": q, "count": 0, "answered": 0, "resolved": 0, "channels": set(), "last_at": at})
+        g["count"] += 1
+        g["answered"] += ok
+        g["resolved"] += 1 if answer and not ok else 0
+        g["channels"].add(channel or "web")
+    top = sorted(groups.values(), key=lambda g: (-g["count"], -g["last_at"]))[:25]
+    for g in top:
+        g["channels"] = sorted(g["channels"])
+    per = lambda items: Counter(day(t) for t in items)
+    in_day, out_day, q_day = per(r[0] for r in inbound), per(r[0] for r in outbound), per(r[0] for r in qs)
+    count = lambda c: [{"name": k or "?", "count": n} for k, n in c.most_common()]
+    return {
+        "days": days,
+        "totals": {
+            "inbound": len(inbound), "inbound_submitted": sum(1 for r in inbound if r[5]),
+            "handoff": sum(1 for r in inbound if r[3] == "handoff"), "avg_duration": round(sum(durs) / len(durs)) if durs else None,
+            "outbound": len(outbound), "outbound_reached": sum(1 for r in outbound if r[1] == "completed"),
+            "questions": len(qs), "answered": sum(r[4] for r in qs),
+        },
+        "per_day": [{"day": d, "inbound": in_day.get(d, 0), "outbound": out_day.get(d, 0), "questions": q_day.get(d, 0)} for d in day_list],
+        "inbound_outcomes": count(Counter(r[3] for r in inbound)),
+        "inbound_requests": count(Counter(titles.get(r[4], r[4]) for r in inbound if r[4])),
+        "inbound_langs": count(Counter(r[1] for r in inbound)),
+        "outbound_status": count(Counter(r[1] for r in outbound)),
+        "outbound_outcomes": count(Counter(r[2] for r in outbound if r[2])),
+        "top_questions": top,
+        "unanswered": [{"at": at, "channel": ch or "web", "lang": lang, "question": q, "campaign_id": camp, "call_id": call}
+                       for at, ch, lang, q, ok, camp, call, answer in qs if not ok and not answer][:50],
+    }
+
+
+class AnswerIn(BaseModel):
+    question: str
+    answer: str
+    call_back: bool = False
+
+
+@router.post("/questions/answer")
+def answer_question(body: AnswerIn, _: dict = Depends(auth.require_admin)):
+    """An admin answers a question Cheppu could not: it goes into the knowledge base (and the FAQ of any campaign it was asked in),
+    so the agents answer it from now on; with call_back, the citizens who asked on a campaign call are called again with the answer."""
+    from app.services import campaigns
+
+    q, a = body.question.strip()[:300], body.answer.strip()[:1000]
+    if not q or not a:
+        raise HTTPException(400, "question and answer are required")
+    if store.PG and config.GEMINI_API_KEY:
+        try:
+            rag.ingest(f"faq: {q[:80]}", f"Question: {q}\n\nAnswer: {a}")
+        except Exception as e:
+            raise HTTPException(502, f"Could not add it to the knowledge base: {e}") from e
+    asked = store.resolve_question(q, a)
+    called = 0
+    for camp_id in {c for c, _ in asked if c}:
+        c = campaigns.get(camp_id, calls=False)
+        if c and not any(_norm(x["q"]) == _norm(q) for x in c["faq"]):
+            campaigns.save_faq(camp_id, c["details"], [*c["faq"], {"q": q, "a": a}])
+    if body.call_back:
+        called = sum(campaigns.follow_up(call, q, a) for _, call in asked if call)
+    return {"resolved": len(asked), "called_back": called}

@@ -169,7 +169,7 @@ def ask(sid: str, body: AskIn):
     from app.services import rag
 
     c = load_conv(sid)
-    answer = rag.answer(redact(body.question), c.lang)
+    answer = rag.answer(redact(body.question), c.lang, c.channel or "web")
     return {"say": f"{answer} {c.last_reply}".strip(), "answer": answer, "pace": pace(c)}
 
 

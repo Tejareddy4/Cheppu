@@ -1,5 +1,5 @@
 """Outbound call campaigns: admin endpoints (Neon Auth admin) and Sarvam's per-call result webhook."""
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app import config
@@ -61,6 +61,50 @@ def add_numbers(cid: str, body: NumbersIn, _: dict = Depends(auth.require_admin)
         raise HTTPException(413, "number list too long")
     res = campaigns.add_numbers(cid, body.text)
     return {**_get(cid), **res}
+
+
+class FaqIn(BaseModel):
+    details: dict[str, str] = {}
+    faq: list[dict] = []
+
+
+@router.post("/admin/campaigns/{cid}/faq/draft")
+def draft_faq(cid: str, body: FaqIn, _: dict = Depends(auth.require_admin)):
+    """Questions and answers drafted from the event details; nothing is saved until PUT .../faq."""
+    _get(cid)
+    return {"faq": campaigns.draft_faq(body.details)}
+
+
+@router.post("/admin/campaigns/{cid}/faq/from-document")
+def faq_from_document(cid: str, file: UploadFile | None = File(None), text: str = Form(""), _: dict = Depends(auth.require_admin)):
+    """Read a meeting notice / minutes: returns details, a drafted FAQ and the standard questions it does not answer (`missing`).
+    The document also goes into the knowledge base. Nothing in the campaign is saved until PUT .../faq."""
+    from app.api.admin import read_upload
+    from app.services import rag, store
+
+    c = _get(cid)
+    name, text = read_upload(file, "", text)
+    if not text:
+        raise HTTPException(400, "No text found. Scanned PDFs need a text layer; paste the text instead.")
+    if not config.USE_LLM:
+        raise HTTPException(503, "An AI model is needed to read the document")
+    try:
+        out = campaigns.faq_from_document(text)
+    except Exception as e:
+        raise HTTPException(502, f"Could not read the document: {e}") from e
+    if store.PG and config.GEMINI_API_KEY:
+        try:
+            rag.ingest(f"campaign document: {c['name']}", text)
+        except Exception:
+            pass  # the FAQ still works; the knowledge base copy is a bonus
+    return out
+
+
+@router.put("/admin/campaigns/{cid}/faq")
+def save_faq(cid: str, body: FaqIn, _: dict = Depends(auth.require_admin)):
+    _get(cid)
+    campaigns.save_faq(cid, body.details, body.faq)
+    return _get(cid)
 
 
 @router.post("/admin/campaigns/{cid}/start")
