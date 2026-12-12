@@ -43,6 +43,31 @@ def test_webhook_unconfigured_is_503(client, monkeypatch):
     assert client.post("/api/whatsapp/webhook", json=payload(), headers=H).status_code == 503
 
 
+def test_connection_returns_current_qr_only_while_pairing(client, monkeypatch):
+    from app.services import auth
+
+    monkeypatch.setattr(evolution, "enabled", lambda: True)
+    monkeypatch.setattr(evolution, "state", lambda: "connecting")
+    monkeypatch.setattr(evolution, "qr", lambda: {"qr": "current-qr", "pairing_code": None})
+    assert client.get("/api/whatsapp/connection").status_code in (401, 503)
+    client.app.dependency_overrides[auth.require_admin] = lambda: {"email": "test@example.com"}
+    try:
+        assert client.get("/api/whatsapp/connection").json()["qr"] == "current-qr"
+        monkeypatch.setattr(evolution, "state", lambda: "open")
+        assert client.get("/api/whatsapp/connection").json()["qr"] is None
+    finally:
+        client.app.dependency_overrides.pop(auth.require_admin)
+
+
+def test_link_reports_connecting_after_reopening_a_closed_session(monkeypatch):
+    states = iter(["close", "connecting"])
+    monkeypatch.setattr(evolution, "state", lambda: next(states))
+    monkeypatch.setattr(evolution, "_call", lambda *args: None)
+    monkeypatch.setattr(evolution, "_ok", lambda response: {})
+    monkeypatch.setattr(evolution, "qr", lambda: {"qr": "fresh-qr", "pairing_code": None})
+    assert evolution.link() == {"state": "connecting", "qr": "fresh-qr", "pairing_code": None}
+
+
 def test_text_message_drives_a_turn_once(client, wa):
     body = payload("మా అమ్మకు పెన్షన్ రావడం లేదు", mid="T1")
     assert client.post("/api/whatsapp/webhook", json=body, headers=H).json() == {"ok": True}

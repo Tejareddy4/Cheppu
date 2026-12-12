@@ -111,7 +111,9 @@ def _evo(fn, *a):
 
 @router.get("/connection")
 def connection(_: dict = Depends(auth.require_admin)):
-    return {"state": _evo(evolution.state), "instance": config.EVOLUTION_INSTANCE}
+    state = _evo(evolution.state)
+    code = _evo(evolution.qr) if state == "connecting" else {"qr": None, "pairing_code": None}
+    return {"state": state, "instance": config.EVOLUTION_INSTANCE, **code}
 
 
 @router.post("/connection/link")

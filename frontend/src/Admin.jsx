@@ -778,10 +778,24 @@ function WhatsApp() {
     setConnection(await api('/api/whatsapp/connection/link', { method: 'POST' }));
   });
   useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    if (connection?.state !== 'connecting') return;
+    let stopped = false;
+    let timer;
+    const poll = async () => {
+      const next = await run('Refreshing connection...', () => api('/api/whatsapp/connection'));
+      if (!stopped) {
+        setConnection(next || null);
+        timer = setTimeout(poll, 10000);
+      }
+    };
+    timer = setTimeout(poll, 10000);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [connection?.state]);
   return <section className="adm-card">
     <h1>WhatsApp connection</h1>
     <p role="status">{connection?.state === 'open' ? 'Connected' : `State: ${connection?.state || 'checking'}`}</p>
-    <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below, then refresh the status.</p>
+    <p>On your phone, open WhatsApp, then Linked devices, then Link a device. Scan the QR code below. The code and connection status refresh automatically.</p>
     <button disabled={!!busy} onClick={refresh}>Refresh status</button>
     {connection?.state !== 'open' && <button disabled={!!busy} onClick={link}>Show QR code</button>}
     <Status busy={busy} err={err} />

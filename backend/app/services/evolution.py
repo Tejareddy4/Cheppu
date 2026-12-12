@@ -41,6 +41,11 @@ def _webhook() -> dict:
             "headers": {SECRET_HEADER: config.WHATSAPP_WEBHOOK_SECRET}, "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"]}
 
 
+def qr() -> dict:
+    body = _ok(_call("GET", f"/instance/connect/{config.EVOLUTION_INSTANCE}"))
+    return {"qr": body.get("base64"), "pairing_code": body.get("pairingCode")}
+
+
 def link() -> dict:
     """Create the instance if needed, (re)register the webhook, and return the QR / pairing code while not linked."""
     name, st = config.EVOLUTION_INSTANCE, state()
@@ -51,8 +56,8 @@ def link() -> dict:
         _ok(_call("POST", f"/webhook/set/{name}", {"webhook": _webhook()}))
     if st == "open":
         return {"state": st, "qr": None, "pairing_code": None}
-    body = _ok(_call("GET", f"/instance/connect/{name}"))
-    return {"state": st, "qr": body.get("base64"), "pairing_code": body.get("pairingCode")}
+    code = qr()
+    return {"state": state(), **code}
 
 
 def logout() -> None:
