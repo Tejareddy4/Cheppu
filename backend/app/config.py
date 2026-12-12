@@ -114,6 +114,8 @@ if SUPER_ADMIN_EMAIL:
     ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
+# Optional spoken text for callers who ask for a person, e.g. "040 1234 5678, Monday to Friday 10 to 5". Empty = promise a callback.
+OFFICE_HELPLINE = os.getenv("OFFICE_HELPLINE", "")
 # LiveKit Cloud project (wss://<project>.livekit.cloud) for the desk's talking avatar. Empty = avatar off.
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
