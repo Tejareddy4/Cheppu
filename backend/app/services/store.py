@@ -232,7 +232,7 @@ def add_submission(sid: str, lang: str, rtype: str, mobile: str | None, fields: 
     rows = _run(
         "INSERT INTO submissions (session_id, lang, request_type, mobile, fields, letter, office, channel, member_id, pdf, eligibility) VALUES (?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT (session_id) DO NOTHING RETURNING session_id",
-        (sid, lang, rtype, _mobile(mobile), seal.dumps(fields), seal.dumps(letter), office, channel, member_id, pdf,
+        (sid, lang, rtype, _mobile(mobile), seal.dumps(fields), seal.dumps(letter), office, channel, member_id, seal.seal_bytes(pdf),
          seal.dumps(eligibility) if eligibility else None),
         fetch=True,
     )
@@ -407,7 +407,7 @@ def member_history(member_id: str) -> list[dict]:
 
 def submission_pdf(key: str) -> bytes | None:
     rows = _run("SELECT pdf FROM submissions WHERE session_id=?", (key,), fetch=True)
-    return _bytes(rows[0][0]) if rows else None
+    return seal.open_bytes(_bytes(rows[0][0])) if rows else None
 
 
 def get_submission(key: str) -> dict | None:
@@ -432,7 +432,7 @@ def set_submission_fields(key: str, fields: dict, mobile: str | None = None) -> 
 def set_submission_result(key: str, letter: dict, pdf: bytes | None = None) -> None:
     """Overwrite the JSON result and attach the filled PDF (COALESCE keeps any existing bytes)."""
     _run("UPDATE submissions SET letter=?, pdf=COALESCE(?, pdf) WHERE session_id=?",
-         (seal.dumps(letter), pdf, key))
+         (seal.dumps(letter), seal.seal_bytes(pdf), key))
 
 
 # ---- templates ----------------------------------------------------------

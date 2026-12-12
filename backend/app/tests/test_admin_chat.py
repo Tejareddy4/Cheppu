@@ -43,7 +43,7 @@ def test_chat_answers_from_exact_counts_and_newest_records(admin):
 
 def test_sync_without_postgres_is_a_noop():
     out = admin_chat.sync()
-    assert out["indexed"] == 0 and "Postgres" in out["reason"]
+    assert out["indexed"] == 0 and out["pending"] == 0 and "Postgres" in out["reason"]
 
 
 def test_office_records_never_reach_the_citizen_rag(monkeypatch):

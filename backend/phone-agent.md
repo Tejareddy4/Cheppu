@@ -136,7 +136,7 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - URL: `{APP_URL}/api/agent/tools/handoff`
 - Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "reason": "optional short text"}`
 - Response: `{"ok", "speech", "state": "HANDOFF", "state_note", "helpline": true|false}`. The call is recorded as outcome `handoff`.
-- With `LIVE_AGENT_NUMBER` set, `state` is `TRANSFER` and the answer also has `transfer_number`. Never say that number aloud.
+- With `LIVE_AGENT_NUMBER` set, `state` is `TRANSFER` and the answer also has `transfer_number`. Never say that number aloud. It is only sent when the call has the right agent token; without it the caller hears the help line.
 - Transfer setup in Sarvam: Settings, In Call Actions, turn on call forwarding. Use a fixed destination, or save `transfer_number` from this tool into an agent variable and use that variable. It cannot be tested in the browser chat, only on a real call ([Sarvam guide](https://docs.sarvam.ai/voice-agents/build/tools/call-transfer)).
 
 ### off_topic

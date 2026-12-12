@@ -39,6 +39,8 @@ def test_handoff_gives_the_live_number_and_unknown_callers_start_in_english(admi
     monkeypatch.setattr(config, "LIVE_AGENT_NUMBER", "+914012345678")
     r = tool(admin, "handoff", {"call_id": "lv", "lang": "en"}).json()
     assert r["state"] == "TRANSFER" and r["transfer_number"] == "+914012345678" and "4012345678" not in r["speech"]
+    r = tool(admin, "handoff", {"call_id": "lv2", "lang": "en", "_authed": True}, headers={"X-Agent-Token": "wrong"})
+    assert r.json()["state"] == "HANDOFF" and "4012345678" not in r.text  # without the token the number stays private
     assert admin.post("/api/agent/start", json={}, headers=H).json()["language"] == "en-IN"
 
 

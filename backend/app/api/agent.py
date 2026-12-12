@@ -260,7 +260,7 @@ def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_reques
 def _t_handoff(a: dict, lang: str) -> dict:
     if a.get("call_id"):
         store.save_call(_sid(str(a["call_id"])), lang=lang, outcome="handoff")
-    if config.LIVE_AGENT_NUMBER:
+    if config.LIVE_AGENT_NUMBER and a.get("_authed"):  # handoff is public, the live agent's number is not
         return _out(_say("transfer", lang), "TRANSFER", "Say this, then use call_transfer at once to the number in transfer_number. If the transfer fails, "
                     "read out the office number instead and never promise a callback.", helpline=bool(config.OFFICE_HELPLINE.strip()), transfer_number=config.LIVE_AGENT_NUMBER)
     h = config.OFFICE_HELPLINE.strip()
