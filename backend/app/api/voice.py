@@ -14,6 +14,24 @@ router = APIRouter(prefix="/api/session")
 
 MAX_AUDIO = 5 * 1024 * 1024
 
+# The redesigned site's voice-on-forms page (voice.jsx) asks the server to speak its lines:
+# POST /api/voice/speak {text, lang} -> {audio: base64 WAV}. When TTS is unavailable it
+# gracefully falls back to the browser's own speech.
+speak_router = APIRouter(prefix="/api/voice")
+
+
+class SpeakIn(BaseModel):
+    text: str
+    lang: str = "en-IN"
+
+
+@speak_router.post("/speak")
+def speak_line(body: SpeakIn):
+    if not body.text.strip():
+        raise HTTPException(400, "text is empty")
+    audio = tts.speak(body.text, body.lang if body.lang in i18n.LANGS else i18n.DEFAULT)
+    return {"audio": audio}
+
 
 @router.post("/{sid}/audio")
 def post_audio(sid: str, file: UploadFile = File(...), speak: str = Query(default="yes")):
