@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.api import admin, agent, avatar, campaigns, desk, forms, letter, live, public, session, voice, whatsapp_chat, whatsapp_history
-from app.services import ai, auth, evolution, form_agent, intents, notices, office, rag, service_forms, store, templates
+from app.services import admin_chat, ai, auth, evolution, form_agent, intents, notices, office, rag, service_forms, store, templates
 from app.services import campaigns as campaign_jobs
 
 logging.basicConfig(level=logging.INFO)
@@ -40,6 +40,7 @@ except Exception as e:  # DB down: tried again at the next start
 templates.load_all()  # admin-uploaded forms become voice request types
 notices.seed()
 rag.sync_later()  # eligibility, checklists and notices answer free questions
+admin_chat.sync_later()  # the admin chat assistant indexes the office's own records
 app.include_router(forms.router)
 app.include_router(public.router)  # public pages: services, meetings, notices, questions
 threading.Thread(target=auth.ensure_super_admin, daemon=True).start()

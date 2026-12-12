@@ -51,11 +51,18 @@ const browserSay = (text, lang) => until((done) => {
 });
 
 /** Say a text aloud; resolves when it ends or something else starts speaking. Call it from a tap. */
+/** Play the audio lock open inside a tap: speech that arrives later (an assistant's answer, minutes of
+ *  reading) is then never blocked by the browser's autoplay rules. Call it from every tap that will
+ *  lead to spoken audio. */
+export function primeAudio() {
+  player.src = SILENCE;
+  player.play().catch(() => {});
+}
+
 export async function speak(text, lang) {
   hush();
   const mine = turn;
-  player.src = SILENCE;
-  player.play().catch(() => {});
+  primeAudio();
   const useServer = await serverSpeech();
   for (const part of parts(text)) {
     let audio = null;

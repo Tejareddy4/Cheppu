@@ -131,6 +131,7 @@ _STOP = frozenset("a an the is are am be do does did can could will would should
 _pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="rag")
 _corpus: tuple | None = None  # (fingerprint, [(id, source, text, word counts, length)], {word: pieces with it}, average length)
 _PUBLIC_PREFIXES = ("checklist:", "Notice: ", "Meeting: ", "Form: ")
+_ADMIN_PREFIXES = ("admin:",)  # the admin chat's own record documents: citizens must never retrieve them
 
 
 def tokenize(text: str) -> list[str]:
@@ -144,7 +145,7 @@ def _load_corpus(public: dict[str, str]) -> tuple:
     global _corpus
     mark = (store.kb_fingerprint(), tuple(public.items()))
     if _corpus is None or _corpus[0] != mark:
-        rows = [(i, s, t) for i, s, t in store.kb_all() if not s.startswith(_PUBLIC_PREFIXES)]
+        rows = [(i, s, t) for i, s, t in store.kb_all() if not s.startswith(_PUBLIC_PREFIXES) and not s.startswith(_ADMIN_PREFIXES)]
         rows += [(f"{s}:{i}", s, t) for s, text in public.items() for i, t in enumerate(chunks(text))]
         rows = [(i, s, t, Counter(tokenize(t))) for i, s, t in rows]
         rows = [(*r, sum(r[3].values())) for r in rows]
@@ -176,7 +177,8 @@ def search(query: str, k: int = 4) -> list[dict]:
     try:
         meaning = store.search_chunks(embed(query), POOL) if config.GEMINI_API_KEY else []
         # Published records take effect immediately, even when re-indexing failed or a notice was deleted.
-        meaning = [h for h in meaning if not h[1].startswith(_PUBLIC_PREFIXES) or h[2] in public.get(h[1], "")]
+        meaning = [h for h in meaning if not h[1].startswith(_ADMIN_PREFIXES)
+                   and (not h[1].startswith(_PUBLIC_PREFIXES) or h[2] in public.get(h[1], ""))]
     except Exception as e:
         meaning = []
         if not words.result():

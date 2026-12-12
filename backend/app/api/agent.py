@@ -230,7 +230,7 @@ def _t_documents_required(a: dict, lang: str) -> dict:
         ans = rag.answer(redact(question), lang, "phone")
         if ans != i18n.ui(lang, "rag_unknown"):
             return _out(ans, "ANSWERED", "Say this word for word. Never add documents or offices it did not say.")
-    services = [{"key": k, "title": i18n.rtype(lang, k)["title"]} for k in config.offered()]
+    services = [{"key": k, "title": i18n.rtype(lang, k)["title"]} for k, rt in config.offered().items() if not rt.get("template_id")]
     return _out(", ".join(s["title"] for s in services) + ". " + i18n.ui(lang, "ask_problem"), "NEED_SERVICE",
                 "Service unclear. Say this, let the caller choose one, then call documents_required again with service set to its key. Never guess documents.",
                 services=services)
