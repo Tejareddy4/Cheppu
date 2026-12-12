@@ -36,3 +36,11 @@ Both defects were reproduced with failing regression checks before the fixes.
 - **Re-index all restores removed built-in documents**, as its confirmation states. Deploying the changed chunking rules can also re-embed retained built-in documents at startup when Postgres and Gemini are configured.
 
 These checks preceded integration with newer main-branch changes. Existing application containers were not rebuilt or restarted during verification. The temporary browser tab, test server and database container were removed after checking.
+
+## PR integration follow-up
+
+- Resolved the grievance branch against current main, preserving phone lookup and manual identity verification: 154 offline backend tests and frontend build passed.
+- Integrated the AWS branch's WhatsApp pairing page with the grievance menu, then integrated both branches into the dashboard. The pairing browser check covers QR display, failure recovery and connected state using mocked responses. Deployment rollback/startup checks passed without AWS access.
+- Fixed profiles with missing mobile numbers showing unrelated citizens as household members. The new regression failed before the fix and passes afterward.
+- The combined dashboard passed 171 offline backend tests (the two optional pgvector tests were skipped), the frontend build, unsaved-navigation test and WhatsApp pairing browser check. Frontend tests now run during Docker/CI builds.
+- Suggested review/merge order: grievance PR #14, AWS PR #18, then the admin-dashboard PR. No PR was merged and no deployment was initiated by this pass.

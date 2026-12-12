@@ -75,7 +75,7 @@ python -m pytest -q
 
 The pgvector storage checks also run when `TEST_RAG_DATABASE_URL` points to a disposable Postgres database with pgvector installed. They use a temporary schema and verify replacement, retrieval, deletion, and rollback after a failed document write. Without that variable, those two checks are skipped. The normal suite uses temporary SQLite data.
 
-From `frontend/`, run `npm run build` and `node --test tests/unsaved-guard.test.mjs` to check the bundle and unsaved-navigation handling.
+From `frontend/`, run `npm test` and `npm run build` to check unsaved-navigation handling and the bundle. The Docker build runs both, including in GitHub CI.
 
 With Docker running and `GEMINI_API_KEY` configured, run the live voice end-to-end script (replace the example utterances with the lines you want to try):
 
