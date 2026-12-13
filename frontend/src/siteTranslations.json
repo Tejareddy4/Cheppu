@@ -1,5 +1,10 @@
 {
   "hi-IN": {
+    "Could not delete the saved chat. Try again.": "सहेजी गई बातचीत नहीं मिट सकी। फिर कोशिश करें।",
+    "Delete saved chat": "सहेजी गई बातचीत मिटाएं",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "पहचान संख्याएं हटाकर बातचीत का पाठ कर्मचारियों की समीक्षा और परीक्षण के लिए सहेजा जाता है। ऑडियो नहीं सहेजा जाता।",
+    "Delete saved check": "सहेजी गई जांच मिटाएं",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "पहले कुछ सवालों के जवाब दें। पहचान संख्याएं हटाकर पाठ समीक्षा और परीक्षण के लिए सहेजा जाता है; ऑडियो नहीं।",
     "Home": "होम",
     "How it works": "यह कैसे काम करता है",
     "Services": "सेवाएं",
@@ -268,6 +273,11 @@
     "Talk through your question, or request a call from our team.": "अपने सवाल पर सीधे बात करें, या हमारी टीम से कॉल का अनुरोध करें।"
   },
   "ta-IN": {
+    "Could not delete the saved chat. Try again.": "சேமித்த உரையாடலை நீக்க முடியவில்லை. மீண்டும் முயலவும்.",
+    "Delete saved chat": "சேமித்த உரையாடலை நீக்கு",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "அடையாள எண்களை நீக்கி, பணியாளர் ஆய்வு மற்றும் சோதனைக்காக உரையாடல் உரை சேமிக்கப்படுகிறது. ஒலி சேமிக்கப்படாது.",
+    "Delete saved check": "சேமித்த சரிபார்ப்பை நீக்கு",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "முதலில் சில கேள்விகளுக்கு பதிலளிக்கவும். அடையாள எண்கள் நீக்கப்பட்ட உரை ஆய்வு மற்றும் சோதனைக்காக சேமிக்கப்படும்; ஒலி சேமிக்கப்படாது.",
     "Home": "முகப்பு",
     "How it works": "இது எவ்வாறு செயல்படுகிறது",
     "Services": "சேவைகள்",
@@ -536,6 +546,11 @@
     "Talk through your question, or request a call from our team.": "உங்கள் சந்தேகங்களைப் பற்றிப் பேசுங்கள், அல்லது எங்கள் குழு உங்களை அழைக்கக் கோருங்கள்."
   },
   "kn-IN": {
+    "Could not delete the saved chat. Try again.": "ಉಳಿಸಿದ ಸಂಭಾಷಣೆ ಅಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "Delete saved chat": "ಉಳಿಸಿದ ಸಂಭಾಷಣೆ ಅಳಿಸಿ",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "ಗುರುತಿನ ಸಂಖ್ಯೆಗಳನ್ನು ತೆಗೆದು, ಸಿಬ್ಬಂದಿ ಪರಿಶೀಲನೆ ಮತ್ತು ಪರೀಕ್ಷೆಗಾಗಿ ಸಂಭಾಷಣೆಯ ಪಠ್ಯ ಉಳಿಸಲಾಗುತ್ತದೆ. ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.",
+    "Delete saved check": "ಉಳಿಸಿದ ಪರಿಶೀಲನೆ ಅಳಿಸಿ",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "ಮೊದಲು ಕೆಲವು ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ. ಗುರುತಿನ ಸಂಖ್ಯೆಗಳನ್ನು ತೆಗೆದ ಪಠ್ಯ ಪರಿಶೀಲನೆ ಮತ್ತು ಪರೀಕ್ಷೆಗಾಗಿ ಉಳಿಸಲಾಗುತ್ತದೆ; ಧ್ವನಿ ಉಳಿಸುವುದಿಲ್ಲ.",
     "Home": "ಮುಖಪುಟ",
     "How it works": "ಇದು ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ",
     "Services": "ಸೇವೆಗಳು",
@@ -804,6 +819,11 @@
     "Talk through your question, or request a call from our team.": "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯ ಬಗ್ಗೆ ಮಾತನಾಡಿ, ಅಥವಾ ನಮ್ಮ ತಂಡದಿಂದ ಕರೆಗಾಗಿ ವಿನಂತಿಸಿ."
   },
   "ml-IN": {
+    "Could not delete the saved chat. Try again.": "സൂക്ഷിച്ച സംഭാഷണം ഇല്ലാതാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
+    "Delete saved chat": "സൂക്ഷിച്ച സംഭാഷണം ഇല്ലാതാക്കുക",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "തിരിച്ചറിയൽ നമ്പറുകൾ നീക്കിയ സംഭാഷണരേഖ ജീവനക്കാരുടെ അവലോകനത്തിനും പരിശോധനയ്ക്കുമായി സൂക്ഷിക്കും. ശബ്ദം സൂക്ഷിക്കില്ല.",
+    "Delete saved check": "സൂക്ഷിച്ച പരിശോധന ഇല്ലാതാക്കുക",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "ആദ്യം ചില ചോദ്യങ്ങൾക്ക് ഉത്തരം നൽകുക. തിരിച്ചറിയൽ നമ്പറുകൾ നീക്കിയ രേഖ അവലോകനത്തിനും പരിശോധനയ്ക്കുമായി സൂക്ഷിക്കും; ശബ്ദം സൂക്ഷിക്കില്ല.",
     "Home": "ഹോം",
     "How it works": "ഇത് എങ്ങനെ പ്രവർത്തിക്കുന്നു",
     "Services": "സേവനങ്ങൾ",
@@ -1072,6 +1092,11 @@
     "Talk through your question, or request a call from our team.": "നിങ്ങളുടെ സംശയങ്ങളെക്കുറിച്ച് സംസാരിക്കുക, അല്ലെങ്കിൽ ഞങ്ങളുടെ ടീം തിരികെ വിളിക്കാനായി അഭ്യർത്ഥിക്കുക."
   },
   "mr-IN": {
+    "Could not delete the saved chat. Try again.": "जतन केलेले संभाषण हटवता आले नाही. पुन्हा प्रयत्न करा.",
+    "Delete saved chat": "जतन केलेले संभाषण हटवा",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "ओळख क्रमांक काढून संभाषणाचा मजकूर कर्मचारी पुनरावलोकन आणि चाचणीसाठी जतन केला जातो. ध्वनी जतन केला जात नाही.",
+    "Delete saved check": "जतन केलेली तपासणी हटवा",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "आधी काही प्रश्नांची उत्तरे द्या. ओळख क्रमांक काढलेला मजकूर पुनरावलोकन आणि चाचणीसाठी जतन होतो; ध्वनी जतन होत नाही.",
     "Home": "मुख्यपृष्ठ",
     "How it works": "हे कसे काम करते",
     "Services": "सेवा",
@@ -1340,6 +1365,11 @@
     "Talk through your question, or request a call from our team.": "तुमच्या प्रश्नाबाबत चर्चा करा, किंवा आमच्या चमूकडून कॉलची विनंती करा."
   },
   "gu-IN": {
+    "Could not delete the saved chat. Try again.": "સાચવેલી વાતચીત કાઢી શકાઈ નથી. ફરી પ્રયત્ન કરો.",
+    "Delete saved chat": "સાચવેલી વાતચીત કાઢો",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "ઓળખ નંબર દૂર કરીને વાતચીતનું લખાણ કર્મચારીઓની સમીક્ષા અને પરીક્ષણ માટે સાચવવામાં આવે છે. અવાજ સાચવાતો નથી.",
+    "Delete saved check": "સાચવેલી તપાસ કાઢો",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "પહેલા થોડા પ્રશ્નોના જવાબ આપો. ઓળખ નંબર દૂર કરેલું લખાણ સમીક્ષા અને પરીક્ષણ માટે સાચવવામાં આવે છે; અવાજ સાચવાતો નથી.",
     "Services could not be loaded.": "સેવાઓ લોડ થઈ શકી નથી.",
     "Try the services page": "સેવાઓનું પેજ તપાસી જુઓ",
     "Loading services…": "સેવાઓ લોડ થઈ રહી છે…",
@@ -1608,6 +1638,11 @@
     "Talk through your question, or request a call from our team.": "તમારા પ્રશ્ન વિશે વાત કરો, અથવા અમારી ટીમ તરફથી કૉલ માટે વિનંતી કરો."
   },
   "bn-IN": {
+    "Could not delete the saved chat. Try again.": "সংরক্ষিত কথোপকথন মোছা যায়নি। আবার চেষ্টা করুন।",
+    "Delete saved chat": "সংরক্ষিত কথোপকথন মুছুন",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "পরিচয় নম্বর সরিয়ে কথোপকথনের লেখা কর্মীদের পর্যালোচনা ও পরীক্ষার জন্য রাখা হয়। অডিও রাখা হয় না।",
+    "Delete saved check": "সংরক্ষিত যাচাই মুছুন",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "প্রথমে কয়েকটি প্রশ্নের উত্তর দিন। পরিচয় নম্বর সরানো লেখা পর্যালোচনা ও পরীক্ষার জন্য রাখা হয়; অডিও রাখা হয় না।",
     "Services could not be loaded.": "পরিষেবাগুলি লোড করা যায়নি।",
     "Try the services page": "পরিষেবার পেজটি দেখুন",
     "Loading services…": "পরিষেবা লোড হচ্ছে…",
@@ -1876,6 +1911,11 @@
     "Talk through your question, or request a call from our team.": "আপনার প্রশ্ন নিয়ে কথা বলুন, অথবা আমাদের দলের কাছ থেকে কলের অনুরোধ জানান।"
   },
   "od-IN": {
+    "Could not delete the saved chat. Try again.": "ସଞ୍ଚିତ କଥୋପକଥନ ହଟାଇ ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+    "Delete saved chat": "ସଞ୍ଚିତ କଥୋପକଥନ ହଟାନ୍ତୁ",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "ପରିଚୟ ସଂଖ୍ୟା ହଟାଇ କଥୋପକଥନର ଲେଖା କର୍ମଚାରୀଙ୍କ ସମୀକ୍ଷା ଓ ପରୀକ୍ଷା ପାଇଁ ରଖାଯାଏ। ଅଡିଓ ରଖାଯାଏ ନାହିଁ।",
+    "Delete saved check": "ସଞ୍ଚିତ ଯାଞ୍ଚ ହଟାନ୍ତୁ",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "ପ୍ରଥମେ କିଛି ପ୍ରଶ୍ନର ଉତ୍ତର ଦିଅନ୍ତୁ। ପରିଚୟ ସଂଖ୍ୟା ହଟାଇଥିବା ଲେଖା ସମୀକ୍ଷା ଓ ପରୀକ୍ଷା ପାଇଁ ରଖାଯାଏ; ଅଡିଓ ରଖାଯାଏ ନାହିଁ।",
     "Home": "ମୂଳ ପୃଷ୍ଠା",
     "How it works": "ଏହା କିପରି କାମ କରେ",
     "Services": "ସେବାସମୂହ",
@@ -2144,6 +2184,11 @@
     "Talk through your question, or request a call from our team.": "ଆପଣଙ୍କ ପ୍ରଶ୍ନ ବିଷୟରେ କଥା ହୁଅନ୍ତୁ, କିମ୍ବା ଆମ ଦଳ ପକ୍ଷରୁ କଲ୍ ପାଇଁ ଅନୁରୋଧ କରନ୍ତୁ।"
   },
   "pa-IN": {
+    "Could not delete the saved chat. Try again.": "ਸੰਭਾਲੀ ਗੱਲਬਾਤ ਮਿਟ ਨਹੀਂ ਸਕੀ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "Delete saved chat": "ਸੰਭਾਲੀ ਗੱਲਬਾਤ ਮਿਟਾਓ",
+    "Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.": "ਪਛਾਣ ਨੰਬਰ ਹਟਾ ਕੇ ਗੱਲਬਾਤ ਦਾ ਲਿਖਤ ਰੂਪ ਸਟਾਫ਼ ਦੀ ਸਮੀਖਿਆ ਅਤੇ ਜਾਂਚ ਲਈ ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ। ਆਡੀਓ ਨਹੀਂ ਸੰਭਾਲੀ ਜਾਂਦੀ।",
+    "Delete saved check": "ਸੰਭਾਲੀ ਜਾਂਚ ਮਿਟਾਓ",
+    "Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.": "ਪਹਿਲਾਂ ਕੁਝ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦਿਓ। ਪਛਾਣ ਨੰਬਰ ਹਟਾਇਆ ਲਿਖਤ ਸਮੀਖਿਆ ਅਤੇ ਜਾਂਚ ਲਈ ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ; ਆਡੀਓ ਨਹੀਂ।",
     "Services could not be loaded.": "ਸੇਵਾਵਾਂ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀਆਂ।",
     "Try the services page": "ਸੇਵਾਵਾਂ ਵਾਲਾ ਪੰਨਾ ਦੇਖੋ",
     "Loading services…": "ਸੇਵਾਵਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ…",

@@ -25,6 +25,14 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def isolated_quality_records():
+    from app.services import rag, store
+    for table in ("quality_turns", "quality_cases", "quality_runs", "quality_deleted"):
+        store._run(f"DELETE FROM {table}")
+    rag._embeddings.clear()
+
+
 @pytest.fixture
 def client():
     with TestClient(app) as test_client:

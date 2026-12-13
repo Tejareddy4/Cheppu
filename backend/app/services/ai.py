@@ -129,6 +129,8 @@ def job_for(models) -> str:
 def record(job: str, model: str, started: float, ok: bool, tokens_in: int = 0, tokens_out: int = 0) -> None:
     """Log one AI call without slowing the caller."""
     ms = int((time.monotonic() - started) * 1000)
+    from app.services import quality
+    quality.model_call(job, model, ms, ok)
 
     def write():
         try:

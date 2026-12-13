@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { askOffice } from '../api.js';
+import { askOffice, deleteChat } from '../api.js';
 import { useSite } from '../Site.jsx';
 import { hush, MicButton, primeAudio, speak, SpeakButton } from '../voice.jsx';
 import Icon from './Icon.jsx';
@@ -16,8 +16,16 @@ export default function CitizenChat() {
   const [micState, setMicState] = useState('idle');
   const [micKey, setMicKey] = useState(0);
   const dialog = useRef(null), input = useRef(null), end = useRef(null), request = useRef(null);
+  const conversation = useRef(crypto.randomUUID()), inputMode = useRef('text');
   const stop = () => { request.current?.abort(); request.current = null; setBusy(false); hush(); };
-  const clear = () => { stop(); setMessages([]); setError(''); setQuestion(''); setMicKey((key) => key + 1); setMicState('idle'); };
+  const clear = () => { stop(); conversation.current = crypto.randomUUID(); inputMode.current = 'text'; setMessages([]); setError(''); setQuestion(''); setMicKey((key) => key + 1); setMicState('idle'); };
+  const remove = async () => {
+    stop();
+    setBusy(true);
+    try { await deleteChat(conversation.current); clear(); }
+    catch { setError(t('Could not delete the saved chat. Try again.', 'సేవ్ చేసిన సంభాషణను తొలగించలేకపోయాము. మళ్లీ ప్రయత్నించండి.')); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { clear(); }, [lang]);
   useEffect(() => () => { request.current?.abort(); hush(); }, []);
   useEffect(() => {
@@ -35,10 +43,11 @@ export default function CitizenChat() {
     setQuestion(text); setError(''); setBusy(true);
     const timer = setTimeout(() => controller.abort(), 35000);
     try {
-      const result = await askOffice(text, lang, controller.signal, messages.slice(-4));
+      const result = await askOffice(text, lang, controller.signal, messages.slice(-4), conversation.current, inputMode.current);
       if (controller.signal.aborted) return;
       setMessages((old) => [...old.slice(-18), { question: text, answer: result.answer }]);
       setQuestion('');
+      inputMode.current = 'text';
       if (aloud) void speak(result.answer, lang, slow ? 0.8 : 1);
     } catch (e) {
       if (request.current === controller) setError(t('We could not get an answer. Your question is still here. Try again, or browse Services.', 'సమాధానం రాలేదు. మీ ప్రశ్న ఇక్కడే ఉంది. మళ్లీ ప్రయత్నించండి లేదా సేవలు చూడండి.'));
@@ -55,6 +64,8 @@ export default function CitizenChat() {
       {open && <>
         <header className="chat-head"><div><span className="eyebrow">{t('YOUR CITIZEN ASSISTANT', 'మీ సహాయకుడు')}</span><h2 id="chat-title">{t('Ask Cheppu', 'చెప్పును అడగండి')}</h2></div><button className="btn ghost" type="button" onClick={() => setOpen(false)} aria-label={t('Close chat', 'మూసివేయి')}><Icon name="xmark" size={20} /></button></header>
         <div className="chat-options">
+          <small>{t('Text conversations are saved for staff review and testing, with identity numbers removed. Audio is not saved.', 'గుర్తింపు సంఖ్యలను తొలగించి, సమీక్ష మరియు పరీక్షల కోసం సంభాషణలను సేవ్ చేస్తాము. ఆడియో సేవ్ చేయము.')}</small>
+          <button type="button" className="btn ghost" onClick={remove} disabled={busy}>{t('Delete saved chat', 'సేవ్ చేసిన సంభాషణను తొలగించు')}</button>
           <label><input type="checkbox" checked={aloud} onChange={(e) => { setAloud(e.target.checked); hush(); }} />{t('Read replies aloud', 'సమాధానాలు వినండి')}</label>
           <label><input type="checkbox" checked={slow} onChange={(e) => { setSlow(e.target.checked); hush(); }} />{t('Slower speech', 'నెమ్మదిగా మాట్లాడండి')}</label>
         </div>
@@ -71,8 +82,8 @@ export default function CitizenChat() {
         </div>
         <form className="chat-compose" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
           <label htmlFor="citizen-question">{t('Your question', 'మీ ప్రశ్న')}</label>
-          <textarea ref={input} id="citizen-question" rows={2} maxLength={600} value={question} disabled={busy} onChange={(e) => setQuestion(e.target.value)} placeholder={t('What would you like help with?', 'మీకు ఏ సహాయం కావాలి?')} />
-          <div className="row"><MicButton key={micKey} lang={lang} disabled={busy} onStateChange={setMicState} onError={setError} label={t('Speak your question', 'మీ ప్రశ్న చెప్పండి')} onText={(text) => { setQuestion(text); setError(''); }} /><span role="status">{micState === 'listening' ? t('Listening… tap the mic to finish', 'వింటున్నాం… ముగించడానికి మైక్ నొక్కండి') : micState === 'thinking' ? t('Writing your words…', 'మీ మాటలు రాస్తున్నాం…') : t('Speak, check, then send', 'చెప్పండి, చూసి పంపండి')}</span><button className="btn gold" disabled={busy || micState !== 'idle' || question.trim().length < 2}>{t('Send', 'పంపండి')}</button>{busy && <button type="button" className="more" onClick={stop}>{t('Cancel', 'రద్దు')}</button>}</div>
+          <textarea ref={input} id="citizen-question" rows={2} maxLength={600} value={question} disabled={busy} onChange={(e) => { inputMode.current = 'text'; setQuestion(e.target.value); }} placeholder={t('What would you like help with?', 'మీకు ఏ సహాయం కావాలి?')} />
+          <div className="row"><MicButton key={micKey} lang={lang} disabled={busy} onStateChange={setMicState} onError={setError} label={t('Speak your question', 'మీ ప్రశ్న చెప్పండి')} onText={(text) => { inputMode.current = 'voice'; setQuestion(text); setError(''); }} /><span role="status">{micState === 'listening' ? t('Listening… tap the mic to finish', 'వింటున్నాం… ముగించడానికి మైక్ నొక్కండి') : micState === 'thinking' ? t('Writing your words…', 'మీ మాటలు రాస్తున్నాం…') : t('Speak, check, then send', 'చెప్పండి, చూసి పంపండి')}</span><button className="btn gold" disabled={busy || micState !== 'idle' || question.trim().length < 2}>{t('Send', 'పంపండి')}</button>{busy && <button type="button" className="more" onClick={stop}>{t('Cancel', 'రద్దు')}</button>}</div>
         </form>
         <div className="chat-foot"><a href="/kiosk">{t('Start a guided application', 'దరఖాస్తు ప్రారంభించండి')}</a><button type="button" className="more" onClick={clear}>{t('Clear chat', 'చాట్ తొలగించండి')}</button></div>
       </>}

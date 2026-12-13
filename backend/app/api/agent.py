@@ -52,6 +52,7 @@ class TurnIn(BaseModel):
 class AskIn(BaseModel):
     question: str
     lang: str = i18n.DEFAULT
+    call_id: str = ""
 
 
 def _sid(call_id: str) -> str:
@@ -87,7 +88,11 @@ def agent_turn(body: TurnIn, x_agent_token: str | None = Header(default=None)):
 def agent_ask(body: AskIn, x_agent_token: str | None = Header(default=None)):
     _auth(x_agent_token)
     lang = body.lang if body.lang in i18n.LANGS else i18n.DEFAULT
-    return {"say": rag.answer(redact(body.question), lang, "phone")}
+    from app.services import quality
+    with quality.capture(body.question, lang, "phone", conversation_id=_sid(body.call_id) if body.call_id else "", surface="phone_question", input_mode="voice"):
+        answer = rag.answer(redact(body.question), lang, "phone")
+        quality.mark(answer=answer)
+    return {"say": answer}
 
 
 @router.post("/kb/search")
@@ -275,7 +280,8 @@ def _t_lookup(a: dict, lang: str) -> dict:
     r = phone_lookup.search(redact(question), lang)
     if r["state"] == "NEED_STATUS":  # lookup is public, a caller's status is not
         return _t_status(a, lang) if a.get("_authed") else _fallback("application_status", lang, "no_access")
-    store.log_question("phone", lang, redact(question), r["state"] == "ANSWERED")
+    if r["state"] == "ANSWERED" and r.get("source") != "knowledge_base":
+        store.log_question("phone", lang, redact(question), True)  # KB outcomes are recorded once by kb_answer
     if r["state"] == "ANSWERED":
         return _out(r["speech"], "ANSWERED", "Say this faithfully in the caller's language. Never add documents, offices, dates or rules it did not say.",
                     source=r["source"], **({"request_type": r["service"]} if r.get("service") else {}))

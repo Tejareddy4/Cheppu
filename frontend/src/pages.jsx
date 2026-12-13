@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { askMeeting, checkEligibility, listMeetings, listNotices, listServices } from './api.js';
+import { askMeeting, checkEligibility, deleteChat, listMeetings, listNotices, listServices } from './api.js';
 import { hush, MicButton, speak, SpeakButton, VoiceField } from './voice.jsx';
 import { PageHead, useSite } from './Site.jsx';
 import { toast } from './components/Toasts.jsx';
@@ -200,6 +200,7 @@ function EligibilityCheck({ service }) {
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
   const request = useRef(0);
+  const conversation = useRef(crypto.randomUUID());
   useEffect(() => { // language changed midway: the same question again, in the new language
     const mine = ++request.current;
     setBusy(!!s);
@@ -217,7 +218,7 @@ function EligibilityCheck({ service }) {
     const mine = ++request.current;
     setBusy(true);
     try {
-      const r = await checkEligibility(service.key, { answers, text, lang });
+      const r = await checkEligibility(service.key, { answers, text, lang, conversation_id: conversation.current });
       if (mine !== request.current) return;
       setS(r); setTyped('');
       const sorry = t('I did not understand. ', 'అర్థం కాలేదు. ');
@@ -226,18 +227,22 @@ function EligibilityCheck({ service }) {
     } catch (e) { if (mine === request.current) toast.push(e.message); } finally { if (mine === request.current) setBusy(false); }
   };
   const restart = () => { request.current++; hush(); setBusy(false); setS(null); };
+  const remove = async () => {
+    try { await deleteChat(conversation.current); conversation.current = crypto.randomUUID(); restart(); }
+    catch (e) { toast.push(e.message); }
+  };
 
   if (!s) return (
-    <section className="check">
+    <section className="check"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
       <h2>{t('Can you apply?', 'మీరు అర్హులా?')}</h2>
-      <p>{t('Answer a few questions before you fill anything. Speak, tap or type. Nothing is saved.', 'ఏదైనా నింపే ముందు కొన్ని ప్రశ్నలకు సమాధానం చెప్పండి. మాట్లాడవచ్చు, నొక్కవచ్చు, టైప్ చేయవచ్చు. ఏదీ భద్రపరచము.')}</p>
+      <p>{t('Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.', 'కొన్ని ప్రశ్నలకు సమాధానం చెప్పండి. గుర్తింపు సంఖ్యలు తొలగించిన సంభాషణను సమీక్ష కోసం సేవ్ చేస్తాము. ఆడియో సేవ్ చేయము.')}</p>
       <button type="button" className="btn" disabled={busy} onClick={() => send('', {})}>{t('Start the check', 'తనిఖీ ప్రారంభించండి')}</button>
     </section>
   );
   if (s.status !== 'ask') {
     const ok = s.status === 'eligible';
     return (
-      <section className={`check ${ok ? 'is-ok' : 'is-no'}`} aria-live="polite">
+      <section className={`check ${ok ? 'is-ok' : 'is-no'}`} aria-live="polite"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
         <h2>{ok ? t('You look eligible', 'మీరు అర్హులుగా కనిపిస్తున్నారు') : t('You may not be eligible', 'మీరు అర్హులు కాకపోవచ్చు')}</h2>
         {s.reason && <p>{s.reason}</p>}
         <p>{t('The office checks your papers and makes the final decision.', 'కార్యాలయం మీ పత్రాలు పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.')}</p>
@@ -251,7 +256,7 @@ function EligibilityCheck({ service }) {
   const q = s.question;
   const options = q.kind === 'yes_no' ? [{ value: 'yes', label: t('Yes', 'అవును') }, { value: 'no', label: t('No', 'కాదు') }] : q.options;
   return (
-    <section className="check">
+    <section className="check"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
       <p className="when">{t('Question', 'ప్రశ్న')} {Object.keys(s.answers).length + 1}</p>
       <h2 aria-live="polite">{q.question}</h2>
       {s.unclear && <p role="alert">{t('I did not understand. Please answer again.', 'అర్థం కాలేదు. మళ్లీ చెప్పండి.')}</p>}

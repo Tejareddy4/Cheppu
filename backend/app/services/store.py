@@ -8,7 +8,7 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 
 from app.config import DATABASE_URL, DB_PATH, PDF_DIR
 from app.services import seal
@@ -19,6 +19,13 @@ MAX_MEMBERS = 4  # people saved per mobile number
 _ready = False
 
 _SCHEMA = [
+    "CREATE TABLE IF NOT EXISTS quality_turns (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, at {real} NOT NULL, "
+    "channel TEXT NOT NULL, lang TEXT NOT NULL, outcome TEXT NOT NULL, ms INTEGER NOT NULL, review_status TEXT NOT NULL, payload TEXT NOT NULL, review TEXT)",
+    "CREATE INDEX IF NOT EXISTS quality_turns_at ON quality_turns (at)",
+    "CREATE INDEX IF NOT EXISTS quality_turns_conversation ON quality_turns (conversation_id, at)",
+    "CREATE TABLE IF NOT EXISTS quality_cases (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, updated {real} NOT NULL, payload TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS quality_runs (id TEXT PRIMARY KEY, at {real} NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS quality_deleted (conversation_id TEXT PRIMARY KEY, at {real} NOT NULL)",
     "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated {real} NOT NULL)",
     "CREATE TABLE IF NOT EXISTS submissions (session_id TEXT PRIMARY KEY, created_at {ts} DEFAULT CURRENT_TIMESTAMP, lang TEXT, "
     "request_type TEXT, mobile TEXT, fields {json}, letter {json}, office TEXT, channel TEXT, whatsapp_status TEXT DEFAULT 'pending', whatsapp_error TEXT)",
@@ -93,6 +100,7 @@ _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{b
                 ("whatsapp_activity", "actor", "TEXT DEFAULT ''"), ("whatsapp_activity", "request_hash", "TEXT"),
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
+                ("questions", "conversation_id", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
                 ("submissions", "reason", "TEXT"), ("submissions", "missing_docs", "TEXT"), ("submissions", "eligibility", "TEXT"),
                 ("submissions", "department", "TEXT"), ("submissions", "assignee", "TEXT"), ("submissions", "priority", "TEXT"), ("submissions", "due_at", "{real}"),
@@ -144,7 +152,7 @@ def _db():
     global _pg_conn
     with _lock:
         if not PG:
-            with _conn() as c:  # commits on exit
+            with closing(_conn()) as c, c:  # commit, then close; SQLite's context manager alone does not close
                 yield c
             return
         if _pg_conn is None or _pg_conn.closed or _pg_conn.broken:
@@ -217,6 +225,7 @@ def delete(sid: str, submissions: bool = False) -> None:
     """Drop the conversation. Finished submissions stay as the backend copy unless the user asked to delete their data."""
     _run("DELETE FROM sessions WHERE id=?", (sid,))
     if submissions:
+        quality_delete(sid)
         _run("DELETE FROM submissions WHERE session_id LIKE ?", (sid + ":%",))
         _run("DELETE FROM case_events WHERE submission_key LIKE ?", (sid + ":%",))
         _run("DELETE FROM intents WHERE session_id=?", (sid,))
@@ -581,6 +590,73 @@ def list_conversations(channel: str = "", limit: int = 25, offset: int = 0) -> d
 
 # ---- front desk queue ------------------------------------------------------
 
+def quality_save(row: dict) -> bool:
+    return bool(_run("INSERT INTO quality_turns (id, conversation_id, at, channel, lang, outcome, ms, review_status, payload) "
+                     "SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM quality_deleted WHERE conversation_id=?) RETURNING id",
+                     (row["id"], row["conversation_id"], row["at"], row["channel"], row["lang"], row["outcome"], row["ms"], "pending", seal.dumps(row), row["conversation_id"]), fetch=True))
+
+
+def quality_rows(since: float, conversation_id: str = "") -> dict:
+    where, args = "at>=?", (since,)
+    if conversation_id:
+        where += " AND conversation_id=?"
+        args += (conversation_id,)
+    total = _run(f"SELECT count(*) FROM quality_turns WHERE {where}", args, fetch=True)[0][0]
+    rows = _run(f"SELECT payload, review_status, review FROM quality_turns WHERE {where} ORDER BY at DESC, id DESC LIMIT 1000", args, fetch=True)
+    return {"total": total, "items": [{**seal.loads(p), "review_status": s, "review": seal.loads(r, {})} for p, s, r in rows]}
+
+
+def quality_get(tid: str) -> dict | None:
+    rows = _run("SELECT payload, review_status, review FROM quality_turns WHERE id=?", (tid,), fetch=True)
+    return {**seal.loads(rows[0][0]), "review_status": rows[0][1], "review": seal.loads(rows[0][2], {})} if rows else None
+
+
+def quality_review(tid: str, status: str, review: dict) -> bool:
+    return bool(_run("UPDATE quality_turns SET review_status=?, review=? WHERE id=? RETURNING id", (status, seal.dumps(review), tid), fetch=True))
+
+
+def quality_case_put(cid: str, conversation_id: str, payload: dict) -> None:
+    with _db() as c:
+        if c.execute(_q("SELECT 1 FROM quality_deleted WHERE conversation_id=?"), (conversation_id,)).fetchone():
+            raise ValueError("This conversation was deleted")
+        c.execute(_q("INSERT INTO quality_cases (id, conversation_id, updated, payload) VALUES (?,?,?,?) ON CONFLICT (id) DO UPDATE SET updated=excluded.updated, payload=excluded.payload"),
+                  (cid, conversation_id, time.time(), seal.dumps(payload)))
+
+
+def quality_cases() -> list[dict]:
+    return [{"id": i, "conversation_id": c, "updated": t, **seal.loads(p)} for i, c, t, p in
+            _run("SELECT id, conversation_id, updated, payload FROM quality_cases ORDER BY updated DESC LIMIT 200", fetch=True)]
+
+
+def quality_case_result(cid: str, approved_at: float, result: dict) -> None:
+    with _db() as c:
+        row = c.execute(_q("SELECT payload FROM quality_cases WHERE id=?"), (cid,)).fetchone()
+        if row:
+            payload = seal.loads(row[0])
+            if payload["approved_at"] == approved_at:
+                c.execute(_q("UPDATE quality_cases SET payload=? WHERE id=?"), (seal.dumps({**payload, "last_result": result}), cid))
+
+
+def quality_run_save(rid: str, status: str, payload: dict) -> None:
+    # Runs store case IDs and scores only; no copied citizen text survives a deletion.
+    _run("INSERT INTO quality_runs (id, at, status, payload) VALUES (?,?,?,?) ON CONFLICT (id) DO UPDATE SET status=excluded.status, payload=excluded.payload",
+         (rid, time.time(), status, seal.dumps(payload)))
+
+
+def quality_runs() -> list[dict]:
+    return [{"id": i, "at": t, "status": s, **seal.loads(p)} for i, t, s, p in
+            _run("SELECT id, at, status, payload FROM quality_runs ORDER BY at DESC LIMIT 20", fetch=True)]
+
+
+def quality_delete(cid: str) -> None:
+    with _db() as c:
+        # A late model response must not recreate a conversation after its owner deletes it.
+        c.execute(_q("INSERT INTO quality_deleted (conversation_id, at) VALUES (?,?) ON CONFLICT (conversation_id) DO NOTHING"), (cid, time.time()))
+        c.execute(_q("DELETE FROM quality_turns WHERE conversation_id=?"), (cid,))
+        c.execute(_q("DELETE FROM quality_cases WHERE conversation_id=?"), (cid,))
+        c.execute(_q("DELETE FROM questions WHERE conversation_id=?"), (cid,))
+
+
 _DESK_COLS = ("id", "day", "seq", "name", "mobile", "request_type", "office", "submission_key", "note", "status", "created", "updated", "handled", "by_email")
 
 
@@ -797,8 +873,11 @@ def get_call(cid: str) -> dict | None:
 
 def log_question(channel: str, lang: str, question: str, answered: bool, campaign_id: str | None = None, call_id: str | None = None) -> None:
     if question.strip():
-        _run("INSERT INTO questions (at, channel, lang, question, answered, campaign_id, call_id) VALUES (?,?,?,?,?,?,?)",
-             (time.time(), channel, lang, question.strip()[:500], int(answered), campaign_id, call_id))
+        from app.services import quality
+        cid = quality.conversation_id()
+        _run("INSERT INTO questions (at, channel, lang, question, answered, campaign_id, call_id, conversation_id) "
+             "SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM quality_deleted WHERE conversation_id=?)",
+             (time.time(), channel, lang, quality.clean(question.strip())[:500], int(answered), campaign_id, call_id, cid, cid))
 
 
 def questions_since(since: float) -> list[tuple]:

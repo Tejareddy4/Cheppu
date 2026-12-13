@@ -10,7 +10,7 @@ from app import config
 from app.graph.planner import advance, run_turn
 from app.graph.question import display_prompt
 from app.graph.state import Conv
-from app.services import conversations, i18n, intents, store, submit, tts, verify
+from app.services import conversations, i18n, intents, quality, store, submit, tts, verify
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
@@ -138,7 +138,11 @@ def _save(c: Conv) -> None:
 def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool | str = True, age_band: str | None = None) -> dict:
     if age_band in AGE_BANDS:
         c.age_band = age_band
-    out = run_turn(c, redact(text, keep_mobile=c.current_field == "mobile"), event, lang if lang in i18n.LANGS else None)
+    with quality.capture(text, c.lang, c.channel or "web", conversation_id=c.id, surface="application") as trace:
+        out = run_turn(c, redact(text, keep_mobile=c.current_field == "mobile"), event, lang if lang in i18n.LANGS else None)
+        quality.mark(answer=out["reply"], outcome=trace["outcome"] if "retrieval_ms" in trace else "workflow",
+                     surface="application_question" if "retrieval_ms" in trace else "application",
+                     step=out["conv"].step, service=out["conv"].request_type)
     c = out["conv"]
     if out.get("deleted"):  # "delete my data" said aloud: the submissions go too
         store.delete(c.id, submissions=True)
@@ -222,10 +226,13 @@ def ask(sid: str, body: AskIn):
     from app.services import rag
 
     c = load_conv(sid)
-    try:
-        answer = rag.answer(redact(body.question), c.lang, c.channel or "web") or i18n.ui(c.lang, "rag_unknown")
-    except Exception:
-        answer = i18n.ui(c.lang, "rag_unknown")
+    with quality.capture(body.question, c.lang, c.channel or "web", conversation_id=c.id, surface="application_question"):
+        try:
+            answer = rag.answer(redact(body.question), c.lang, c.channel or "web") or i18n.ui(c.lang, "rag_unknown")
+        except Exception:
+            quality.mark(outcome="error")
+            answer = i18n.ui(c.lang, "rag_unknown")
+        quality.mark(answer=answer)
     return {"say": f"{answer} {c.last_reply}".strip(), "answer": answer, "pace": pace(c)}
 
 
