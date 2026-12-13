@@ -157,3 +157,42 @@ def test_name_and_age_crosscheck_build_the_verdict():
     doc2 = {**doc, "name": "Ramanamma", "dob": "01/01/1970"}
     got2 = v._verdict_from(doc2, C)
     assert got2["verdict"] == "fail" and got2["name_match"] is False and got2["age_match"] is False
+
+
+def test_phone_call_never_asks_for_a_photo(client, monkeypatch):
+    """A phone call has no verification screen: no 'screen is open' line mid-call, and yes at the summary
+    writes the letter with the check skipped (the office verifies)."""
+    from app.api import agent
+    from app.graph import planner
+    from app.services import store
+
+    monkeypatch.setattr(config, "AGENT_TOKEN", "secret")
+    asked = []
+    real_gate = v.gate
+    monkeypatch.setattr(v, "gate", lambda c: asked.append(c.channel) or real_gate(c))
+    call = "verify-phone-1"
+    agent._drive(call, "", "te-IN", "9123400001")
+    sid = agent._sid(call)
+    from app.api.session import load_conv
+
+    c = load_conv(sid)
+    c.channel = "phone"
+    store.save(sid, c.model_dump_json())
+    r = agent._drive(call, "మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "te-IN")
+    seen = []
+    for _ in range(25):
+        seen.append(r["say"])
+        c = load_conv(sid)
+        if c.step in ("DRAFT", "REVIEW", "DONE"):
+            break
+        key = c.current_field
+        if c.step in ("CONFIRM_TYPE", "CONFIRM_VALUE", "SUMMARY"):
+            text = "అవును"
+        else:
+            text = {"mobile": "9123400001", "applicant_name": "రాము", "beneficiary_name": "లక్ష్మి"}.get(key, "వివరాలు")
+        r = agent._drive(call, text, "te-IN")
+    c = load_conv(sid)
+    assert c.step in ("DRAFT", "REVIEW", "DONE"), (c.step, seen[-3:])
+    assert not asked and c.verification.get("stage") in (None, "skipped")
+    assert not any("స్క్రీన్" in s for s in seen)
+    assert planner.NO_CAMERA == ("phone", "whatsapp")

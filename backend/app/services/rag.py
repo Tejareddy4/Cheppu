@@ -224,7 +224,7 @@ class Answer(BaseModel):
     supported: bool = True
 
 
-def answer(question: str, lang: str, channel: str | None = None, *, history: str = "") -> str:
+def answer(question: str, lang: str, channel: str | None = None, record: bool = True, *, history: str = "") -> str:
     """Short spoken answer in the user's language; says it does not know when the documents do not cover it.
     With a channel, the (already redacted) question and whether it was answered are logged for /admin Calls.
     When the model fails but a piece close to the question was found, the phone (whose agent translates) and English
@@ -232,7 +232,7 @@ def answer(question: str, lang: str, channel: str | None = None, *, history: str
     with quality.capture(question, lang, channel or "web", history=history):
         out = _answer(question, lang, extract=channel == "phone" or lang == "en-IN", **({"history": history} if history else {}))
         quality.mark(answer=out)
-        if channel and quality.enabled():
+        if channel and record and quality.enabled():
             try:
                 store.log_question(channel, lang, question, out != i18n.ui(lang, "rag_unknown"))
             except Exception as e:
@@ -353,7 +353,8 @@ def public_sources() -> dict[str, str]:
         docs[notices.source(n["id"])] = notices.doc(n)
     for form in store.list_templates(active_only=True):
         d = form["data"]
-        lines = [f"Published form: {form['title']}", f"Submit at: {d.get('office') or 'Confirm with the office'}",
+        lines = [f"Published form: {form['title']}", *([f"About this form: {d['description'].strip()}"] if (d.get("description") or "").strip() else []),
+                 f"Submit at: {d.get('office') or 'Confirm with the office'}",
                  "Documents required: " + "; ".join(d.get("documents", [])),
                  "Questions on the form: " + "; ".join(f.get("question_en") or f.get("label_en", "") for f in d.get("fields", []))]
         lines += [" ".join([tr.get("title", ""), *tr.get("keywords", [])]) for tr in d.get("i18n", {}).values()]

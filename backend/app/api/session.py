@@ -10,7 +10,7 @@ from app import config
 from app.graph.planner import advance, run_turn
 from app.graph.question import display_prompt
 from app.graph.state import Conv
-from app.services import conversations, i18n, intents, quality, store, submit, tts, verify
+from app.services import conversations, i18n, intents, quality, safety, store, submit, tts, verify
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/session")
@@ -140,15 +140,19 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
         c.age_band = age_band
     with quality.capture(text, c.lang, c.channel or "web", conversation_id=c.id, surface="application") as trace:
         out = run_turn(c, redact(text, keep_mobile=c.current_field == "mobile"), event, lang if lang in i18n.LANGS else None)
-        quality.mark(answer=out["reply"], outcome=trace["outcome"] if "retrieval_ms" in trace else "workflow",
+        c = out["conv"]
+        reply = out["reply"]
+        if not out.get("deleted") and event == "text" and not c.extras.get("danger") and safety.danger(text):
+            c.extras["danger"] = "1"
+            reply = f"{safety.line(c.lang)}\n\n{reply}" if reply else safety.line(c.lang)
+        quality.mark(answer=reply, outcome=trace["outcome"] if "retrieval_ms" in trace else "workflow",
                      surface="application_question" if "retrieval_ms" in trace else "application",
                      step=out["conv"].step, service=out["conv"].request_type)
-    c = out["conv"]
     if out.get("deleted"):  # "delete my data" said aloud: the submissions go too
         store.delete(c.id, submissions=True)
         return respond(c, out["reply"], [], transcript, deleted=True)
     _save(c)
-    return respond(c, out["reply"], out.get("choices", []), transcript, speak=speak, action=out.get("action"))
+    return respond(c, reply, out.get("choices", []), transcript, speak=speak, action=out.get("action"))
 
 
 @router.post("")
@@ -223,12 +227,12 @@ def verify_skip(sid: str):
 @router.post("/{sid}/ask")
 def ask(sid: str, body: AskIn):
     """A question about documents, offices or rules in the middle of the form: answer it, then repeat the pending question."""
-    from app.services import rag
+    from app.services import phone_lookup
 
     c = load_conv(sid)
     with quality.capture(body.question, c.lang, c.channel or "web", conversation_id=c.id, surface="application_question"):
         try:
-            answer = rag.answer(redact(body.question), c.lang, c.channel or "web") or i18n.ui(c.lang, "rag_unknown")
+            answer = phone_lookup.answer(redact(body.question), c.lang, c.channel or "web") or i18n.ui(c.lang, "rag_unknown")
         except Exception:
             quality.mark(outcome="error")
             answer = i18n.ui(c.lang, "rag_unknown")

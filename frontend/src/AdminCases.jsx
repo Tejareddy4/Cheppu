@@ -38,7 +38,7 @@ function Decision({ r, task, onSaved }) {
 }
 
 function Handling({ r, deps, task, onSaved }) {
-  const [v, setV] = useState({ department: r.department, assignee: r.assignee || '', priority: r.priority, due: day(r.due_at), note: '' });
+  const [v, setV] = useState({ department: r.department, assignee: r.assignee || '', priority: r.priority, due: day(r.due_at), office_ref: r.office_ref || '', note: '' });
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const save = (e) => {
     e.preventDefault();
@@ -55,6 +55,7 @@ function Handling({ r, deps, task, onSaved }) {
         <label className="adm-field">Priority<select value={v.priority} onChange={set('priority')}><option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
         <label className="adm-field">Due<input type="date" value={v.due} onChange={set('due')} required /></label>
       </div>
+      <label className="adm-field">Acknowledgement number from the office or portal (the citizen sees it)<input type="text" value={v.office_ref} onChange={set('office_ref')} maxLength={60} placeholder="e.g. PGRS-2026-118" /></label>
       <label className="adm-field">Office note (the citizen never sees it)<textarea rows={2} maxLength={500} value={v.note} onChange={set('note')} /></label>
       <div className="adm-row"><button className="adm-primary" disabled={!!task.busy}>Save handling</button></div>
     </form>
@@ -63,9 +64,12 @@ function Handling({ r, deps, task, onSaved }) {
 
 const told = (e) => {
   const d = e.detail;
+  if (e.kind === 'received' && d.danger) return `Received by ${d.channel}, sent to ${d.department}. The citizen reported immediate danger and was told to call 112`;
   if (e.kind === 'received') return `Received by ${d.channel}, sent to ${d.department}`;
+  if (e.kind === 'acknowledged') return `Acknowledged, number ${d.office_ref}${d.note ? `. ${d.note}` : ''}`;
+  if (e.kind === 'citizen') return d.fixed ? 'The citizen says it is fixed' : 'The citizen says it is NOT fixed';
   if (e.kind === 'status') return [`Status: ${label(d.status)}`, d.reason && REASONS[d.reason], d.note].filter(Boolean).join('. ');
-  return [d.department && `Forwarded to ${d.department}`, d.assignee != null && `Officer: ${d.assignee || 'none'}`, d.priority && `Priority: ${d.priority}`, d.due_at && `Due ${day(d.due_at)}`, d.note].filter(Boolean).join('. ');
+  return [d.department && `Forwarded to ${d.department}`, d.office_ref && `Acknowledgement number ${d.office_ref}`, d.assignee != null && `Officer: ${d.assignee || 'none'}`, d.priority && `Priority: ${d.priority}`, d.due_at && `Due ${day(d.due_at)}`, d.note].filter(Boolean).join('. ');
 };
 
 function Case({ r, deps, reload }) {
@@ -86,7 +90,7 @@ function Case({ r, deps, reload }) {
           <span className="adm-msg">{LANG_EN[r.lang] || r.lang}, by {r.channel}</span>
           <span title={r.whatsapp_error || ''} className={`adm-pill st-${WA_STATUS[r.whatsapp_status] || 'neutral'}`}>WhatsApp {r.whatsapp_status || 'none'}</span></div>
       </div>
-      <Handling key={`${r.department}${r.assignee}${r.priority}${r.due_at}`} r={r} deps={deps} task={task} onSaved={saved} />
+      <Handling key={`${r.department}${r.assignee}${r.priority}${r.due_at}${r.office_ref}`} r={r} deps={deps} task={task} onSaved={saved} />
       <Decision r={r} task={task} onSaved={saved} />
       <div className="adm-stack">
         <h4>History</h4>
@@ -100,7 +104,7 @@ function Case({ r, deps, reload }) {
 
 const VIEWS = {
   open: ['Open', isOpen], overdue: ['Overdue', (r) => r.overdue], check: ['Needs a check', (r) => isOpen(r) && r.checks.some((c) => !c.ok)],
-  urgent: ['Urgent', (r) => isOpen(r) && r.priority === 'urgent'], done: ['Decided', (r) => !isOpen(r)], all: ['All', () => true],
+  urgent: ['Urgent', (r) => isOpen(r) && r.priority === 'urgent'], unfixed: ['Citizen says not fixed', (r) => r.citizen_fixed === 'no'], done: ['Decided', (r) => !isOpen(r)], all: ['All', () => true],
 };
 
 export function Cases() {
@@ -140,7 +144,9 @@ export function Cases() {
                   <td>{r.fields?.applicant_name}<br /><small className="adm-msg">{r.mobile || 'no number'}</small></td>
                   <td>{r.department_name}{r.assignee && <><br /><small className="adm-msg">{r.assignee}</small></>}</td>
                   <td>{isOpen(r) ? <>{new Date(r.due_at * 1000).toLocaleDateString()}{r.overdue && <><br /><span className="adm-pill st-critical">Overdue</span></>}</> : '–'}</td>
-                  <td><span className={`adm-pill st-${STATUS_TONE[r.status]}`}>{label(r.status)}</span>{isOpen(r) && r.priority === 'urgent' && <> <span className="adm-pill st-critical">Urgent</span></>}{isOpen(r) && bad > 0 && <> <span className="adm-pill st-warning">{bad} to check</span></>}</td>
+                  <td><span className={`adm-pill st-${STATUS_TONE[r.status]}`}>{label(r.status)}</span>{isOpen(r) && r.priority === 'urgent' && <> <span className="adm-pill st-critical">Urgent</span></>}{isOpen(r) && bad > 0 && <> <span className="adm-pill st-warning">{bad} to check</span></>}
+                    {r.office_ref && <><br /><small className="adm-msg">Ack. {r.office_ref}</small></>}
+                    {r.citizen_fixed && <> <span className={`adm-pill st-${r.citizen_fixed === 'yes' ? 'good' : 'critical'}`}>{r.citizen_fixed === 'yes' ? 'Citizen: fixed' : 'Citizen: not fixed'}</span></>}</td>
                   <td><button aria-expanded={open === r.id} aria-label={`${open === r.id ? 'Close' : 'Open'} ${r.ref}`} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Close' : 'Open'}</button></td>
                 </tr>
                 {open === r.id && <tr className="adm-open"><td colSpan={7}><Case r={r} deps={deps} reload={load} /></td></tr>}

@@ -296,3 +296,29 @@ def test_eligibility_turns_link_to_the_same_conversation(client):
     rows = quality.dashboard(7, "portal_" + cid.hex)["items"]
     assert len(rows) == 1 and rows[0]["surface"] == "eligibility"
     assert "answers" not in rows[0]
+
+
+def test_record_fallback_captures_only_final_answer_and_evidence(client, monkeypatch):
+    monkeypatch.setattr(rag, "_answer", lambda *a, **k: i18n.ui("en-IN", "rag_unknown"))
+    response = client.post("/api/ask", json={"question": "documents for income certificate", "lang": "en-IN"}).json()
+    row = store.quality_get(response["turn_id"])
+    assert row["answer"] == response["answer"] and "Tahsildar" in row["answer"]
+    assert row["outcome"] == "unverified" and row["answer_origin"] == "records"
+    assert row["sources"][-1]["text"] == row["answer"]
+    assert store.quality_rows(0)["total"] == 1
+    assert store._run("SELECT count(*) FROM questions WHERE conversation_id=?", (row["conversation_id"],), fetch=True)[0][0] == 1
+
+
+def test_record_fallback_wrapper_preserves_rag_followup_history(client, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rag, "_answer", lambda q, lang, extract=False, **kw: seen.append(kw["history"]) or "Counter A")
+    response = client.post("/api/ask", json={"question": "Where do I submit it?", "lang": "en-IN",
+        "history": [{"question": "Income certificate?", "answer": "Bring identity proof."}]}).json()
+    assert response["answer"] == "Counter A" and "Income certificate" in seen[0]
+
+
+def test_workflow_evidence_includes_the_safety_message_actually_returned(client):
+    sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
+    response = client.post(f"/api/session/{sid}/text", json={"text": "A live wire fell near the school", "speak": False}).json()
+    row = store.quality_rows(0, sid)["items"][0]
+    assert row["answer"] == quality.clean(response["reply"]) and "112" in row["answer"]

@@ -233,6 +233,11 @@ main:focus { outline: none; box-shadow: none; }
 .check h2 { font-size: clamp(1.5rem, 3vw, 2.125rem); line-height: 1.25; }
 .check.is-ok { border-color: var(--backwater); }
 .check.is-no { border-color: var(--laterite); }
+.check .stages { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
+.check .stages li { color: var(--ink); opacity: .6; }
+.check .stages li.done { opacity: 1; font-weight: 600; }
+.check .stages li.no { opacity: 1; color: var(--laterite); font-weight: 600; }
+.check .fixed-ask { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .options { display: flex; flex-wrap: wrap; gap: .75rem; width: 100%; }
 .option { min-height: 3.5rem; min-width: 8rem; padding: .6rem 1.25rem; border: 1.5px solid var(--ink); border-radius: 0; background: var(--field); font-weight: 600; text-align: left; }
 .option:hover { background: var(--turmeric-lt); }

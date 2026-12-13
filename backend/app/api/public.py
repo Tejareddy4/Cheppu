@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import eligibility, form_agent, i18n, meetings, quality, rag, store
+from app.services import eligibility, form_agent, i18n, meetings, phone_lookup, quality, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api")
@@ -117,7 +117,7 @@ def ask(body: AskIn) -> dict:
     history = "\n".join(f"Citizen: {redact(turn.question)}\nAssistant: {redact(turn.answer)}" for turn in body.history)
     cid = body.conversation_id or uuid4()
     with quality.capture(body.question, lang, conversation_id=f"portal_{cid.hex}", surface="citizen_chat", input_mode=body.input_mode, history=history) as trace:
-        answer = rag.answer(redact(body.question), lang, "web", history=history)
+        answer = phone_lookup.answer(redact(body.question), lang, "web", history=history)
         quality.mark(answer=answer)
     return {"answer": answer, "conversation_id": str(cid), "turn_id": trace["id"], "recorded": trace.get("saved", False)}
 

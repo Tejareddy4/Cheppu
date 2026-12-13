@@ -173,3 +173,14 @@ def test_meeting_index_uses_stable_id_and_current_public_document(monkeypatch):
     admin._index_meeting(m, old_name="Old title")
     assert saved == [("Meeting: abc", rag.meeting_doc(m))]
     assert set(removed) == {"Meeting: Gram Sabha", "Meeting: Old title"}
+
+
+def test_published_form_description_is_in_the_answers(monkeypatch):
+    """"Cheyutha pension" finds the uploaded form by what the office wrote about it, not only by its file name."""
+    form = {"id": "cheyutha", "title": "Form 7", "data": {"description": " Cheyutha pension for weavers and toddy tappers ", "office": "MPDO",
+                                                          "documents": ["Aadhaar card"], "fields": [{"question_en": "Your name?"}]}}
+    monkeypatch.setattr(store, "list_templates", lambda active_only=False: [form])
+    doc = rag.public_sources()["Form: cheyutha"]
+    assert "About this form: Cheyutha pension for weavers and toddy tappers\n" in doc and doc.startswith("Published form: Form 7\n")
+    monkeypatch.setattr(store, "list_templates", lambda active_only=False: [{**form, "data": {**form["data"], "description": ""}}])
+    assert "About this form" not in rag.public_sources()["Form: cheyutha"]

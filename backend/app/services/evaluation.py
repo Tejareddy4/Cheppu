@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.services import i18n, llm, quality, rag, store
+from app.services import i18n, llm, phone_lookup, quality, store
 
 # shortcut: one runner per process; use a database lease before deploying multiple web workers.
 running = threading.Lock()
@@ -76,7 +76,7 @@ def run(rid: str, cases: list[dict]) -> None:
                 started = time.perf_counter()
                 answer = ""
                 try:
-                    answer = rag.answer(case["question"], case["lang"], history=case.get("history", ""))
+                    answer = phone_lookup.answer(case["question"], case["lang"], "web", history=case.get("history", ""))
                     result = judge(case, answer)
                     store.quality_case_result(case["id"], case["approved_at"], {**result, "answer": quality.clean(answer), "at": time.time()})
                     results.append({"case_id": case["id"], **{k: v for k, v in result.items() if k != "rationale"}, "ms": round((time.perf_counter() - started) * 1000)})

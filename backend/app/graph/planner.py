@@ -11,11 +11,12 @@ from app.graph.drafter import drafter_node
 from app.graph.extractor import extractor_node
 from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
-from app.services import eligibility, i18n, rag, store
+from app.services import eligibility, i18n, store
 from app.services.privacy import redact
 
 _SPLIT = re.compile(r"[\s,.!?;:।]+")
 _COMMON = ("applicant_name", "village", "mandal", "district", "mobile")
+NO_CAMERA = ("phone", "whatsapp")  # channels with no verification screen for the ID photo
 
 
 def _has(low: str, toks: set[str], phrases: list[str]) -> bool:
@@ -188,7 +189,9 @@ def _on_start(s: TurnState) -> dict:
     # A question interrupts collection; it must never become a name, address or confirmation.
     if "?" in text or re.match(r"^(?:what|which|where|when|why|how|who|can i|do i|is there)\b", text, re.I) or set(_SPLIT.split(text)) & {"ఏమిటి", "ఎక్కడ", "ఎప్పుడు", "ఎంత", "ఎలా", "ఎందుకు", "क्या", "कहाँ", "कब", "कितना", "कैसे", "क्यों"}:
         try:
-            answer = rag.answer(redact(text), c.lang, c.channel)
+            from app.services import phone_lookup
+
+            answer = phone_lookup.answer(redact(text), c.lang, c.channel)
         except Exception:
             answer = i18n.ui(c.lang, "rag_unknown")
         return _ask([answer or i18n.ui(c.lang, "rag_unknown")], no_history=True)
@@ -309,7 +312,7 @@ def _after_who(c: Conv, key: str, out: dict) -> dict:
     before the letter. The conversation HOLDS here: only the verification ask is spoken (the
     next field question waits), the kiosk opens the photo sheet, and the pending question is
     asked again once the check is done or skipped."""
-    if not config.VERIFY_DOCS or c.verification.get("stage") or c.extras.get("notify"):
+    if not config.VERIFY_DOCS or c.verification.get("stage") or c.extras.get("notify") or c.channel in NO_CAMERA:
         return out
     who = "beneficiary_name" if any(f["key"] == "beneficiary_name" for f in c.field_defs()) else "applicant_name"
     if key != who:
@@ -344,7 +347,8 @@ def _after_confirm(s: TurnState) -> dict:
             return _ask()
         if it == "no":
             c.fails += 1
-            c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, {}, [], "DESCRIBE"
+            keep = {k: v for k, v in c.extras.items() if k == "danger"}  # a reported danger stays urgent whatever the request turns out to be
+            c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, keep, [], "DESCRIBE"
             return _ask([i18n.ui(c.lang, "ok")])
         if len([t for t in _SPLIT.split(text) if t]) > 3:  # user re-described the problem
             c.request_type, c.candidates, c.extras, c.step = None, {}, {}, "DESCRIBE"
@@ -436,6 +440,12 @@ def _after_confirm(s: TurnState) -> dict:
             from app.services import verify
 
             v = c.verification
+            if config.VERIFY_DOCS and it == "yes" and c.channel in NO_CAMERA and v.get("stage") not in ("done", "skipped"):
+                # A phone call or a WhatsApp chat has no verification screen to take the photo on: skip the
+                # check as "later" (the office verifies) and write the letter.
+                verify.later(c)
+                c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
+                return {"next": "drafter"}
             if config.VERIFY_DOCS and v.get("stage") == "asked" and verify.is_later(s.get("text", "")):
                 verify.later(c)  # "I'll do it later": pass the check and write the letter as before
                 c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0

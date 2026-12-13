@@ -20,7 +20,9 @@ Reviewed the sibling `Tourism_bot/Tourism_bot_api/app/tourism/services/analytics
 
 Citizen chat records typed and voice-transcribed questions under one random conversation ID. Eligibility records submitted conversational replies and the next question/outcome, not the whole accumulated form dictionary. Application sessions record conversational turns and their workflow step. Phone knowledge lookups record the answer actually returned, including a timeout fallback; a late model answer is not recorded as something the caller heard. Existing full phone and WhatsApp transcripts remain in Calls and WhatsApp. Deterministic phone tools continue using their existing analytics; this is not a new full audio transcript system.
 
-Open a missing/incorrect turn, inspect its evidence and research leads, and check the issuing office's current circular or service checklist. Mark it correct or resolved only with a source and excerpt. Save expected facts, one per line, as a regression case. Publish any approved knowledge correction in Knowledge base, then run up to 20 selected cases. Eligibility/application workflow turns use their existing workflow tests rather than being replayed as RAG questions.
+Open a missing/incorrect turn, inspect its evidence and research leads, and check the issuing office's current circular or service checklist. Mark it correct or resolved only with a source and excerpt. Save expected facts, one per line, as a regression case. Publish any approved knowledge correction in Knowledge base, then run up to 20 selected cases. These cases replay the website's knowledge-answer path, including its existing published-record fallback. Eligibility/application workflow turns use their existing workflow tests rather than being replayed as knowledge questions.
+
+The merge from current `main` preserves published-record answers, form descriptions, department routing, case stages and danger-first messages. Quality records include the final fallback answer and any safety prefix actually returned, rather than only the earlier RAG or planner output.
 
 ## Privacy and operational limits
 

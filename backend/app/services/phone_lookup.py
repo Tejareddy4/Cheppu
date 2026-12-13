@@ -42,6 +42,9 @@ _SAY = {
     "status": {"te-IN": "మీ దరఖాస్తు {title}, నంబరు {ref}. ప్రస్తుత స్థితి: {status}.{note}",
                "hi-IN": "आपका आवेदन {title}, नंबर {ref}. अभी की स्थिति: {status}.{note}",
                "en-IN": "Your request {title}, reference {ref}. Current status: {status}.{note}"},
+    "acknowledged": {"te-IN": " కార్యాలయం దీన్ని నంబరు {office_ref} తో నమోదు చేసింది.",
+                     "hi-IN": " कार्यालय ने इसे नंबर {office_ref} से दर्ज किया है।",
+                     "en-IN": " The office has acknowledged it with number {office_ref}."},
     "no_status": {"te-IN": "ఈ నంబరుతో దరఖాస్తు ఏదీ దొరకలేదు. మీ సీ హెచ్ రిఫరెన్స్ నంబరు చెప్తారా?",
                   "hi-IN": "इस नंबर पर कोई आवेदन नहीं मिला। क्या आप अपना सी एच रेफरेंस नंबर बताएंगे?",
                   "en-IN": "I could not find a request on this number. Can you tell me your C H reference number?"},
@@ -139,8 +142,9 @@ def _notice_text(n: dict, lang: str) -> str:
     return f"{n.get('title_te') if te else n['title']}. {_first(n.get('body_te') if te and n.get('body_te') else n['body'])}"
 
 
-def search(question: str, lang: str) -> dict:
-    """The best plain answer to a free question, or state NOT_FOUND. Never raises for missing data."""
+def search(question: str, lang: str, kb: bool = True) -> dict:
+    """The best plain answer to a free question, or state NOT_FOUND. Never raises for missing data.
+    kb=False: only the services, meetings, notices and forms records, without the knowledge base."""
     q, ks = _words(question), kinds(question)
     if "status" in ks and "meeting" not in ks:  # "what is the status of tomorrow's meeting" is about the meeting
         return {"state": "NEED_STATUS", "source": "status", "speech": ""}
@@ -179,10 +183,45 @@ def search(question: str, lang: str) -> dict:
         return {"state": "ANSWERED", "source": "forms", "speech": ". ".join([hit["title"], hit["office"], *docs]) + "."}
     if "form" in ks and forms and not detail and not (q - {"form", "forms", "available", "list"}):
         return {"state": "ANSWERED", "source": "forms", "speech": say("forms", lang, names=", ".join(f["title"] for f in forms[:5]))}
-    ans = kb_answer(question, lang)
+    ans = kb_answer(question, lang) if kb else ""
     if ans and ans != i18n.ui(lang, "rag_unknown"):
         return {"state": "ANSWERED", "source": "knowledge_base", "speech": ans}
     return {"state": "NOT_FOUND", "source": "", "speech": say("none", lang)}
+
+
+def answer(question: str, lang: str, channel: str, *, history: str = "") -> str:
+    """A free question on the website or the kiosk: the knowledge base answer first, as before. When it does not know
+    (no AI key, credits run out, the search failed), the services, meetings, notices and forms records answer instead,
+    so a question the records cover is never met with "I do not know". (Not the loose words-only record match the
+    phone uses: mid-form, "where do I submit this?" would get some other service's record.)"""
+    unknown = i18n.ui(lang, "rag_unknown")
+    with quality.capture(question, lang, channel, history=history) as trace:
+        try:
+            ans = rag.answer(question, lang, channel, record=False, **({"history": history} if history else {}))
+        except Exception as e:
+            log.warning("%s answer failed: %s", channel, e)
+            quality.mark(outcome="error")
+            ans = ""
+        if not ans or ans == unknown:
+            try:
+                r = search(question, lang, kb=False)
+                ans = r["speech"] if r["state"] == "ANSWERED" else unknown
+                if ans != unknown:
+                    quality.mark(outcome="unverified", answer_origin="records", sources=[*trace["sources"],
+                        {"source": r.get("source", "records"), "text": ans, "used": True, "score": 1, "by": "record"}])
+                elif trace["outcome"] != "error":
+                    quality.mark(outcome="missing")
+            except Exception as e:
+                log.warning("%s records answer failed: %s", channel, e)
+                quality.mark(outcome="error")
+                ans = unknown
+        quality.mark(answer=ans)
+        if quality.enabled():
+            try:  # log the final outcome once, after the records fallback
+                store.log_question(channel, lang, question, ans != unknown)
+            except Exception as e:
+                log.warning("question log failed: %s", e)
+    return ans
 
 
 _kb_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="phone-kb")
@@ -242,6 +281,8 @@ def status(mobile: str, ref: str, lang: str) -> dict:
     note = f" {hit['status_note']}." if hit.get("status_note") else ""
     if st == "rejected" and hit.get("missing_docs"):
         note += " " + ", ".join(hit["missing_docs"]) + "."
+    if office_ref := (hit.get("office_ref") or "").strip():  # the office's own number, only once the office gave one
+        note += say("acknowledged", lang, office_ref=" ".join(re.sub(r"[^A-Za-z0-9]", "", office_ref)))
     spoken_ref = " ".join(hit["ref"].replace("-", ""))  # one character at a time
     return {"state": "ANSWERED", "speech": say("status", lang, title=title, ref=spoken_ref, status=word, note=note), "found": True,
             "ref": hit["ref"], "status": st, "title": title, "office": _plain(hit["office"])}
