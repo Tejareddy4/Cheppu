@@ -24,7 +24,7 @@ export function createLiveKitVoice(options) {
     s.commands = s.commands.catch(() => {}).then(async () => {
       if (current !== s || !s.agent) return;
       await s.room.localParticipant.performRpc({ destinationIdentity: s.agent.identity,
-        method: 'cheppu.control', payload: JSON.stringify({ action, text }), responseTimeout: 10 });
+        method: 'cheppu.control', payload: JSON.stringify({ action, text }), responseTimeout: 10000 });
     }).catch(() => fallback(s));
     return s.commands;
   };

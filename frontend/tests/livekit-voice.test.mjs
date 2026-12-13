@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../src/livekitVoice.js', import.meta.url), 
   .replace(/^import .*;\r?\n/gm, '').replace('export function', 'function');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-function harness({ connect } = {}) {
+function harness({ connect, rpcDelay = 0 } = {}) {
   const rooms = [], calls = [], statuses = [], mic = [], tools = [], elements = [], fallbackStates = [];
   let fallbacks = 0;
   const agent = { identity: 'agent-1', kind: 4, attributes: { 'lk.agent.name': 'test-agent', 'cheppu.voice': 'ready', 'lk.agent.state': 'listening' } };
@@ -16,7 +16,14 @@ function harness({ connect } = {}) {
     localParticipant = {
       audioTrackPublications: new Map(),
       registerRpcMethod: (_name, handler) => { this.tool = handler; },
-      performRpc: async (data) => { calls.push(JSON.parse(data.payload)); return 'ok'; },
+      performRpc: async (data) => {
+        calls.push(JSON.parse(data.payload));
+        // The JS SDK's timeout is milliseconds (the Python SDK uses seconds).
+        return new Promise((resolve, reject) => setTimeout(() => {
+          if (rpcDelay > data.responseTimeout) reject(new Error('RPC timeout'));
+          else resolve('ok');
+        }, rpcDelay));
+      },
       setMicrophoneEnabled: async (enabled) => { mic.push(enabled); },
     };
     constructor() { rooms.push(this); }
@@ -114,4 +121,12 @@ test('connection loss during pause preserves the pause instead of reopening a mi
   h.rooms[0].events.Disconnected();
   assert.equal(h.fallbackStates[0].paused, true);
   assert.equal(h.mic.at(-1), false);
+});
+
+test('a normal network round trip does not immediately time out the greeting', async () => {
+  const h = harness({ rpcDelay: 30 });
+  try {
+    assert.equal(await h.controller.start(config, 'Hello'), true);
+    assert.equal(h.fallbacks, 0);
+  } finally { h.controller.close(); }
 });
