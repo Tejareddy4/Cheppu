@@ -132,7 +132,7 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 
 ### Grievance office
 
-Every request becomes a case in `/admin/submissions`: a department (picked from the words of the problem, forwarded by an officer when wrong), an officer, a priority, a due date, checks (valid mobile, every question answered, problem described, eligibility, no duplicate) and a history. Rejecting needs a reason; closing needs a note of what was done. Departments, their officers, days to solve and words are edited in `/admin/settings`. The default of 21 days is the CPGRAMS limit.
+Every request becomes a case in `/admin/submissions`: a department (picked from the words of the problem, forwarded by an officer when wrong), an officer, a priority, a due date, checks (valid mobile, every question answered, problem described, eligibility, no duplicate) and a history. Rejecting needs a reason; closing needs a note of what was done. Departments, their officers, days to solve and words are edited in `/admin/settings`. The default of 21 days is the CPGRAMS limit. Cheppu phones the citizen when a request is received and when it is rejected, and WhatsApp carries the same: the office to contact and, for a rejection, the reason, the documents to bring and the link to fill the form again. Calls need the outbound calling settings; see [backend/phone-agent.md](backend/phone-agent.md).
 
 The questions, office and documents of a service are edited in `/admin/services`; the originals stay in `backend/app/data/services/<key>`. New wording is translated into all 11 languages, which needs a Gemini key.
 
