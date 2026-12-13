@@ -8,11 +8,12 @@ RUN npm ci
 RUN npm test && npm run build
 
 # Stage 2: backend runtime (Python + Chromium for PDF rendering)
-FROM mcr.microsoft.com/playwright/python:v1.55.0-jammy
+FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
 WORKDIR /app
 
 COPY backend/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt \
+COPY backend/voice-requirements.txt /app/voice-requirements.txt
+RUN pip install --no-cache-dir -r voice-requirements.txt \
     && pip install --no-cache-dir playwright==1.55.0
 
 COPY backend/ /app/

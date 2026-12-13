@@ -6,10 +6,28 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      LIVEKIT_VOICE_ENABLED: ${LIVEKIT_VOICE_ENABLED:-false}
+      LIVEKIT_VOICE_HEALTH_URL: http://voice-agent:8081/
     ports:
       - "8741:8741"
     volumes:
       - cheppu-data:/data
+
+  voice-agent:
+    profiles: [livekit]
+    build: .
+    command: ['python', 'voice_agent.py', 'start']
+    env_file: .env
+    restart: unless-stopped
+    environment:
+      FORMS_AUTOSCAN: 'false'
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
 
   frontend-dev:
     profiles: ["dev"]

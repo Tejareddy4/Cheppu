@@ -12,6 +12,38 @@ This is a short-lived, single-server demo. App releases briefly restart the app;
 it is not a highly available deployment. Existing Neon data and authentication
 stay in their current region. AI provider limits and network latency still apply.
 
+## LiveKit citizen voice
+
+The `/kiosk` guided voice conversation uses LiveKit Cloud for WebRTC audio when
+the `voice-agent` is registered and healthy. Gemini Live remains the speech model;
+it uses a 1.1-second silence window and allows speech to interrupt a reply. Tune
+`LIVEKIT_VOICE_SILENCE_MS` (500–3000) in the existing SSM configuration for shorter
+or longer pauses. This is provider VAD, not LiveKit's semantic turn detector.
+Pause/resume and the document-verification microphone hold use the same room.
+The existing application and RAG endpoints still handle every form/tool operation.
+
+Deployment enables the `livekit` Compose profile only when `LIVEKIT_URL`,
+`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, and `GEMINI_API_KEY` are all present in
+the existing SecureString. It runs the worker from the same tested image as the
+app, checks worker registration, and opens no new inbound ports. A failed worker
+health check rolls back the release. The app falls back to direct Gemini Live
+(then the existing HTTP voice flow) if the worker is unavailable at connection time.
+Mid-call loss falls back to HTTP voice without retrying the last form write.
+
+`GET /api/session/livekit/status` reports configuration and worker registration;
+it does not prove microphone quality or model availability. Browser tokens expire
+after five minutes, grant only one room and microphone publication, and dispatch
+only the citizen worker. Calls end when the browser leaves or after 30 minutes.
+No audio recording is requested. LiveKit Cloud and Gemini usage have their own
+billing; the AWS budget is not a cap on those providers. The EC2 stop schedule
+also stops this worker.
+
+For local development, use a separate LiveKit project or set a unique
+`LIVEKIT_VOICE_AGENT` in both app and worker. Set `LIVEKIT_VOICE_ENABLED=true`, then
+run `docker compose --profile livekit up -d --build app voice-agent`. Keep existing
+credentials in the ignored `.env` file. The optional desk avatar worker remains
+separate; this worker serves citizen application voice, not telephone SIP calls.
+
 ## Provisioning
 
 1. Store the app's existing configuration in SSM Parameter Store as a SecureString

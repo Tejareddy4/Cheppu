@@ -159,6 +159,11 @@ LIVE_AGENT_NUMBER = os.getenv("LIVE_AGENT_NUMBER", "").strip()  # a person the p
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
+LIVEKIT_VOICE_ENABLED = os.getenv("LIVEKIT_VOICE_ENABLED", "false").lower() in ("true", "1", "yes")
+LIVEKIT_VOICE_AGENT = os.getenv("LIVEKIT_VOICE_AGENT", "cheppu-citizen-voice")
+LIVEKIT_VOICE_HEALTH_URL = os.getenv("LIVEKIT_VOICE_HEALTH_URL", "http://voice-agent:8081/")
+# Give short pauses room without delaying every reply excessively. Gemini owns turn detection.
+LIVEKIT_VOICE_SILENCE_MS = max(500, min(3000, int(os.getenv("LIVEKIT_VOICE_SILENCE_MS", "1100"))))
 DESK_AGENT_NAME = "cheppu-desk"
 
 DB_PATH = Path(os.getenv("DB_PATH", str(APP_DIR.parent / "cheppu.db")))
