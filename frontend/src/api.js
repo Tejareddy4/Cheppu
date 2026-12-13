@@ -77,7 +77,7 @@ export const getContact = () => req('/contact', { signal: AbortSignal.timeout(10
 export const requestCallback = (body, signal) => req('/callbacks', { ...json('POST', body), signal });
 export const checkEligibility = (key, body) => req(`/services/${key}/eligibility`, json('POST', body)); // {answers, text, lang}
 export const listNotices = () => req('/notices');
-export const askOffice = (question, lang, signal, history = [], conversation_id, input_mode = 'text') => once('/ask', { ...json('POST', { question, lang, history, conversation_id, input_mode }), signal });
+export const askOffice = (question, lang, signal, history = [], conversation_id, input_mode = 'text') => once('/ask', { ...json('POST', { question, lang, history: history.map(({ question, answer }) => ({ question, answer: answer.slice(0, 4000) })), conversation_id, input_mode, page: location.pathname + location.search + location.hash }), signal });
 export const deleteChat = (id) => once(`/ask/${id}`, { method: 'DELETE' });
 export const listMeetings = () => req('/meetings');
 export const askMeeting = (id, question, name, lang) => req(`/meetings/${id}/questions`, json('POST', { question, name, lang }));

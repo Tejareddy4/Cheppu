@@ -3,6 +3,8 @@ import { askOffice, deleteChat } from '../api.js';
 import { useSite } from '../Site.jsx';
 import { hush, MicButton, primeAudio, speak, SpeakButton } from '../voice.jsx';
 import Icon from './Icon.jsx';
+import AssistantActions from './AssistantActions.jsx';
+import { openAssistantAction } from '../assistantActions.js';
 
 export default function CitizenChat() {
   const { lang, t } = useSite();
@@ -45,9 +47,11 @@ export default function CitizenChat() {
     try {
       const result = await askOffice(text, lang, controller.signal, messages.slice(-4), conversation.current, inputMode.current);
       if (controller.signal.aborted) return;
-      setMessages((old) => [...old.slice(-18), { question: text, answer: result.answer }]);
+      setMessages((old) => [...old.slice(-18), { question: text, answer: result.answer, actions: result.actions || [] }]);
       setQuestion('');
       inputMode.current = 'text';
+      const destination = result.actions?.find((a) => a.id === result.navigation);
+      if (destination && openAssistantAction(destination, 'citizen', () => setOpen(false))) return;
       if (aloud) void speak(result.answer, lang, slow ? 0.8 : 1);
     } catch (e) {
       if (request.current === controller) setError(t('We could not get an answer. Your question is still here. Try again, or browse Services.', 'సమాధానం రాలేదు. మీ ప్రశ్న ఇక్కడే ఉంది. మళ్లీ ప్రయత్నించండి లేదా సేవలు చూడండి.'));
@@ -75,7 +79,7 @@ export default function CitizenChat() {
             ['What documents do I need for a pension?', 'పెన్షన్ కోసం ఏ పత్రాలు కావాలి?'],
             ['How do I report a water problem?', 'నీటి సమస్యను ఎలా తెలియజేయాలి?'],
           ].map(([en, te]) => <button className="btn ghost" type="button" key={en} disabled={busy || micState !== 'idle'} onClick={() => ask(t(en, te))}>{t(en, te)}</button>)}</div>}
-          {messages.map((m, i) => <div className="chat-exchange" key={i}><p className="chat-question"><strong>{t('You', 'మీరు')}</strong>{m.question}</p><div className="chat-answer"><strong>Cheppu</strong><p>{m.answer}</p><SpeakButton text={m.answer} lang={lang} rate={slow ? 0.8 : 1} label={t('Listen / stop', 'వినండి / ఆపండి')} /></div></div>)}
+          {messages.map((m, i) => <div className="chat-exchange" key={i}><p className="chat-question"><strong>{t('You', 'మీరు')}</strong>{m.question}</p><div className="chat-answer"><strong>Cheppu</strong><p>{m.answer}</p><AssistantActions actions={m.actions} onOpen={() => setOpen(false)} /><SpeakButton text={m.answer} lang={lang} rate={slow ? 0.8 : 1} label={t('Listen / stop', 'వినండి / ఆపండి')} /></div></div>)}
           {busy && <p className="chat-progress" role="status">{t('Checking the office information…', 'కార్యాలయ సమాచారం చూస్తున్నాం…')}</p>}
           {error && <p className="note" role="alert">{error} <a href="/services" onClick={() => setOpen(false)}>{t('Services', 'సేవలు')}</a></p>}
           <span ref={end} />

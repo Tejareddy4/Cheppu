@@ -32,6 +32,7 @@ jobs:
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_ui.py http://127.0.0.1:8741
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_portal.py http://127.0.0.1:8741
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_quality.py http://127.0.0.1:8741
+          docker exec cheppu-smoke python /opt/cheppu-deploy/test_assistant.py http://127.0.0.1:8741
       - name: Save tested image
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: docker save cheppu:test | gzip > /tmp/cheppu-image.tar.gz

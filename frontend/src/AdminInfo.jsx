@@ -3,6 +3,7 @@ import { api, json, Status, useTask } from './Admin.jsx';
 import { Empty, PageHead, Search, Tabs, useUnsavedGuard } from './AdminUi.jsx';
 import { ask } from './components/Confirm.jsx';
 import './services.css';
+import { useLocation } from './router.js';
 
 /* ---------- services: the built-in services, who can apply and what they ask ---------- */
 
@@ -26,8 +27,9 @@ const SaveBar = ({ dirty, task, said, label, children }) => (
 );
 
 // s is what the server last said; v (limits) and d (questions, office, documents) are the edits. A tab is dirty when they differ.
-function Detail({ s, saved, reload, onDirty }) {
-  const [tab, setTab] = useState('who');
+function Detail({ s, saved, reload, onDirty, focus, navigationKey }) {
+  const [tab, setTab] = useState(focus === 'service-documents' ? 'office' : 'who');
+  useEffect(() => { if (focus) setTab(focus === 'service-documents' ? 'office' : 'who'); }, [focus, navigationKey]);
   const [said, setSaid] = useState('');
   const [v, setV] = useState(() => limitsOf(s));
   const [d, setD] = useState(() => seed(s.form));
@@ -72,14 +74,14 @@ function Detail({ s, saved, reload, onDirty }) {
 
   const mark = (on) => (on ? ' (not saved)' : '');
   return (
-    <section className="adm-card svc-detail" aria-label={s.title}>
+    <section className="adm-card svc-detail" aria-label={s.title} data-service-key={s.key}>
       <div className="adm-row"><h3 className="adm-grow">{s.title}</h3><a href={`/services/${s.key}`} target="_blank" rel="noreferrer">Public page</a></div>
-      {s.about && <p className="adm-msg">{s.about}</p>}
       <Tabs label="Settings of this service" value={tab} onChange={(t) => { setTab(t); setSaid(''); }}
         items={[['who', `Who can apply${mark(limitsDirty)}`], ['ask', `Questions on the form${mark(fieldsDirty)}`, d.fields.length], ['office', `Office and documents${mark(officeDirty)}`]]} />
 
       {tab === 'who' && (
-        <div className="adm-stack">
+        <div className="adm-stack" id="service-eligibility" tabIndex={-1}>
+          {s.about && <p className="adm-msg">{s.about}</p>}
           {s.limits.length ? (
             <form className="adm-stack" onSubmit={saveLimits}>
               <p className="adm-msg">Cheppu checks these limits before anyone applies, on the website, the phone line and WhatsApp. When the government changes one, change it here: it applies at once.</p>
@@ -90,7 +92,7 @@ function Detail({ s, saved, reload, onDirty }) {
             </form>
           ) : <p className="adm-msg">{s.questions.length ? 'This service has no limits to set.' : 'Anyone can apply: this service has no eligibility questions.'}</p>}
           {!!s.questions.length && <details><summary>Questions asked before applying ({s.questions.length})</summary><ol>{s.questions.map((q) => <li key={q}>{q}</li>)}</ol></details>}
-          {!!s.sources.length && <details><summary>Where the rules come from{s.verified_on && `, checked ${s.verified_on}`}</summary><ul>{s.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}</ul></details>}
+          <details id="service-sources" tabIndex={-1} open={focus === 'service-sources' || undefined}><summary>Where the rules come from{s.verified_on && `, checked ${s.verified_on}`}</summary><ul>{s.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}</ul>{!s.sources.length && <p>No source is listed for this service.</p>}</details>
         </div>
       )}
 
@@ -124,7 +126,7 @@ function Detail({ s, saved, reload, onDirty }) {
       )}
 
       {tab === 'office' && (
-        <form className="adm-stack" onSubmit={saveForm(() => ({ office: d.office, documents: lines(d.documents) }), ['office', 'documents'])}>
+        <form className="adm-stack" id="service-documents" tabIndex={-1} onSubmit={saveForm(() => ({ office: d.office, documents: lines(d.documents) }), ['office', 'documents'])}>
           <label className="adm-field">Office the letter goes to<input type="text" value={d.office} onChange={(e) => edit({ office: e.target.value })} required /></label>
           <label className="adm-field">Documents to bring, one per line<textarea rows={5} value={d.documents} onChange={(e) => edit({ documents: e.target.value })} /></label>
           <small className="adm-msg">"(SAMPLE - verify before use)" marks a line nobody has confirmed. Delete those words once your office confirms it. New wording is translated into every language.</small>
@@ -136,9 +138,12 @@ function Detail({ s, saved, reload, onDirty }) {
 }
 
 export function Services() {
+  const route = useLocation();
+  const focus = location.hash.slice(1);
   const [list, setList] = useState(null);
   const [find, setFind] = useState('');
   const [sel, setSel] = useState(() => new URLSearchParams(location.search).get('s')); // ?s=key keeps the service across a reload
+  useEffect(() => { setSel(new URLSearchParams(location.search).get('s')); }, [route]);
   const [dirty, setDirty] = useState(false);
   const box = useRef(null);
   const task = useTask();
@@ -173,7 +178,7 @@ export function Services() {
               </button></li>))}</ul>
             {!shown.length && <Empty title="No service matches">Try a shorter word.</Empty>}
           </section>
-          <div ref={box}>{cur ? <Detail key={cur.key} s={cur} saved={saved} reload={load} onDirty={setDirty} /> : <Empty title="Choose a service">Pick one from the list to see who can apply and what it asks.</Empty>}</div>
+          <div ref={box}>{cur ? <Detail key={cur.key} s={cur} saved={saved} reload={load} onDirty={setDirty} focus={focus} navigationKey={route} /> : <Empty title="Choose a service">Pick one from the list to see who can apply and what it asks.</Empty>}</div>
         </div>
       )}
     </>

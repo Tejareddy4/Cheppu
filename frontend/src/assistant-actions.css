@@ -1,0 +1,5 @@
+.assistant-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.assistant-actions a{display:block;padding:9px 12px;border:1px solid #1f4e45;border-radius:8px;color:#174137;background:#f4fbf7;text-decoration:none;font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.assistant-actions a:hover{background:#e3f0e8}
+.assistant-focus{outline:3px solid #b77900!important;outline-offset:7px;background-color:#fff4cc!important;scroll-margin-top:100px}
+@media(prefers-reduced-motion:reduce){.assistant-focus{scroll-behavior:auto}}
