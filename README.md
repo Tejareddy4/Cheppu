@@ -192,7 +192,7 @@ The admin pages include:
 - **Calls:** call numbers, questions to answer, and the conversations themselves with phone and ID numbers taken out.
 - **Forms:** search live and draft PDF templates, edit questions in a side panel, preview, publish or take a form offline.
 - **Grievances:** completed requests with checks, routing, assignments, decisions, history and PDFs.
-- **Citizens:** saved people and unsaved applicants, with search, status filters and pagination. Open a profile to see applications and correct saved details; changing the name also corrects the next form's prefilled name.
+- **Citizens:** saved people and unsaved applicants, with search, status filters and pagination. Open a profile to see the next step for that person, their applications, and to correct saved details; changing the name also corrects the next form's prefilled name.
 - **Knowledge base:** add documents (PDF with a text layer, `.md`, `.txt`, or pasted text), search, inspect or remove them. Retrieval combines keyword and vector search; the question tester shows which passages were used. Document replacement saves the searchable pieces and original text in one transaction. **Re-index all** also restores removed built-in documents; it reports any documents that could not be indexed.
 - **AI models:**
   - Choose the model for each job (answers, letters and form reading, speech to text, text to speech, live voice, embeddings, Claude). A comma-separated list is a fallback chain.
