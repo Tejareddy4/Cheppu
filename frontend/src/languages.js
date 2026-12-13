@@ -15,6 +15,9 @@ export const LANGS = [
   { code: 'pa-IN', name: 'ਪੰਜਾਬੀ', en: 'Punjabi' },
 ];
 
+// What citizens can pick today. The other languages stay fully translated: add a code here to show one.
+export const SHOWN_LANGS = LANGS.filter(({ code }) => ['te-IN', 'hi-IN', 'en-IN', 'kn-IN', 'ta-IN'].includes(code));
+
 export const DEFAULT_LANG = 'te-IN';
 export const NEW_LABEL = {
   'te-IN': 'కొత్తది', 'hi-IN': 'नया', 'en-IN': 'New', 'ta-IN': 'புதியது',

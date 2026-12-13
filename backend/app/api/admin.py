@@ -25,7 +25,8 @@ MAX_PDF = 10 * 1024 * 1024
 @router.get("/config")
 def admin_config():
     """Public: what the admin page needs to show its sign-in form."""
-    return {"auth_url": config.NEON_AUTH_URL or None}
+    demo = {"email": config.DEMO_ADMIN_EMAIL, "password": config.DEMO_ADMIN_PASSWORD}  # public on purpose: a read-only account
+    return {"auth_url": config.NEON_AUTH_URL or None, "demo": demo if all(demo.values()) else None}
 
 
 @router.get("/me")

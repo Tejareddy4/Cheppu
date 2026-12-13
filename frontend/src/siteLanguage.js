@@ -1,15 +1,12 @@
-import { LANGS } from './languages.js';
+import { LANGS, SHOWN_LANGS } from './languages.js';
 import translations from './siteTranslations.json' with { type: 'json' };
 
 export const supportedLanguage = (code) => LANGS.some((language) => language.code === code);
 
-export function preferredLanguage(stored, browserLanguages = []) {
-  if (supportedLanguage(stored)) return stored;
-  for (const language of browserLanguages) {
-    const code = `${language.toLowerCase().split('-')[0].replace(/^or$/, 'od')}-IN`;
-    if (supportedLanguage(code)) return code;
-  }
-  return 'en-IN';
+/** English until the visitor picks another language that is on offer. */
+export const preferredLanguage = (stored) => (SHOWN_LANGS.some(({ code }) => code === stored) ? stored : 'en-IN');
+export function savedLanguage() {
+  try { return preferredLanguage(localStorage.getItem('site_lang')); } catch { return 'en-IN'; }
 }
 
 // Published content without a translation retains its original English wording.

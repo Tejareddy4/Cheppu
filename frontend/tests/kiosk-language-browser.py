@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:5743'
 ROOT = Path(__file__).resolve().parents[2]
 COPY = json.loads((ROOT / 'frontend/src/siteTranslations.json').read_text(encoding='utf8'))
-NAMES = {'te-IN': 'తెలుగు', 'hi-IN': 'हिन्दी', 'ta-IN': 'தமிழ்', 'kn-IN': 'ಕನ್ನಡ', 'ml-IN': 'മലയാളം', 'mr-IN': 'मराठी', 'gu-IN': 'ગુજરાતી', 'bn-IN': 'বাংলা', 'od-IN': 'ଓଡ଼ିଆ', 'pa-IN': 'ਪੰਜਾਬੀ', 'en-IN': 'English'}
+NAMES = {'te-IN': 'తెలుగు', 'hi-IN': 'हिन्दी', 'ta-IN': 'தமிழ்', 'kn-IN': 'ಕನ್ನಡ', 'en-IN': 'English'}
 
 with sync_playwright() as p:
     browser = p.chromium.launch()

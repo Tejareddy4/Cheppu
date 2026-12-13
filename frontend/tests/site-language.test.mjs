@@ -4,12 +4,10 @@ import { LANGS, bcp } from '../src/languages.js';
 import { preferredLanguage, supportedLanguage, translate } from '../src/siteLanguage.js';
 import translations from '../src/siteTranslations.json' with { type: 'json' };
 
-test('a saved supported language wins; invalid preferences use the browser or English', () => {
-  assert.equal(preferredLanguage('ta-IN', ['te-IN']), 'ta-IN');
-  assert.equal(preferredLanguage('invalid', ['fr-FR', 'hi-IN']), 'hi-IN');
-  assert.equal(preferredLanguage(null, ['or-IN']), 'od-IN');
-  assert.equal(preferredLanguage(null, ['en-US']), 'en-IN');
-  assert.equal(preferredLanguage(null, ['fr-FR']), 'en-IN');
+test('a saved supported language wins; everyone else starts in English', () => {
+  assert.equal(preferredLanguage('ta-IN'), 'ta-IN');
+  assert.equal(preferredLanguage('invalid'), 'en-IN');
+  assert.equal(preferredLanguage('ml-IN'), 'en-IN', 'translated but not on offer');
   assert.equal(preferredLanguage(null), 'en-IN');
   assert.equal(supportedLanguage('not-a-language'), false);
 });
