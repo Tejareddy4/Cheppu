@@ -1,14 +1,14 @@
 """Letter and filled-form PDF download."""
 import re
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
-from app.api.session import load_conv
+from app.api.session import browser_only, load_conv
 from app.config import PDF_DIR
 from app.services import pdf, store, submit
 
-router = APIRouter(prefix="/api/session")
+router = APIRouter(prefix="/api/session", dependencies=[Depends(browser_only)])
 shared = APIRouter(prefix="/api/letters")
 
 

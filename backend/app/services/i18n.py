@@ -1,12 +1,14 @@
 """All user-facing text per language (data/i18n.json) and script-based language detection."""
 import json
 import re
+from contextvars import ContextVar
 from functools import lru_cache
 
 from app.config import APP_DIR, SERVICES_DIR
 
 LANGS = ["te-IN", "hi-IN", "en-IN", "ta-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN", "bn-IN", "od-IN", "pa-IN"]
 DEFAULT = "te-IN"
+CHANNEL: ContextVar[str] = ContextVar("channel", default="web")  # set for one turn; on "whatsapp", ui("x") uses "wa_x" where there is one
 
 # Unicode block -> language (Devanagari defaults to Hindi; Marathi is kept if already chosen).
 _SCRIPTS = [
@@ -41,6 +43,8 @@ def pack(lang: str | None) -> dict:
 
 
 def ui(lang: str, key: str, **kw) -> str:
+    if CHANNEL.get() == "whatsapp" and f"wa_{key}" in pack(lang)["ui"]:
+        key = f"wa_{key}"
     s = pack(lang)["ui"].get(key) or pack("en-IN")["ui"][key]
     return s.format(**kw) if kw else s
 

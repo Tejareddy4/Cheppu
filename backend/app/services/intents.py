@@ -1,5 +1,6 @@
 """What each person came for, how it ended, and a call back when that changes.
 
+asked() keeps the services a person only asked about, on a call, WhatsApp or the website, without starting a form.
 note() runs after every turn and keeps one row per form a person started: the service, their eligibility answers, the limits they were
 checked against, why they could not apply, and the mobile and name once confirmed. sweep() re-checks the people who were turned away.
 When the rule, the list of documents or the person's age has changed in their favour, they are put together in one draft campaign per
@@ -15,7 +16,7 @@ from app.graph.state import Conv
 from app.services import campaigns, eligibility, i18n, profiles, store
 
 log = logging.getLogger("cheppu.intents")
-OUTCOMES = ("submitted", "not_eligible", "incomplete")
+OUTCOMES = ("submitted", "not_eligible", "incomplete", "asked")
 YEAR = 365.25 * 86400
 SWEEP_EVERY = 6 * 3600
 _sweeping = threading.Lock()
@@ -44,11 +45,53 @@ def note(c: Conv, notify: int | None = None) -> None:
         log.warning("intent not saved: %s", type(e).__name__)
 
 
+def asked(session_id: str, channel: str, lang: str, request_type: str, mobile: str | None, name: str | None = None) -> None:
+    """They asked about a service but started no form. Kept only when we know the number. Never raises."""
+    if not store.mobile10(mobile):
+        return
+    try:
+        store.save_intent({"id": f"{session_id}:{request_type}:asked", "session_id": session_id, "channel": channel, "lang": lang, "request_type": request_type,
+                           "mobile": store.mobile10(mobile), "name": name if name != "-" else None, "outcome": "asked", "limits": eligibility.limits(eligibility.service_of(request_type))})
+    except Exception as e:
+        log.warning("question not saved to the profile: %s", type(e).__name__)
+
+
+def still_refused(i: dict, lang: str, now: float | None = None) -> str | None:
+    """Why they still cannot apply today, or None."""
+    service = eligibility.service_of(i["request_type"])
+    return eligibility.failed(service, _today(i, service, now or time.time()), lang) if eligibility.rules(service) and i["answers"] else None
+
+
+def guidance(i: dict, now: float | None = None) -> str:
+    """What to tell this person about the service today, in English."""
+    now, service = now or time.time(), eligibility.service_of(i["request_type"])
+    if i["outcome"] == "submitted" or service not in config.REQUEST_TYPES:
+        return ""
+    if refused := still_refused(i, "en-IN", now):
+        answers = _today(i, service, now)
+        low = next((eligibility._min(q, answers, service) for q in eligibility.rules(service)["questions"] if q["key"] == "age"), None)
+        if low and isinstance(answers.get("age"), int) and answers["age"] < low:
+            return f"Not yet: {refused} They reach {low:g} around {time.localtime(now).tm_year + int(low) - answers['age']}."
+        return f"Not yet: {refused} They can apply if this changes."
+    out = "They can apply now." if i["outcome"] == "not_eligible" else eligibility.about(service, "en-IN")
+    docs = ", ".join(map(_bare, profiles.documents("en-IN", service)))
+    return f"{out} Documents to bring: {docs}.".strip() if docs else out
+
+
+def last_open(mobile: str | None) -> dict | None:
+    """The newest service this number asked about or could not finish."""
+    try:
+        return next((i for p in profiles.people(mobile) for i in p["intents"] if i["outcome"] != "submitted"), None) if mobile else None
+    except Exception as e:
+        log.warning("profile not read: %s", type(e).__name__)
+        return None
+
+
 def view(i: dict) -> dict:
     """For the admin's citizen profile, in English."""
     labels = {f["key"]: f["label_en"] for f in config.REQUEST_TYPES.get(i["request_type"], {}).get("fields", [])}
     return {**{k: i[k] for k in ("id", "at", "channel", "request_type", "outcome", "reason", "campaign_id")}, "title": profiles._title("en-IN", i["request_type"]),
-            "missing": [] if i["outcome"] == "submitted" else [labels.get(k, k) for k in i["missing"]], "notify": i["notify"] != 0}
+            "missing": [] if i["outcome"] == "submitted" else [labels.get(k, k) for k in i["missing"]], "notify": i["notify"] != 0, "guidance": guidance(i)}
 
 
 # ---- who can apply now ---------------------------------------------------------

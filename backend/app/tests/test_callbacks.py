@@ -108,3 +108,38 @@ def test_admin_contact_settings_validate_and_update_immediately(admin, monkeypat
     assert admin.put('/api/admin/settings', json={'values': {'PUBLIC_SUPPORT_PHONE': 'javascript:alert(1)'}}).status_code == 400
     assert admin.put('/api/admin/settings', json={'values': {'PUBLIC_SUPPORT_PHONE': '+91 79658 63004', 'PUBLIC_SUPPORT_HOURS': 'Weekdays, 10 am to 5 pm IST'}}).status_code == 200
     assert admin.get('/api/contact').json() == {'phone': '+917965863004', 'hours': 'Weekdays, 10 am to 5 pm IST'}
+
+
+def test_call_now_uses_the_call_queue_and_keeps_the_request_sealed(admin, monkeypatch):
+    from datetime import datetime, timezone
+    from app.services import campaigns
+    for table in ('campaign_calls', 'campaigns', 'call_optout'):
+        store._run(f'DELETE FROM {table}')
+    noon, sent = datetime(2026, 12, 14, 6, 30, tzinfo=timezone.utc), []
+    monkeypatch.setattr(campaigns, 'place_call', lambda call, camp: sent.append((call, camp)) or 'att-1')
+    body = payload()
+    path = f"/api/admin/callbacks/{body['request_id']}/call"
+    admin.post('/api/callbacks', json=body)
+    monkeypatch.setattr(campaigns, 'configured', lambda: False)
+    assert admin.post(path).status_code == 503
+    monkeypatch.setattr(campaigns, 'configured', lambda: True)
+    assert admin.post(f'/api/admin/callbacks/{uuid4()}/call').status_code == 404
+    assert admin.post(path).status_code == 200
+    assert admin.post(path).status_code == 409  # already waiting
+    assert 'water supply' not in str(store._run('SELECT * FROM campaigns', fetch=True))
+    assert admin.get('/api/admin/campaigns').json()['campaigns'] == []
+    assert campaigns.tick(noon) == 1
+    call, camp = sent[0]
+    assert call['mobile'] == '9000012345' and call['name'] == body['name'] and body['issue'] in camp['purpose'] and camp['lang'] == 'ta-IN'
+    row = admin.get('/api/admin/callbacks').json()['items'][0]
+    assert row['status'] == 'in_progress' and row['call']['status'] == 'calling'
+    token = store._run('SELECT token FROM campaign_calls', fetch=True)[0][0]
+    admin.post(f'/api/campaigns/webhook/{token}', json={'status': 'connected', 'attempt_id': 'att-1'})
+    assert admin.post(path).status_code == 200  # can be called again
+    campaigns.add_optout('9000012345')
+    store._run("UPDATE campaign_calls SET status='completed'")
+    assert admin.post(path).status_code == 409
+
+
+def test_call_now_requires_admin(client):
+    assert client.post(f'/api/admin/callbacks/{uuid4()}/call').status_code in (401, 503)

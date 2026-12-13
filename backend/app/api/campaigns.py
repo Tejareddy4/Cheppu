@@ -32,7 +32,7 @@ def _get(cid: str) -> dict:
 
 
 def _status() -> dict:
-    return {"ready": campaigns.configured(), "test_mode": bool(config.VOICE_CALL_TO_OVERRIDE)}
+    return {"ready": campaigns.configured(), "test_mode": bool(config.VOICE_CALL_TO_OVERRIDE), "max_calls": config.SARVAM_MAX_CONCURRENT}
 
 
 @router.get("/admin/campaigns")
@@ -154,6 +154,15 @@ def start(cid: str, _: dict = Depends(auth.require_admin)):
     if not c["counts"].get("queued"):
         raise HTTPException(400, "no numbers waiting to be called")
     campaigns.set_status(cid, "running")
+    return _get(cid)
+
+
+@router.post("/admin/campaigns/{cid}/retry")
+def retry(cid: str, _: dict = Depends(auth.require_admin)):
+    """Call the failed and unanswered numbers again."""
+    _get(cid)
+    if not campaigns.retry(cid):
+        raise HTTPException(400, "no failed or unanswered numbers")
     return _get(cid)
 
 

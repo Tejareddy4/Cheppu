@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Ping the backend
         env:
-          URL: ${{ vars.CHEPPU_URL || 'https://cheppu.onrender.com' }}
+          URL: ${{ vars.CHEPPU_URL || 'https://cheppu.tejareddy.fun' }}
         run: |
           for i in 1 2 3; do
             if curl -fsS --max-time 60 "$URL/api/health"; then exit 0; fi

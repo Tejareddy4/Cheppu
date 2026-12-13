@@ -34,7 +34,11 @@ _Review this PDF and keep a copy. The office checks your documents and makes the
 ```text
 *Cheppu*
 
-Send your question as text or a voice note. Reply with an option number when shown. Type *help* to see your current step, or *restart* to start a new request.
+Type your question or send a voice note. Reply with the option number when options are shown.
+
+*restart* - start a new request
+*language* - change the language
+*delete my data* - remove your details
 
 [The saved question and its choices appear here, when available.]
 ```

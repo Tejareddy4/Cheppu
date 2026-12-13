@@ -124,6 +124,55 @@ def test_failed_placement_is_recorded(admin, monkeypatch):
     assert d["calls"][0]["status"] == "failed" and d["calls"][0]["outcome"] == "Sarvam 500" and d["status"] == "done"
 
 
+class Reply:
+    def __init__(self, code, body):
+        self.status_code, self.body, self.content, self.text = code, body, b"{}", str(body)
+
+    def json(self):
+        return self.body
+
+
+def _refused(details):
+    return Reply(422, {"error": {"message": "(422) Invalid Parameter", "data": {"details": details}}})
+
+
+def test_a_refused_call_keeps_the_campaign_and_shows_the_reason(admin, monkeypatch):
+    wrong_agent = _refused("Agent variables '{'purpose', 'call_token'}' not found in agent variables of app 'X'")
+    posts = []
+    monkeypatch.setattr(campaigns.http, "post", lambda url, **kw: posts.append(url) or wrong_agent)
+    c = make(admin)
+    admin.post(f"/api/admin/campaigns/{c['id']}/start")
+    assert campaigns.tick(NOON) == 0 and len(posts) == 1  # not tried on everyone, and never dialled without the message
+    d = detail(admin, c["id"])
+    assert d["status"] == "running" and d["counts"] == {"queued": 3}
+    assert d["calls"][0]["attempts"] == 0 and "not found in agent variables" in d["calls"][0]["outcome"]
+    monkeypatch.setattr(campaigns.http, "post", lambda url, **kw: Reply(200, {"attempt_id": "a"}))  # the setting is corrected
+    assert campaigns.tick(NOON + timedelta(minutes=6)) == 2
+
+
+def test_a_bad_number_fails_alone_and_can_be_called_again(admin, monkeypatch):
+    monkeypatch.setattr(campaigns.http, "post", lambda url, **kw: _refused("user_config.user_phone_number: Invalid phone number `+919848012345`"))
+    c = make(admin, PEOPLE[:1])
+    url = f"/api/admin/campaigns/{c['id']}/retry"
+    assert admin.post(url).status_code == 400
+    admin.post(f"/api/admin/campaigns/{c['id']}/start")
+    campaigns.tick(NOON)
+    d = detail(admin, c["id"])
+    assert d["status"] == "done" and d["counts"] == {"failed": 1} and "Invalid phone number" in d["calls"][0]["outcome"] and "98480" not in str(d)
+    d = admin.post(url).json()
+    assert d["status"] == "running" and d["counts"] == {"queued": 1} and d["calls"][0]["attempts"] == 0
+
+
+def test_two_calls_at_a_time_across_campaigns(admin, placed):
+    ids = [make(admin, [p])["id"] for p in PEOPLE]
+    for i in ids:
+        admin.post(f"/api/admin/campaigns/{i}/start")
+    assert campaigns.tick(NOON) == 2 and campaigns.tick(NOON) == 0
+    assert detail(admin, ids[2])["status"] == "running" and detail(admin, ids[2])["counts"] == {"queued": 1}  # waits its turn
+    admin.post(f"/api/campaigns/webhook/{_tokens(ids[0])[0]}", json={"status": "connected"})
+    assert campaigns.tick(NOON) == 1 and detail(admin, ids[2])["counts"] == {"calling": 1}
+
+
 def _tokens(cid):
     return [r[0] for r in store._run("SELECT token FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
 

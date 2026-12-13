@@ -12,6 +12,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import httpx
 from pydantic import BaseModel
 
 from app import config
@@ -22,6 +23,7 @@ IST = timezone(timedelta(hours=5, minutes=30))  # India has no DST, so no tzdata
 WINDOW = (9, 20)  # calls only 09:00-20:00 IST
 MAX_ATTEMPTS = 2  # no-answer is retried once
 RETRY_SECONDS = 2 * 3600
+REFUSED_SECONDS = 5 * 60  # Sarvam refused the request (wrong agent, limit reached, outage): the call stays queued and is tried again
 STALE_SECONDS = 15 * 60  # a call with no result webhook this long is marked failed
 MAX_TEXT = 1200  # what to tell one person, sent to the agent as `followup`
 SARVAM_URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds"
@@ -31,7 +33,10 @@ OPT_OUT = {"opt_out", "opted_out", "do_not_call", "dnc"}  # final variable `disp
 
 
 class CallError(Exception):
-    pass
+    """retry: no call went out and nothing is wrong with this number, so it goes back to the queue."""
+    def __init__(self, message: str, retry: bool = False):
+        super().__init__(message)
+        self.retry = retry
 
 
 def configured() -> bool:
@@ -95,6 +100,7 @@ def _outcomes(cid: str | None = None) -> dict[str, dict]:
     return out
 
 
+CALLBACK = "callback:"  # source of the one-call campaign behind a citizen's callback request (services/callbacks.py)
 _COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by", "source")
 
 # ---- event details and FAQ: what the agent answers when a citizen asks back ("what time?", "where?") ----
@@ -174,13 +180,16 @@ def save_faq(cid: str, details: dict, faq: list[dict]) -> list[dict]:
 def _row(r) -> dict:
     d = dict(zip((*_COLS, "details", "faq"), r))
     d["details"], d["faq"] = json.loads(d["details"] or "{}"), json.loads(d["faq"] or "[]")
-    d["auto"] = (d.pop("source") or "").startswith("auto:")
+    source = d.pop("source") or ""
+    d["auto"] = source.startswith("auto:")
+    if source.startswith(CALLBACK):
+        d["callback_id"] = source[len(CALLBACK):]
     return d
 
 
 def list_all() -> list[dict]:
     counts, outcomes = _counts(), _outcomes()
-    rows = store._run(f"SELECT {', '.join(_COLS)}, details, faq FROM campaigns ORDER BY created_at DESC", fetch=True)
+    rows = store._run(f"SELECT {', '.join(_COLS)}, details, faq FROM campaigns WHERE substr(COALESCE(source, ''), 1, {len(CALLBACK)})<>? ORDER BY created_at DESC", (CALLBACK,), fetch=True)
     return [{**_row(r), "counts": counts.get(r[0], {}), "outcomes": outcomes.get(r[0], {})} for r in rows]
 
 
@@ -199,12 +208,32 @@ def set_status(cid: str, status: str) -> None:
     store._run("UPDATE campaigns SET status=? WHERE id=?", (status, cid))
 
 
+def retry(cid: str) -> int:
+    """Queue every failed or unanswered call again and set the campaign running. Returns the calls queued."""
+    n = sum(_counts(cid).get(cid, {}).get(s, 0) for s in ("failed", "no_answer"))
+    if n:
+        store._run("UPDATE campaign_calls SET status='queued', attempts=0, sarvam_id=NULL, next_at=NULL, updated_at=? WHERE campaign_id=? AND status IN ('failed', 'no_answer')",
+                   (time.time(), cid))
+        set_status(cid, "running")
+    return n
+
+
 # ---- placing calls ---------------------------------------------------------
 
 def _to_number(mobile: str) -> str:
     """The number we dial: the test override when set, else +91 and the 10 digits."""
     d = re.sub(r"\D", "", config.VOICE_CALL_TO_OVERRIDE) if config.VOICE_CALL_TO_OVERRIDE else ""
     return "+" + (d if len(d) > 10 else "91" + d) if d else "+91" + mobile
+
+
+def _reason(data) -> str:
+    """Sarvam's own words for a refusal, {"error": {"message", "data": {"details"}}}, with phone numbers taken out."""
+    err = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(err, dict):
+        return ""
+    more = err.get("data")
+    text = (more.get("details") if isinstance(more, dict) else None) or err.get("message") or ""
+    return re.sub(r"\+?\d{8,}", "(number)", str(text))[:250]
 
 
 def place_call(call: dict, camp: dict) -> str:
@@ -234,13 +263,19 @@ def place_call(call: dict, camp: dict) -> str:
         if r.status_code == 422:  # the agent does not declare a variable we send: drop exactly those, dial once more
             m = re.search(r"Agent variables '\{([^}]*)\}' not found", r.text)
             unknown = re.findall(r"[\w-]+", m.group(1)) if m else []
-            if unknown and "call_token" not in unknown:
+            if unknown and not {"call_token", "purpose"} & set(unknown):  # without these it is the wrong agent: the citizen would not hear the message
                 r = dial({k: v for k, v in variables.items() if k not in unknown})
-        data = r.json() if r.content else {}
-    except Exception as e:  # ponytail: a timeout after Sarvam accepted the call is recorded as failed; the attempt still counts
-        raise CallError(f"request failed: {type(e).__name__}") from e
-    if r.status_code >= 300 or not data.get("attempt_id"):
-        raise CallError(f"Sarvam {r.status_code}")
+    except Exception as e:  # ponytail: a timeout after Sarvam accepted the call is recorded as failed, never dialled twice by itself
+        raise CallError(f"request failed: {type(e).__name__}", retry=isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))) from e
+    try:
+        data = r.json()
+    except ValueError:
+        data = {}
+    if r.status_code >= 300:
+        why = _reason(data)
+        raise CallError(f"Sarvam {r.status_code}" + (f": {why}" if why else ""), retry="user_phone_number" not in why)
+    if not data.get("attempt_id"):
+        raise CallError(f"Sarvam {r.status_code}: no attempt id")
     return str(data["attempt_id"])
 
 
@@ -267,7 +302,8 @@ def tick(now: datetime | None = None) -> int:
         busy = store._run("SELECT count(*) FROM campaign_calls WHERE status='calling'", fetch=True)[0][0]
         rows = store._run(
             "SELECT c.id, c.name, c.mobile, c.token, c.campaign_id, c.followup FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
-            "WHERE p.status='running' AND c.status='queued' AND (c.next_at IS NULL OR c.next_at<=?) ORDER BY c.id LIMIT 100", (t,), fetch=True)
+            "WHERE p.status='running' AND c.status='queued' AND (c.next_at IS NULL OR c.next_at<=?) "
+            f"ORDER BY CASE WHEN substr(COALESCE(p.source, ''), 1, {len(CALLBACK)})=? THEN 0 ELSE 1 END, c.id LIMIT 100", (t, CALLBACK), fetch=True)  # a citizen who asked for a call goes first
         camps: dict[str, dict] = {}
         for cid, name, mobile, token, camp_id, followup in rows:
             if is_optout(mobile):
@@ -276,6 +312,15 @@ def tick(now: datetime | None = None) -> int:
             if busy >= config.SARVAM_MAX_CONCURRENT:
                 break
             camp = camps.setdefault(camp_id, get(camp_id, calls=False))
+            if camp.get("callback_id"):  # what they asked for is kept sealed, so it is read only now
+                from app.services import callbacks
+
+                try:
+                    name, camp["purpose"] = callbacks.message(camp["callback_id"])
+                except Exception as e:  # one unreadable request must not hold up the queue
+                    log.warning("callback not readable: %s", type(e).__name__)
+                    _finish(cid, "failed", "request could not be read")
+                    continue
             store._run("UPDATE campaign_calls SET status='calling', attempts=attempts+1, updated_at=? WHERE id=?", (t, cid))
             busy += 1
             try:
@@ -284,7 +329,10 @@ def tick(now: datetime | None = None) -> int:
                 placed += 1
             except CallError as e:
                 log.warning("campaign call not placed: %s", e)
-                _finish(cid, "failed", str(e)[:80])
+                if e.retry:
+                    store._run("UPDATE campaign_calls SET status='queued', attempts=attempts-1, outcome=?, next_at=?, updated_at=? WHERE id=?", (str(e), t + REFUSED_SECONDS, t, cid))
+                    break  # the next number would be refused for the same reason
+                _finish(cid, "failed", str(e))
                 busy -= 1
     # a running campaign with nothing queued or calling is done
     for c in store._run("SELECT id FROM campaigns WHERE status='running'", fetch=True):

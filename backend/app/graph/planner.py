@@ -6,7 +6,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app import config
 from app.config import REQUEST_TYPES, field_def
-from app.graph.classifier import classifier_node
+from app.graph.classifier import classifier_node, classify_rules
 from app.graph.confirmer import confirmer_node, no_words, yes_words
 from app.graph.drafter import drafter_node
 from app.graph.extractor import extractor_node
@@ -226,7 +226,7 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "delete":
         return _ask([i18n.ui(c.lang, "deleted")], say_only=True, deleted=True, no_history=True)
     if cmd == "restart" or text == "__restart__":
-        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript, channel=c.channel, own_mobile=c.own_mobile)
+        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript, channel=c.channel, own_mobile=c.own_mobile, lang_chosen=c.lang_chosen)
         return {"conv": new, **_ask(greet=True, no_history=True)}
     if cmd == "stop":
         c.paused = True
@@ -246,13 +246,20 @@ def _on_start(s: TurnState) -> dict:
     if len(text) < 2 and not text.isdigit():  # "1" is a valid numbered choice
         return _not_heard(c)
     # A question interrupts collection; it must never become a name, address or confirmation.
-    if "?" in text or re.match(r"^(?:what|which|where|when|why|how|who|can i|do i|is there)\b", text, re.I) or set(_SPLIT.split(text)) & {"ఏమిటి", "ఎక్కడ", "ఎప్పుడు", "ఎంత", "ఎలా", "ఎందుకు", "क्या", "कहाँ", "कब", "कितना", "कैसे", "क्यों"}:
+    if "?" in text or re.match(r"^(?:what|which|where|when|why|how|who|can i|do i|am i|is there)\b|\beligib", text, re.I) or set(_SPLIT.split(text)) & {"ఏమిటి", "ఎక్కడ", "ఎప్పుడు", "ఎంత", "ఎలా", "ఎందుకు", "क्या", "कहाँ", "कब", "कितना", "कैसे", "क्यों"}:
         try:
             from app.services import phone_lookup
 
             answer = phone_lookup.answer(redact(text), c.lang, c.channel)
         except Exception:
             answer = i18n.ui(c.lang, "rag_unknown")
+        if types := classify_rules(text).types:
+            from app.services import intents
+
+            intents.asked(c.id, c.channel, c.lang, types[0], c.own_mobile or c.fields.get("mobile"), c.fields.get("applicant_name"))
+            if c.channel == "whatsapp" and c.step == "DESCRIBE":  # a question about a service leads into its form
+                _set_type(c, types[0], types[1:])
+                c.step = "CONFIRM_TYPE"
         return _ask([answer or i18n.ui(c.lang, "rag_unknown")], no_history=True)
     if c.step == "GREET":
         c.step = "DESCRIBE"

@@ -199,3 +199,50 @@ def test_call_end_stores_a_minimal_record(client):
     # webhook that cannot set headers: ?key=
     assert client.post("/api/agent/call-end?key=secret", json={"call_id": "e2"}).json() == {"ok": True}
     assert store.get_call(cid("e2"))["outcome"] == "answered"
+
+
+def test_the_form_works_without_the_token_for_a_call_that_start_opened(client):
+    from app.graph.state import Conv
+    from app.services import profiles
+
+    store.save_member("9000066601", None, "Lakshmi Devi", {"village": "Rampur"})
+    call = client.post("/api/agent/start", json={"user_information": {"phone_number": "+919000066601"}}).json()["call_id"]
+    tool(client, "documents_required", {"call_id": call, "service": "income_certificate", "lang": "en"}, headers={})
+    r = tool(client, "start_request", {"call_id": call, "lang": "en", "text": "", "caller_number": "9000066601"}, headers={}).json()
+    c = Conv.model_validate_json(store.load(cid(call)))
+    assert r["state"] == "COLLECT" and c.request_type == "income_certificate"  # not "what is your problem?" again
+    assert c.own_mobile is None and c.candidates["mobile"] == "9000066601"  # not proven: nothing saved on it is read out
+    assert tool(client, "continue_request", {"call_id": call, "text": "yes"}, headers={}).json()["state"] == "COLLECT"
+    assert any(i["request_type"] == "income_certificate" for p in profiles.people("9000066601") for i in p["intents"])
+    # a made-up or guessable call id opens nothing, and a number alone gives no status
+    assert tool(client, "start_request", {"call_id": "f" * 32}, headers={}).json()["state"] == "FALLBACK"
+    assert tool(client, "continue_request", {"call_id": "num:9000066601:2026-12-13", "text": "yes"}, headers={}).json()["state"] == "FALLBACK"
+    assert tool(client, "application_status", {"call_id": call, "lang": "en"}, headers={}).json()["state"] == "NO_ACCESS"
+
+
+def test_form_link_goes_to_whatsapp_at_most_three_times_a_day(client, monkeypatch):
+    from app.services import evolution
+
+    sent = []
+    monkeypatch.setattr(config, "APP_URL", "https://cheppu.example")
+    monkeypatch.setattr(evolution, "enabled", lambda: True)
+    monkeypatch.setattr(evolution, "send_text", lambda n, text, **kw: sent.append((n, text)))
+    call = client.post("/api/agent/start", json={}).json()["call_id"]
+    assert tool(client, "send_form_link", {"call_id": call, "lang": "en"}, headers={}).json()["state"] == "NEED_NUMBER"
+    body = {"call_id": call, "lang": "en", "mobile": "90000 66602", "service": "income_certificate"}
+    states = [tool(client, "send_form_link", body, headers={}).json()["state"] for _ in range(4)]
+    assert states == ["SENT", "SENT", "SENT", "FAILED"]
+    assert sent[0][0] == "9000066602" and "https://cheppu.example/services/income_certificate" in sent[0][1]
+    assert tool(client, "send_form_link", {**body, "call_id": ""}, headers={}).json()["state"] == "FALLBACK"
+
+
+def test_guidance_says_when_someone_turned_away_can_apply():
+    import time
+
+    from app.services import intents
+
+    i = {"request_type": "pension_new", "outcome": "not_eligible", "answers": {"pension_type": "old_age", "age": 40}, "limits": {}, "at": time.time()}
+    answers = intents.eligibility.rules("pension_new")["questions"]
+    i["answers"] = {answers[0]["key"]: answers[0]["options"][0]["value"], "age": 40}
+    assert intents.guidance(i).startswith("Not yet:") and "around 20" in intents.guidance(i)
+    assert intents.guidance(i, time.time() + 40 * intents.YEAR).startswith("They can apply now.")
