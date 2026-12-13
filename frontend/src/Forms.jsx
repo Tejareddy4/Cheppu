@@ -131,7 +131,7 @@ function Fill({ id }) {
           </div>
           {fields.map((f) => (
             <div key={f.key} className={asking === f.key ? 'is-asking' : undefined}>
-              <VoiceField id={`f-${f.key}`} label={name(f)} hint={lang === 'en-IN' ? '' : f.label_en} placeholder={f.example} value={values[f.key] || ''} onChange={(v) => set(f.key, v)} lang={lang} t={t} number={f.kind === 'phone'} />
+              <VoiceField id={`f-${f.key}`} label={name(f)} hint={lang === 'en-IN' ? '' : f.label_en} value={values[f.key] || ''} onChange={(v) => set(f.key, v)} lang={lang} t={t} number={f.kind === 'phone'} />
             </div>
           ))}
           <div className="row">

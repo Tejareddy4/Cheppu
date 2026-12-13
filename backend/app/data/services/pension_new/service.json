@@ -2,6 +2,7 @@
  "order": 1,
  "title_te": "కొత్త పెన్షన్ దరఖాస్తు (చేయూత)",
  "title_en": "New pension application (Cheyutha)",
+ "form": {"file": "cheyutha-pension-application.pdf"},
  "keywords": [
   "కొత్త పెన్షన్",
   "కొత్త పింఛన్",

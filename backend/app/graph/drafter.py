@@ -132,6 +132,22 @@ def draft(c: Conv) -> Letter:
     return draft_template(c)
 
 
+def official(c: Conv) -> Letter | None:
+    """The service's own government form with the citizen's answers in it; None when it has none, then a letter is written."""
+    from app.services import store, templates
+
+    try:
+        tid = templates.official_form(c.request_type)
+        t = store.get_template(tid) if tid else None
+        if not t:
+            return None
+        values = templates.service_values(c.request_type, t["data"], {**eligibility.facts(c, "en-IN"), **c.fields})
+    except Exception as e:
+        log.warning("official form of %s not usable, writing a letter: %s", c.request_type, e)
+        return None
+    return draft_template(c).model_copy(update={"template_id": tid, "values": values})
+
+
 def _facts_key(c: Conv) -> str:
     facts = [c.request_type, c.lang, c.letter_lang, date.today().isoformat(), c.fields, c.extras, c.eligibility]
     return hashlib.sha256(json.dumps(facts, sort_keys=True, default=str).encode()).hexdigest()
@@ -146,5 +162,5 @@ def drafter_node(s: TurnState) -> dict:
         return {"last": "drafter"}
     key = _facts_key(c)
     if c.letter is None or c.letter_key != key:
-        c.letter, c.letter_key = draft(c), key
+        c.letter, c.letter_key = official(c) or draft(c), key
     return {"last": "drafter"}
