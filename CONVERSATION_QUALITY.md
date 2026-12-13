@@ -40,7 +40,7 @@ The merge from current `main` preserves published-record answers, form descripti
 | Live synthetic English/Telugu/Hindi RAG benchmark | **40/40 passed (100%)**, target ≥90% | Configured Gemini answer model and judge, real embeddings, fixture-only cosine search; not a production pgvector/load test. |
 | Held-out subset | **10/10 passed** | Added after the development prompt/rubric fixes; no further answer/rubric tuning for these cases. |
 | Offline keyword-only diagnostic | **20/40 passed (50%)** | Fails the target; semantic retrieval is important for these multilingual/paraphrase cases. This is a retrieval diagnostic, not an answer-quality score. |
-| Backend regression suite | **359 passed, 4 skipped** | Optional disposable-PostgreSQL checks skipped locally. |
+| Backend regression suite after merging current main | **392 passed, 4 skipped** | Optional disposable-PostgreSQL checks skipped locally. |
 | Frontend unit tests and production build | **34 passed; build passed** | Existing build warnings remain. |
 | Browser workflow | **Passed at desktop and mobile widths** | Actual built frontend with synthetic intercepted APIs: review, evidence, case creation, run display, chat continuity and deletion. |
 

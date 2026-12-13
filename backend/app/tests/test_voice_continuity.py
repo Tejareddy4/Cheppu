@@ -11,7 +11,7 @@ from app.services import i18n, rag, store
 def test_question_does_not_become_a_form_field(question, monkeypatch):
     c = Conv(id="voice-question", lang="en-IN", step="COLLECT", request_type="pension_stopped",
              current_field="applicant_name", fields={"mobile": "-"})
-    monkeypatch.setattr(rag, "answer", lambda *args: "Carry the documents listed by the office.")
+    monkeypatch.setattr(rag, "answer", lambda *args, **kwargs: "Carry the documents listed by the office.")
     out = run_turn(c, question)
     assert out["reply"].startswith("Carry the documents listed by the office.")
     assert c.step == "COLLECT" and c.current_field == "applicant_name"
@@ -22,7 +22,7 @@ def test_question_does_not_become_a_form_field(question, monkeypatch):
 
 def test_question_failure_keeps_the_pending_question(monkeypatch):
     c = Conv(id="voice-recovery", lang="en-IN", step="COLLECT", request_type="pension_stopped", current_field="applicant_name")
-    def unavailable(*args):
+    def unavailable(*args, **kwargs):
         raise RuntimeError("provider unavailable")
     monkeypatch.setattr(rag, "answer", unavailable)
     out = run_turn(c, "Where do I submit this?")
@@ -34,7 +34,7 @@ def test_question_failure_keeps_the_pending_question(monkeypatch):
 def test_question_redacts_identity_numbers_before_retrieval(monkeypatch):
     questions = []
     c = Conv(id="voice-private", lang="en-IN", step="DESCRIBE")
-    monkeypatch.setattr(rag, "answer", lambda text, *args: questions.append(text) or "Ask the office.")
+    monkeypatch.setattr(rag, "answer", lambda text, *args, **kwargs: questions.append(text) or "Ask the office.")
     run_turn(c, "Where do I use Aadhaar 1234 5678 9012?")
     assert len(questions) == 1 and "1234" not in questions[0]
 
@@ -43,7 +43,7 @@ def test_question_redacts_identity_numbers_before_retrieval(monkeypatch):
 def test_live_rag_tool_keeps_session_unchanged(client, monkeypatch, failure):
     sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
     before = store.load(sid)
-    def answer(*args):
+    def answer(*args, **kwargs):
         if failure:
             raise RuntimeError("provider unavailable")
         return "Please carry the published checklist."
