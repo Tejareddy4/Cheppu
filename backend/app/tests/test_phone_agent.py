@@ -236,7 +236,36 @@ def test_the_form_works_without_the_token_for_a_call_that_start_opened(client):
     # a made-up or guessable call id opens nothing, and a number alone gives no status
     assert tool(client, "start_request", {"call_id": "f" * 32}, headers={}).json()["state"] == "FALLBACK"
     assert tool(client, "continue_request", {"call_id": "num:9000066601:2026-12-13", "text": "yes"}, headers={}).json()["state"] == "FALLBACK"
-    assert tool(client, "application_status", {"call_id": call, "lang": "en"}, headers={}).json()["state"] == "NO_ACCESS"
+    assert tool(client, "application_status", {"call_id": call, "lang": "en"}, headers={}).json()["state"] == "NEED_REF"
+
+
+def test_status_by_the_calling_number_asks_which_of_several(client):
+    number = "9000066777"
+    start = lambda **kw: client.post("/api/agent/start", json={"user_information": {"phone_number": f"+91{number}"}}, **kw).json()["call_id"]
+    trusted, untrusted = start(headers={"X-Agent-Token": "secret"}), start()
+    ask = lambda call=trusted, **kw: tool(client, "application_status", {"call_id": call, "lang": "en", **kw}, headers={}).json()
+    add = lambda n, kind: store.add_submission(f"by-number-{n}:{kind}", "en-IN", kind, number, {}, {}, "MPDO office", "phone")
+
+    assert ask()["state"] == "NEED_REF"  # nothing on this number
+    add(1, "pension_new")
+    assert ask()["state"] == "ANSWERED" and ask()["ref"] == store.ref("by-number-1:pension_new")  # one: said at once
+    assert tool(client, "lookup", {"call_id": trusted, "question": "what is the status of my application", "lang": "en"}, headers={}).json()["state"] == "ANSWERED"
+    assert "ref" not in ask(untrusted) and ask(untrusted)["state"] == "NEED_REF"  # anyone can type a number into /start
+
+    add(2, "income_certificate")
+    store._run("UPDATE submissions SET created_at=? WHERE session_id=?", ("2026-12-02 20:00:00", "by-number-2:income_certificate"))
+    add(3, "income_certificate")
+    r = ask()
+    assert r["state"] == "CHOOSE" and "You have 3 applications" in r["speech"] and "2 Income" in r["speech"] and "1 " in r["speech"]
+    assert ask(service="pension")["ref"] == store.ref("by-number-1:pension_new")
+    for said in ("income_certificate", "income certificate", "ఆదాయం సర్టిఫికెట్"):
+        r = ask(service=said)
+        assert r["state"] == "CHOOSE" and "2. 3 December" in r["speech"]  # 20:00 UTC is the next day in India
+    assert ask(service="income_certificate", number=1)["ref"] == store.ref("by-number-3:income_certificate")
+    assert ask(service="income_certificate", number="2")["ref"] == store.ref("by-number-2:income_certificate")
+    assert ask(service="income_certificate", number=9)["state"] == "CHOOSE" and ask(service="ration card")["state"] == "CHOOSE"
+    for lang in ("te", "hi"):
+        assert ask(lang=lang)["state"] == "CHOOSE"
 
 
 def test_form_link_goes_to_whatsapp_at_most_three_times_a_day(client, monkeypatch):

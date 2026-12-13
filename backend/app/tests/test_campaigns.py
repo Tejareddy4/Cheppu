@@ -304,6 +304,8 @@ def test_the_call_token_opens_a_form_only_while_the_call_is_on(admin, placed, mo
     assert start() == "COLLECT"
     from app.api.agent import _session
     assert _session(token).lang == "te-IN" and _session(token).candidates["mobile"] == "9848012345" and _session(token).own_mobile is None
+    store.add_submission("outbound-status:job_card", "te-IN", "job_card", "9848012345", {}, {}, "MPDO office", "phone")
+    assert admin.post("/api/agent/tools/application_status", json={"call_id": token, "lang": "te", "service": "job_card"}).json()["state"] in ("ANSWERED", "CHOOSE")
     admin.post("/api/agent/tools/continue_request", json={"call_id": token, "text": "yes", "lang": "en"})
     assert _session(token).lang == "en-IN"  # the form follows the citizen into another language
 

@@ -204,8 +204,8 @@ What changed in Cheppu:
 - Public answers (`documents_required`, `lookup`, `handoff`, `off_topic`, `meeting_question`) work even with a missing or wrong token: the website shows
   the same information to anyone. `start_request`, `continue_request` and
   `send_form_link` work without the token when `call_id` came from `/start`; the caller number sent with them is then
-  ignored, so nothing saved on a number is read out. `application_status` then needs the number from `/start` and the CH
-  reference. `identify_caller` always needs the token. Otherwise they answer `NO_ACCESS`/`FALLBACK` and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
+  ignored, so nothing saved on a number is read out. `application_status` then works by number alone only when `/start` itself
+  came with the token, or when Cheppu placed the call; else it also needs the CH reference, because anyone can type a number into `/start`. `identify_caller` always needs the token. Otherwise they answer `NO_ACCESS`/`FALLBACK` and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
   tools as well as headers.
 - `start_request` / `continue_request` no longer need the on-start `call_id`: without it they use the caller number and
   the date.
@@ -224,17 +224,18 @@ What changed in Cheppu:
 ### New tool: application_status (alias grievance_status)
 - Description: "The caller's application, request or grievance status. Finds it from the number they call from; pass ref when the caller says their CH reference."
 - URL: `{APP_URL}/api/agent/tools/application_status`, POST, header `X-Agent-Token`, timeout 10 s
-- Body: `{"call_id": "{{call_id}}", "caller_number": "<caller number variable>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
-- Response: `{"ok", "speech", "state": "ANSWERED|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
+- Body: `{"call_id": "{{call_id}}", "service": "<optional: which service>", "number": "<optional: place in the dates read out>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
+- One application on the number: its status is said at once. Several: `CHOOSE` asks which service, then, for several of the same service, reads their dates, newest first.
+- Response: `{"ok", "speech", "state": "ANSWERED|CHOOSE|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
 
-### Two settings per tool for the full service
-Without them forms still work on a call (see above), but saved household details and a status by number alone do not. Set both
-in the Sarvam tool editor (the Sarvam MCP server refuses to attach credentials, so this is done in the console):
+### Two settings on the on-start hook for the full service
+Without them forms still work on a call (see above), but saved household details and a status by number alone do not. Only the
+on-start hook `cheppu_start` needs them; the other tools are trusted through its `call_id`:
 
-- **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server).
-- **Body**: `caller_number` = `@` **User Identifier** (the caller's phone number; filled on inbound calls only).
+- **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server). Set it in the Sarvam tool editor: the Sarvam MCP server refuses to attach credentials.
+- **Body**: `caller_number` = `@` **User Identifier** (system variable `user_identifier`, the caller's phone number; filled on inbound calls only).
 
-`lookup` forwards a status question to `application_status` only when it carries the token; without it no status is given.
+`lookup` forwards a status question to `application_status` under the same rule.
 A version must be committed and the deployment moved to it before callers get a change: check `app_version` on the deployment.
 
 ### Steps in the Sarvam dashboard (Cheppu Helpline)

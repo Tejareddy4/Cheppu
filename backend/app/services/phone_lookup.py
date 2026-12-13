@@ -47,6 +47,11 @@ _SAY = {
     "acknowledged": {"te-IN": " కార్యాలయం దీన్ని నంబరు {office_ref} తో నమోదు చేసింది.",
                      "hi-IN": " कार्यालय ने इसे नंबर {office_ref} से दर्ज किया है।",
                      "en-IN": " The office has acknowledged it with number {office_ref}."},
+    "which_service": {"te-IN": "మీకు {n} దరఖాస్తులు ఉన్నాయి: {items}. దేని స్థితి కావాలి?", "hi-IN": "आपके {n} आवेदन हैं: {items}। किसकी स्थिति चाहिए?",
+                      "en-IN": "You have {n} applications: {items}. Which one do you want to know about?"},
+    "which_date": {"te-IN": "{title} కోసం మీకు {n} దరఖాస్తులు ఉన్నాయి, కొత్తది ముందు: {items}. ఏది కావాలి?",
+                   "hi-IN": "{title} के आपके {n} आवेदन हैं, नया पहले: {items}। कौन सा चाहिए?",
+                   "en-IN": "You have {n} applications for {title}, newest first: {items}. Which one?"},
     "no_status": {"te-IN": "ఈ నంబరుతో దరఖాస్తు ఏదీ దొరకలేదు. మీ సీ హెచ్ రిఫరెన్స్ నంబరు చెప్తారా?",
                   "hi-IN": "इस नंबर पर कोई आवेदन नहीं मिला। क्या आप अपना सी एच रेफरेंस नंबर बताएंगे?",
                   "en-IN": "I could not find a request on this number. Can you tell me your C H reference number?"},
@@ -285,22 +290,55 @@ def kb_answer(question: str, lang: str) -> str:
     return answer
 
 
-def status(mobile: str, ref: str, lang: str) -> dict:
-    """A caller's application or grievance status, by the number they call from and/or the CH- reference they say."""
+def _title(rtype: str, lang: str) -> str:
+    try:
+        return i18n.rtype(lang, rtype)["title"]
+    except KeyError:
+        return config.REQUEST_TYPES.get(rtype, {}).get("title_en", rtype)
+
+
+def _choose(subs: list[dict], service: str, number: int, lang: str) -> dict | str:
+    """The one application meant, or the question to ask: first which service, then which date. subs: newest first."""
+    if len(subs) < 2:
+        return subs[0]
+    kinds_ = list(dict.fromkeys(s["request_type"] for s in subs))
+    if len(kinds_) > 1:
+        want = [service] if service in kinds_ else [k for k in classify_rules(service).types if k in kinds_] if service else []
+        if service and not want:  # an official form is known by its title only
+            scores = {k: _score(_words(service), _title(k, lang), _title(k, "en-IN")) for k in kinds_}
+            best = max(scores.values())
+            want = [k for k in kinds_ if best and scores[k] == best]
+        if len(want) != 1:
+            count = {k: sum(s["request_type"] == k for s in subs) for k in kinds_}
+            return say("which_service", lang, n=len(subs), items=", ".join(f"{count[k]} {_title(k, lang)}" for k in kinds_))
+        subs = [s for s in subs if s["request_type"] == want[0]]
+    if len(subs) > 1 and not 1 <= number <= len(subs):
+        def day(s: dict) -> str:
+            at = datetime.fromisoformat(s["created_at"])
+            at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)  # SQLite keeps UTC without saying so
+            return spoken_date(at.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d"), lang)
+
+        return say("which_date", lang, n=len(subs), title=_title(subs[0]["request_type"], lang),
+                   items=", ".join(f"{i}. {day(s)}" for i, s in enumerate(subs[:4], 1)))
+    return subs[number - 1] if len(subs) > 1 else subs[0]
+
+
+def status(mobile: str, ref: str, lang: str, service: str = "", number: int = 0) -> dict:
+    """A caller's application or grievance status, by the number they call from and/or the CH- reference they say.
+    With several applications it asks which one: service, then number (1 = the newest of that service)."""
     ref = re.sub(r"[^A-Z0-9]", "", (ref or "").upper())
     ref = f"CH-{ref[2:]}" if ref.startswith("CH") and len(ref) > 2 else (f"CH-{ref}" if len(ref) == 6 else "")
     subs = store.list_submissions(mobile, limit=20) if mobile else []
-    hit = next((s for s in subs if s["ref"] == ref), None) if ref else (subs[0] if subs else None)
+    hit = next((s for s in subs if s["ref"] == ref), None) if ref else (_choose(subs, service, number, lang) if subs else None)
+    if isinstance(hit, str):
+        return {"state": "CHOOSE", "speech": hit, "found": False}
     if not hit and ref and not mobile:
         # No caller number reached us (the phone platform did not pass it): the CH- reference alone works like a tracking
         # number. The tool still needs the agent token, and the reply never reads out personal details.
         hit = next((s for s in store.list_submissions(None, limit=REF_SCAN) if s["ref"] == ref), None)
     if not hit:
         return {"state": "NOT_FOUND", "speech": say("no_status", lang), "found": False}
-    try:
-        title = i18n.rtype(lang, hit["request_type"])["title"]
-    except KeyError:
-        title = config.REQUEST_TYPES.get(hit["request_type"], {}).get("title_en", hit["request_type"])
+    title = _title(hit["request_type"], lang)
     st = hit["status"] or "received"
     word = (_STATUS_WORDS.get(st) or {}).get(lang) or (_STATUS_WORDS.get(st) or {}).get("en-IN") or st.replace("_", " ")
     note = f" {hit['status_note']}." if hit.get("status_note") else ""
