@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { skipVerification, verifyDocument } from '../api';
 import { gray, isReady, NEEDED, SIZE } from '../steady.js';
+import { translate } from '../siteLanguage';
 import Icon from './Icon';
 
 /* The identity verification sheet: eligibility result, a photo of the required ID document
@@ -8,10 +9,11 @@ import Icon from './Icon';
    It opens from the conversation (action "verify") right after the summary is confirmed;
    completing it (or skipping) lets the letter be drafted as before. */
 
-const DOC_NAMES = { aadhaar: 'Aadhaar card', voter: 'voter ID card', pan: 'PAN card', any: 'photo ID' };
-const VERDICT = { pass: { cls: 'ok', label: 'Verified' }, concern: { cls: 'warn', label: 'Needs a look' }, fail: { cls: 'bad', label: 'Not verified' } };
+const VERDICT = { pass: 'ok', concern: 'warn', fail: 'bad' };
 
 export default function VerifySheet({ verification, sessionId, lang, onProceed, onClose }) {
+  const T = (en, teTxt) => translate(lang, en, teTxt);
+  const docName = (key) => ({ aadhaar: T('Aadhaar card', 'ఆధార్ కార్డు'), voter: T('voter ID card', 'ఓటరు గుర్తింపు కార్డు'), pan: T('PAN card', 'పాన్ కార్డు'), any: T('photo ID', 'ఫోటో గుర్తింపు కార్డు'), other: T('Other ID', 'ఇతర గుర్తింపు పత్రం') }[key] || T('photo ID', 'ఫోటో గుర్తింపు కార్డు'));
   const [doc, setDoc] = useState(verification?.doc || null);   // last verification result
   const [busy, setBusy] = useState('');                         // '', 'checking', 'sending'
   const [err, setErr] = useState('');
@@ -24,7 +26,7 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   const stage = verification?.stage;
   const eligible = verification?.eligible;
   const minAge = verification?.min_age;
-  const required = DOC_NAMES[verification?.required_doc] || DOC_NAMES.any;
+  const required = docName(verification?.required_doc);
   const notEligible = stage === 'done' && eligible === false && !doc;  // shown, process skipped
 
   useEffect(() => () => stopCamera(), []);
@@ -104,8 +106,8 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
       const out = await verifyDocument(sessionId, shot);
       setDoc(out.doc);
       setShot(null);
-    } catch (e) {
-      setErr(e.message || 'Verification failed. Try again or continue.');
+    } catch {
+      setErr('Verification failed. Try again or continue.');
     } finally {
       setBusy('');
     }
@@ -119,8 +121,6 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
   };
 
   const verdict = doc ? VERDICT[doc.verdict] || VERDICT.concern : null;
-  const te = lang === 'te-IN';
-  const T = (en, teTxt) => (te ? teTxt : en);
 
   return (
     <div className="verify-backdrop" onClick={onClose}>
@@ -135,11 +135,11 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
             <b>{eligible === false ? T('Not eligible', 'అర్హత లేదు') : eligible === true ? T('Eligible to apply', 'దరఖాస్తుకు అర్హులు') : T('Eligibility unknown', 'అర్హత తెలియదు')}</b>
             {verification?.criteria && <p>{verification.criteria}</p>}
             {verification?.reason && <p>{verification.reason}</p>}
-            {minAge && <small>{T(`Needs ${minAge}+ years of age`, `${minAge}+ ఏళ్ల వయస్సు అవసరం`)}</small>}
+            {minAge && <small>{T('Needs {age}+ years of age', '{age}+ ఏళ్ల వయస్సు అవసరం').replace('{age}', minAge)}</small>}
             {notEligible && <p>{T('The document check is skipped. You can still complete the form — the office will confirm.', 'పత్ర తనిఖీ వదిలివేయబడింది. మీరు ఫారం పూర్తి చేయవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.')}</p>}
             <small>{!notEligible && (eligible === false
               ? T('You may still continue — the office will confirm.', 'మీరు కొనసాగవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.')
-              : T(`Required proof: ${required}`, `అవసరమైన రుజువు: ${required}`))}</small>
+              : T('Required proof: {document}', 'అవసరమైన రుజువు: {document}').replace('{document}', required))}</small>
           </div>
         )}
 
@@ -180,11 +180,11 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
 
         {/* 3. verdict — the age bar is checked from the DOCUMENT's date of birth */}
         {doc && (
-          <div className={`verify-result ${verdict.cls}`}>
-            <b>{verdict.label}</b>
-            {doc.doc_type && doc.doc_type !== 'unknown' && <small>{T('Document: ', 'పత్రం: ') + (DOC_NAMES[doc.doc_type] || doc.doc_type)}</small>}
+          <div className={`verify-result ${verdict}`}>
+            <b>{doc.verdict === 'pass' ? T('Verified', 'ధృవీకరించబడింది') : doc.verdict === 'fail' ? T('Not verified', 'ధృవీకరించబడలేదు') : T('Needs a look', 'తనిఖీ అవసరం')}</b>
+            {doc.doc_type && doc.doc_type !== 'unknown' && <small>{T('Document: ', 'పత్రం: ') + docName(doc.doc_type)}</small>}
             {doc.name && <small>{T('Name on card: ', 'కార్డు మీద పేరు: ') + doc.name}{doc.name_match === true ? ' ✓' : doc.name_match === false ? ' ✗' : ''}</small>}
-            {doc.age != null && <small>{T('Age from card: ', 'కార్డు ప్రకారం వయస్సు: ') + doc.age}{doc.age_ok === false ? ` — ${T(`needs ${doc.min_age}+`, `${doc.min_age}+ అవసరం`)}` : doc.age_match === true ? ' ✓' : ''}</small>}
+            {doc.age != null && <small>{T('Age from card: ', 'కార్డు ప్రకారం వయస్సు: ') + doc.age}{doc.age_ok === false ? ` — ${T('needs {age}+', '{age}+ అవసరం').replace('{age}', doc.min_age)}` : doc.age_match === true ? ' ✓' : ''}</small>}
             {doc.reason && <p>{doc.reason}</p>}
             <div className="verify-row">
               <button type="button" className="verify-btn" onClick={onProceed} autoFocus>{T('Continue to my letter', 'నా లేఖకు కొనసాగండి')}</button>
@@ -193,10 +193,10 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
           </div>
         )}
 
-        {err && <p className="verify-err" role="alert">{err}</p>}
+        {err && <p className="verify-err" role="alert">{err.startsWith('Camera') ? T('Camera unavailable. Use "Upload from device" instead.', 'కెమెరా అందుబాటులో లేదు. పరికరం నుంచి ఫోటో అప్‌లోడ్ చేయండి.') : T('Verification failed. Try again or continue.', 'ధృవీకరణ విఫలమైంది. మళ్లీ ప్రయత్నించండి లేదా కొనసాగండి.')}</p>}
         {busy !== 'sending' && !doc && !notEligible && (
           <button type="button" className="verify-later" onClick={doLater} disabled={busy === 'checking'}>
-            {te ? 'తర్వాత చేస్తా — ఇప్పుడు లేఖ కావాలి' : "I'll do it later — continue now"}
+            {T("I'll do it later — continue now", 'తర్వాత చేస్తా — ఇప్పుడు లేఖ కావాలి')}
           </button>
         )}
         <small className="verify-note">{T('The photo is checked and deleted. Only the result is saved.', 'ఫోటో తనిఖీ చేసి తొలగించబడుతుంది. ఫలితం మాత్రమే పొందబడుతుంది.')}</small>

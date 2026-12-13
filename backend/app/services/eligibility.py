@@ -92,7 +92,11 @@ def changes_in(text: str) -> list[dict]:
 def _num(n: float, lang: str) -> str:
     """150000 -> '1.5 lakh': what people say, and what the voice reads correctly."""
     if n >= 100000:
-        return f"{n / 100000:g} " + {"te-IN": "లక్షల", "hi-IN": "लाख"}.get(lang, "lakh")
+        return f"{n / 100000:g} " + {
+            "te-IN": "లక్షల", "hi-IN": "लाख", "ta-IN": "லட்சம்", "kn-IN": "ಲಕ್ಷ",
+            "ml-IN": "ലക്ഷം", "mr-IN": "लाख", "gu-IN": "લાખ", "bn-IN": "লাখ",
+            "od-IN": "ଲକ୍ଷ", "pa-IN": "ਲੱਖ",
+        }.get(lang, "lakh")
     return f"{n:g}"
 
 

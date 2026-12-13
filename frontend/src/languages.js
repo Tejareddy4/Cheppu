@@ -1,3 +1,5 @@
+import translations from './siteTranslations.json' with { type: 'json' };
+
 // Native names are the only visible labels in the language picker.
 export const LANGS = [
   { code: 'te-IN', name: 'తెలుగు', en: 'Telugu' },
@@ -20,8 +22,7 @@ export const NEW_LABEL = {
   'bn-IN': 'নতুন', 'od-IN': 'ନୂଆ', 'pa-IN': 'ਨਵਾਂ',
 };
 
-// Short, visible guidance complements the spoken prompts. Other languages retain
-// the same simple English cues until localized wording is reviewed with speakers.
+// Short, visible guidance complements the spoken prompts.
 const EN_GUIDE = {
   choose: 'Choose your language',
   start: 'I will help you explain your problem and prepare a letter.',
@@ -46,7 +47,8 @@ export const GUIDE = {
   'od-IN': { ...EN_GUIDE, idle: 'ଶୁଣିବାକୁ ପ୍ରସ୍ତୁତ', listening: 'ଶୁଣୁଛି', thinking: 'ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ', speaking: 'କହୁଛି', paused: 'ଅଟକିଛି', continue: 'ଆଗକୁ ଯିବାକୁ ଦବାନ୍ତୁ', tap: 'କହିବାକୁ ଦବାନ୍ତୁ', stop: 'କହିସାରି ଦବାନ୍ତୁ', skip: 'ଛାଡ଼ିବାକୁ ଦବାନ୍ତୁ', type: 'ଉତ୍ତର ଲେଖନ୍ତୁ', placeholder: 'ଆପଣଙ୍କ ଉତ୍ତର ଏଠାରେ ଲେଖନ୍ତୁ', send: 'ଉତ୍ତର ପଠାନ୍ତୁ', micError: 'ମାଇକ୍ରୋଫୋନ୍ ମିଳୁନାହିଁ। ତଳେ ଉତ୍ତର ଲେଖନ୍ତୁ।' },
   'pa-IN': { ...EN_GUIDE, idle: 'ਸੁਣਨ ਲਈ ਤਿਆਰ ਹਾਂ', listening: 'ਸੁਣ ਰਿਹਾ ਹਾਂ', thinking: 'ਇੱਕ ਪਲ', speaking: 'ਗੱਲ ਕਰ ਰਿਹਾ ਹਾਂ', paused: 'ਰੋਕਿਆ ਹੋਇਆ ਹੈ', continue: 'ਅੱਗੇ ਜਾਣ ਲਈ ਦਬਾਓ', tap: 'ਬੋਲਣ ਲਈ ਦਬਾਓ', stop: 'ਬੋਲ ਕੇ ਦਬਾਓ', skip: 'ਛੱਡਣ ਲਈ ਦਬਾਓ', type: 'ਜਵਾਬ ਲਿਖੋ', placeholder: 'ਆਪਣਾ ਜਵਾਬ ਇੱਥੇ ਲਿਖੋ', send: 'ਜਵਾਬ ਭੇਜੋ', micError: 'ਮਾਈਕ੍ਰੋਫੋਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਹੇਠਾਂ ਜਵਾਬ ਲਿਖੋ।' },
 };
-export const guideFor = (lang) => GUIDE[lang] || EN_GUIDE;
+export const guideFor = (lang) => Object.fromEntries(Object.entries(GUIDE[lang] || EN_GUIDE).map(([key, value]) =>
+  [key, value === EN_GUIDE[key] ? translations[lang]?.[value] || value : value]));
 
 // Short action labels are localized for every supported language.
 const LABELS = {
