@@ -33,6 +33,14 @@ jobs:
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_portal.py http://127.0.0.1:8741
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_quality.py http://127.0.0.1:8741
           docker exec cheppu-smoke python /opt/cheppu-deploy/test_assistant.py http://127.0.0.1:8741
+          docker exec cheppu-smoke python /opt/cheppu-deploy/test_live_chat.py http://127.0.0.1:8741
+      - name: Check economical single-container setup
+        run: |
+          docker build --target web -t cheppu:economy .
+          docker compose -f deploy/economy/compose.yaml up -d --wait app
+          python3 deploy/aws/smoke.py http://127.0.0.1:8751
+          docker compose -f deploy/economy/compose.yaml exec -T -e CHEPPU_REVIEW_OUTPUT=/tmp/live-chat app python /opt/cheppu-deploy/test_live_chat.py http://127.0.0.1:8741
+          docker compose -f deploy/economy/compose.yaml exec -T app python -m pytest app/tests/test_flow.py::test_pdf_endpoint -q -rs -p no:cacheprovider
       - name: Save tested image
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: docker save cheppu:test | gzip > /tmp/cheppu-image.tar.gz

@@ -8,3 +8,4 @@ letters
 .pytest_cache
 /docs/
 .neon
+deploy/economy/app.env
