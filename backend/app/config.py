@@ -16,7 +16,7 @@ def _load_dotenv() -> None:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+                os.environ.setdefault(k.strip().upper(), v.strip().strip('"').strip("'"))
 
 
 _load_dotenv()
@@ -45,6 +45,8 @@ OPENAI_STT_MODEL = os.getenv("OPENAI_STT_MODEL", "gpt-4o-mini-transcribe")
 OPENAI_TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts")
 SARVAM_TEXT_MODEL = os.getenv("SARVAM_TEXT_MODEL", "sarvam-105b")
 SPEECH_TIMEOUT = 8  # move to another provider instead of repeating a slow request
+# Seconds before a silent provider gets a backup started beside it (http.first_good). About three times its normal answer time.
+PATIENCE = {"text": 1.5, "draft": 6, "stt": 1.5, "tts": 3}
 # Live video officer (LemonSlice renders her, LiveKit carries the video). Any empty = keep the SVG avatar.
 LEMONSLICE_API_KEY = os.getenv("LEMONSLICE_API_KEY", "")
 LEMONSLICE_AGENT_ID = os.getenv("LEMONSLICE_AGENT_ID", "")
@@ -58,7 +60,7 @@ def refresh() -> None:
     global SPEECH_PROVIDER, LLM_PROVIDER, MOCK_MODE, USE_LLM, USE_SARVAM
     # Missing keys are skipped; failures are cooled down independently per capability.
     SPEECH_PROVIDER = next((p for p, key in (("sarvam", SARVAM_API_KEY), ("gemini", GEMINI_API_KEY), ("openai", OPENAI_API_KEY)) if key), "")
-    LLM_PROVIDER = next((p for p, key in (("gemini", GEMINI_API_KEY), ("sarvam", SARVAM_API_KEY), ("openai", OPENAI_API_KEY), ("anthropic", ANTHROPIC_API_KEY)) if key), "")
+    LLM_PROVIDER = next((p for p, key in (("gemini", GEMINI_API_KEY), ("openai", OPENAI_API_KEY), ("sarvam", SARVAM_API_KEY), ("anthropic", ANTHROPIC_API_KEY)) if key), "")
     # Empty MOCK_MODE: mock when keys are missing.
     MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SPEECH_PROVIDER))
     USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
@@ -98,8 +100,9 @@ def provider_failed(task: str, provider: str, error: Exception) -> None:
 def text_order() -> list[str]:
     if not USE_LLM:
         return []
-    return [p for p, key in (("gemini", GEMINI_API_KEY), ("sarvam", SARVAM_API_KEY),
-                             ("openai", OPENAI_API_KEY), ("anthropic", ANTHROPIC_API_KEY))
+    # Sarvam answers fastest but mixed up "new pension" and "stopped pension" in app.tests.bot_score, so it is the last of the three.
+    return [p for p, key in (("gemini", GEMINI_API_KEY), ("openai", OPENAI_API_KEY),
+                             ("sarvam", SARVAM_API_KEY), ("anthropic", ANTHROPIC_API_KEY))
             if key and provider_ready("text", p)]
 
 

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app import config
 from app.graph.planner import advance, run_turn
-from app.graph.question import display_prompt
+from app.graph.question import confirming, display_prompt
 from app.graph.state import Conv
 from app.services import conversations, i18n, intents, quality, safety, store, submit, tts, verify
 from app.services.privacy import redact
@@ -69,7 +69,7 @@ def _speak_later(c: Conv, reply: str) -> None:
     _voice[c.id] = _voice_pool.submit(tts.speak, reply, c.lang, c.age_band)
 
 
-def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool | str = True, action: str | None = None) -> dict:
+def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, deleted: bool = False, error: str | None = None, speak: bool | str = True, action: str | None = None, notice: str = "") -> dict:
     rt = i18n.rtype(c.lang, c.request_type) if c.request_type else None
     done = c.step == "DONE" and c.letter is not None and not deleted
     finish = None
@@ -98,6 +98,9 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "step": c.step,
         "reply": reply,
         "display_prompt": display_prompt(c),
+        "notice": notice,  # said before the question: an answer, "could not hear that", ... The screen shows it too
+        "confirming": confirming(c),
+        "current_field": c.current_field,
         "transcript": transcript,
         "audio": audio,
         "audio_mime": "audio/wav" if audio else None,
@@ -152,7 +155,7 @@ def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None,
         store.delete(c.id, submissions=True)
         return respond(c, out["reply"], [], transcript, deleted=True)
     _save(c)
-    return respond(c, reply, out.get("choices", []), transcript, speak=speak, action=out.get("action"))
+    return respond(c, reply, out.get("choices", []), transcript, speak=speak, action=out.get("action"), notice=" ".join(out.get("notes") or []))
 
 
 @router.post("")
@@ -170,7 +173,7 @@ def create_session(body: SessionIn | None = None):
         out = run_turn(c, redact(str(body.answers[c.current_field]))[:40])
     c = out["conv"]
     _save(c)
-    return respond(c, out["reply"], out.get("choices", []), speak=body.speak)
+    return respond(c, out["reply"], out.get("choices", []), speak=body.speak, notice=" ".join(out.get("notes") or []))
 
 
 @router.get("/{sid}")

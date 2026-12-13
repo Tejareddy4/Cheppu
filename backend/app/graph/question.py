@@ -2,7 +2,7 @@
 import re
 
 from app.config import field_def, offered
-from app.graph.state import Conv, TurnState
+from app.graph.state import CONFIRM_KINDS, Conv, TurnState
 from app.services import eligibility, i18n, village_match
 
 _SAMPLE = re.compile(r"\s*\(SAMPLE - verify before use\)")
@@ -42,12 +42,29 @@ def summary_text(c: Conv) -> str:
     return " ".join(f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {say_value(f['kind'], c.fields.get(f['key'], '-'))}." for f in c.field_defs())
 
 
+def confirming(c: Conv) -> str:
+    """The value being read back. A village comes with its mandal and district, as one question."""
+    if c.step != "CONFIRM_VALUE" or not c.current_field:
+        return ""
+    if field_def(c.request_type, c.current_field)["kind"] != "place":
+        return c.candidates.get(c.current_field, "")
+    return ", ".join(c.candidates[k] for k in c.heard_places())
+
+
+def heard_facts(c: Conv) -> str:
+    """What the first description already answered, read back once with the service."""
+    facts = eligibility.heard_text(c) + [f"{i18n.field(c.lang, c.request_type, f['key'])['label']}: {say_value(f['kind'], c.candidates[f['key']])}"
+                                         for f in c.field_defs() if f["key"] in c.candidates and f["key"] != "description" and f["kind"] not in CONFIRM_KINDS]
+    return i18n.ui(c.lang, "heard_facts", facts=", ".join(facts)) if facts else ""
+
+
 def display_prompt(c: Conv) -> str:
     """A short visual cue; the full reply remains available to the voice channel."""
     if c.step in ("GREET", "DESCRIBE"):
         return i18n.ui(c.lang, "ask_problem")
     if c.step == "CONFIRM_TYPE" and c.request_type:
-        return i18n.rtype(c.lang, c.request_type)["title"]
+        title, facts = i18n.rtype(c.lang, c.request_type)["title"], heard_facts(c)
+        return f"{title}. {facts}" if facts else title
     if c.step == "ELIGIBILITY":
         return eligibility.question(c)["question"]
     if c.step == "COLLECT" and c.request_type:
@@ -86,7 +103,8 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
         return f"{text} {_numbered(L, [x['label'] for x in ch])}", ch
 
     if step == "CONFIRM_TYPE":
-        text = i18n.ui(L, "confirm_type", title=rt["title"])
+        facts = heard_facts(c)
+        text = (facts + " " if facts else "") + i18n.ui(L, "confirm_type", title=rt["title"])
         if many_fails:
             ch = _type_choices(L)
             return f"{text} {i18n.ui(L, 'or_choose')} {_numbered(L, [x['label'] for x in ch])}", yes_no(L) + ch
@@ -96,10 +114,10 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
         q = eligibility.question(c)
         text = q["question"] if c.eligibility.get("answers") else f"{i18n.ui(L, 'eligibility_intro')} {q['question']}"
         if q["kind"] == "yes_no":
-            return text, yes_no(L)
+            return text, [*yes_no(L), q["unsure"]]
         if q["options"]:
-            return f"{text} {_numbered(L, [o['label'] for o in q['options']])}", q["options"]
-        return text, []
+            return f"{text} {_numbered(L, [o['label'] for o in q['options']])}", [*q["options"], q["unsure"]]
+        return text, [q["unsure"]]
 
     if step == "NOT_ELIGIBLE":
         return i18n.ui(L, "not_eligible", reason=eligibility.failure(c)), yes_no(L)
@@ -119,7 +137,10 @@ def build(c: Conv, s: TurnState) -> tuple[str, list[dict]]:
 
     if step == "CONFIRM_VALUE":
         fd = rt["fields"][c.current_field]
-        value = say_value(field_def(c.request_type, c.current_field)["kind"], c.candidates.get(c.current_field, ""))
+        kind = field_def(c.request_type, c.current_field)["kind"]
+        value = say_value(kind, c.candidates.get(c.current_field, ""))
+        if kind == "place":
+            value += "".join(f". {i18n.field(L, c.request_type, k)['label']}: {c.candidates[k]}" for k in c.heard_places() if k != c.current_field)
         return i18n.ui(L, "confirm_value", label=fd["label"], value=value), yes_no(L)
 
     if step == "SUMMARY":

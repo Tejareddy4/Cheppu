@@ -81,6 +81,8 @@ python -m pytest -q
 
 The pgvector storage checks also run when `TEST_RAG_DATABASE_URL` points to a disposable Postgres database with pgvector installed. They use a temporary schema and verify replacement, retrieval, deletion, and rollback after a failed document write. Without that variable, those two checks are skipped. The normal suite uses temporary SQLite data.
 
+From `backend/`, `python -m app.tests.bot_score` holds scripted conversations and scores the bot from 0 to 10 in ten areas; add `--url URL` to score a running server. The test suite fails if any area is 8 or lower. It tests words, not voices or accents.
+
 From `frontend/`, run `npm test` and `npm run build` to check unsaved-navigation handling and the bundle. The Docker build runs both, including in GitHub CI.
 
 With Docker running and `GEMINI_API_KEY` configured, run the live voice end-to-end script (replace the example utterances with the lines you want to try):
@@ -110,7 +112,9 @@ docker compose exec -T app python scripts/live_e2e.py te-IN "మా అమ్మ
 ## Backend: submission, WhatsApp, RAG, phone line
 
 - **Speaking pace by age.** Gemini Live guesses an age band from the voice (`young` 18–35, `adult` 36–59, `senior` 60+) in each `cheppu_turn` call. Every reply carries a pace instruction: seniors get slow, clear speech with pauses. The HTTP flow gets the same guess from Gemini STT and passes it to TTS. A voice guess can be wrong.
-- **Mobile number by voice.** The first question asks for a 10-digit mobile number and reads it back digit by digit to confirm. Saying "no" skips WhatsApp and the saved profile.
+- **Three AI providers back each other up.** Text: Gemini, OpenAI, Sarvam. Speech: Sarvam, Gemini, OpenAI. A provider that fails hands over at once. One that is slow gets a backup started beside it and the first good answer wins (`PATIENCE` in `app/config.py`). With all three down, word rules and the browser's own voice keep the request going. Photos, PDF forms and knowledge base search use Gemini only.
+- **The problem comes first.** Cheppu picks up every fact in the first sentence, reads them back once and does not ask for them again. "I don't know" is a valid answer to an eligibility question: it never counts against the person, and the office checks it.
+- **Mobile number by voice.** After the questions about the problem, Cheppu asks for a 10-digit mobile number and reads it back digit by digit to confirm. At the kiosk, saved household details load only when the name matches too. Saying "no" skips WhatsApp and the saved profile.
 - **Households.** Up to 4 people are saved per mobile number (`members` table). After the number is confirmed, Cheppu reads out the saved names and asks who is applying, or offers "new person". The person's details are then filled in, and the citizen only confirms them. Name, address and other fields marked *Profile* are saved after each completed form.
 - **Backend copy.** Every completed form is stored once in `submissions`, with the filled PDF, the mobile number and the household member. A kiosk reset keeps it; only the spoken "delete my data" removes it.
 - **Submission.** When the letter is done, one row is written to `submissions` (Neon Postgres when `DATABASE_URL` is set, else SQLite) with the fields, letter, office and channel (`web` or `phone`).

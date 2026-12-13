@@ -67,9 +67,9 @@ def test_print_is_ignored_before_done(client):
 
 def test_saying_no_to_mobile_skips_it(client):
     sid = start(client)["session_id"]
-    say(client, sid, "మా అమ్మకు పెన్షన్ రావడం లేదు")
-    r = say(client, sid, "అవును")
-    assert r["step"] == "COLLECT" and r["fields"][0]["key"] == "mobile"
+    for t in ("మా అమ్మకు పెన్షన్ రావడం లేదు", "అవును", "రెండు నెలల నుంచి"):
+        r = say(client, sid, t)
+    assert r["step"] == "COLLECT" and r["current_field"] == "mobile"
     r = say(client, sid, "వద్దు")
     assert r["step"] == "COLLECT" and value(r, "mobile") == "-"
 
@@ -84,25 +84,44 @@ def test_household_member_is_saved_and_prefills_next_form(client):
     assert [m["name"] for m in saved] == ["రాము"] and saved[0]["details"]["village"]
 
     sid = start(client)["session_id"]
-    say(client, sid, "మా వీధిలో నల్లా నీళ్లు రావడం లేదు")
-    say(client, sid, "అవును")
-    say(client, sid, mobile)
-    r = say(client, sid, "అవును")
-    assert r["step"] == "MEMBER" and [c["label"] for c in r["choices"]][0] == "రాము"
-    r = say(client, sid, "రాము")  # picked by name
+    for t in ("మా వీధిలో నల్లా నీళ్లు రావడం లేదు", "అవును", "గుడి దగ్గర", "రెండు నెలల నుంచి", mobile, "అవును"):
+        r = say(client, sid, t)
+    # Anyone can type a number at a kiosk: nothing saved on it is shown until the name is given too.
+    assert r["step"] == "COLLECT" and "రాము" not in str(r) and not value(r, "village")
+    r = say(client, sid, "రాము")
     assert value(r, "applicant_name") == "రాము" and value(r, "village") and value(r, "district")
-    assert r["step"] == "COLLECT" and r["fields"][0]["confirmed"]
+    assert r["step"] == "SUMMARY"
+
+
+def test_another_name_on_a_saved_number_learns_nothing(client):
+    mobile = new_mobile()
+    store.save_member(mobile, None, "Lakshmi", {"village": "Secretpur"})
+    sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
+    for t in ("my mother has not got her pension", "yes", "for two months", mobile, "yes", "Suresh"):
+        r = say(client, sid, t)
+        assert "Lakshmi" not in str(r) and "Secretpur" not in str(r)
+    assert r["step"] == "COLLECT" and not value(r, "village")
+
+
+def _from_own_number(client, mobile: str, sid: str) -> dict:
+    """A WhatsApp chat: the number is the sender's own, so the people saved on it may be read out."""
+    from app.api.session import turn
+    from app.graph.state import Conv
+
+    c = Conv(id=sid, lang="te-IN", channel="whatsapp", own_mobile=mobile, candidates={"mobile": mobile})
+    turn(c, "", "start", speak=False)
+    for t in ("మా అమ్మకు పెన్షన్ రావడం లేదు", "అవును", "రెండు నెలల నుంచి"):
+        r = say(client, sid, t)
+    assert r["step"] == "CONFIRM_VALUE"
+    return say(client, sid, "అవును")
 
 
 def test_household_is_capped_at_four(client):
     mobile = new_mobile()
     ids = [store.save_member(mobile, None, f"P{i}", {}) for i in range(5)]
     assert all(ids[:4]) and ids[4] is None
-    sid = start(client)["session_id"]
-    say(client, sid, "మా అమ్మకు పెన్షన్ రావడం లేదు")
-    say(client, sid, "అవును")
-    say(client, sid, mobile)
-    r = say(client, sid, "అవును")
+    sid = "wa-capped"
+    r = _from_own_number(client, mobile, sid)
     assert r["step"] == "MEMBER" and len(r["choices"]) == 4  # no "new person" once four are saved
     r = say(client, sid, "2")  # picked by number
     assert r["step"] == "COLLECT"
@@ -140,7 +159,7 @@ def test_uploaded_template_runs_as_voice_form(client):
         sid = start(client)["session_id"]
         r = say(client, sid, "నాకు ఆదాయ ధృవీకరణ పత్రం కావాలి")
         assert r["request_type"] == templates.rkey(tid) and r["step"] == "CONFIRM_TYPE"
-        for t in ["అవును", new_mobile(), "అవును", "రాము", "అవును", "సోము", "అవును"]:
+        for t in ["అవును", new_mobile(), "అవును", "రాము", "సోము"]:
             r = say(client, sid, t)
         assert r["step"] == "SUMMARY", r
         r = say(client, sid, "అవును")
@@ -210,4 +229,5 @@ def test_agent_webhook_needs_token(client, monkeypatch):
     r = client.post("/api/agent/turn", json={"call_id": "c1", "text": "మా అమ్మకు పెన్షన్ రావడం లేదు"}, headers=h).json()
     assert r["step"] == "CONFIRM_TYPE"
     r = client.post("/api/agent/turn", json={"call_id": "c1", "text": "అవును"}, headers=h).json()
+    r = client.post("/api/agent/turn", json={"call_id": "c1", "text": "రెండు నెలల నుంచి"}, headers=h).json()
     assert r["step"] == "CONFIRM_VALUE" and "9 8 4 8 0, 1 2 3 4 5" in r["say"]  # caller's number offered first

@@ -109,7 +109,7 @@ def _handle(msg: evolution.Inbound, sid: str, event_id: str | None = None) -> No
         c = Conv(id=sid, lang=i18n.detect(text) or i18n.DEFAULT, channel="whatsapp")
         digits = msg.phone[-10:]
         if len(digits) == 10:
-            c.candidates["mobile"] = digits
+            c.candidates["mobile"] = c.own_mobile = digits
         out = turn(c, "", "start", speak=False)
         if restart:  # just the greeting, not "new" as an answer
             evolution.send_text("+" + msg.phone, whatsapp.chat_message(out["reply"], out["choices"], c.lang))

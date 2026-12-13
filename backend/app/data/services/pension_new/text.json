@@ -30,7 +30,7 @@
   "fields": {
    "mobile": {
     "label": "మొబైల్ నంబర్",
-    "question": "ముందుగా, మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
+    "question": "మీ పది అంకెల మొబైల్ నంబర్ చెప్పండి. లేఖను వాట్సాప్‌లో కూడా పంపిస్తాం.",
     "example": "98480 12345"
    },
    "applicant_name": {
@@ -83,7 +83,7 @@
   "fields": {
    "mobile": {
     "label": "मोबाइल नंबर",
-    "question": "सबसे पहले, अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
+    "question": "अपना दस अंकों का मोबाइल नंबर बताइए। पत्र व्हाट्सऐप पर भी भेजेंगे।",
     "example": "98480 12345"
    },
    "applicant_name": {
@@ -140,7 +140,7 @@
   "fields": {
    "mobile": {
     "label": "Mobile number",
-    "question": "First, tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
+    "question": "Tell me your 10-digit mobile number. We will also send the letter on WhatsApp.",
     "example": "98480 12345"
    },
    "applicant_name": {

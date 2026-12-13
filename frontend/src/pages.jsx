@@ -223,6 +223,7 @@ function EligibilityCheck({ service }) {
       setS(r); setTyped('');
       const sorry = t('I did not understand. ', 'అర్థం కాలేదు. ');
       speak(r.status === 'ask' ? (r.unclear ? sorry : '') + r.question.question + (r.question.options.length ? ` ${r.question.options.map((o) => o.label).join(', ')}` : '')
+        : r.status === 'eligible' && Object.values(r.answers).includes('unsure') ? t('You can apply. The office checks your papers and makes the final decision.', 'మీరు దరఖాస్తు చేయవచ్చు. కార్యాలయం మీ పత్రాలు పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.')
         : r.status === 'eligible' ? t('You look eligible. You can apply now.', 'మీరు అర్హులు. ఇప్పుడు దరఖాస్తు చేయవచ్చు.') : r.reason, lang);
     } catch (e) { if (mine === request.current) toast.push(e.message); } finally { if (mine === request.current) setBusy(false); }
   };
@@ -241,9 +242,10 @@ function EligibilityCheck({ service }) {
   );
   if (s.status !== 'ask') {
     const ok = s.status === 'eligible';
+    const sure = !Object.values(s.answers).includes('unsure');
     return (
       <section className={`check ${ok ? 'is-ok' : 'is-no'}`} aria-live="polite"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
-        <h2>{ok ? t('You look eligible', 'మీరు అర్హులుగా కనిపిస్తున్నారు') : t('You may not be eligible', 'మీరు అర్హులు కాకపోవచ్చు')}</h2>
+        <h2>{ok ? sure ? t('You look eligible', 'మీరు అర్హులుగా కనిపిస్తున్నారు') : t('You can apply', 'మీరు దరఖాస్తు చేయవచ్చు') : t('You may not be eligible', 'మీరు అర్హులు కాకపోవచ్చు')}</h2>
         {s.reason && <p>{s.reason}</p>}
         <p>{t('The office checks your papers and makes the final decision.', 'కార్యాలయం మీ పత్రాలు పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.')}</p>
         <div className="row">
@@ -260,7 +262,7 @@ function EligibilityCheck({ service }) {
       <p className="when">{t('Question', 'ప్రశ్న')} {Object.keys(s.answers).length + 1}</p>
       <h2 aria-live="polite">{q.question}</h2>
       {s.unclear && <p role="alert">{t('I did not understand. Please answer again.', 'అర్థం కాలేదు. మళ్లీ చెప్పండి.')}</p>}
-      {!!options.length && <div className="options">{options.map((o) => <button key={o.value} type="button" className="option" disabled={busy} onClick={() => send(o.value)}>{o.label}</button>)}</div>}
+      {(!!options.length || q.unsure) && <div className="options">{[...options, ...(q.unsure ? [q.unsure] : [])].map((o) => <button key={o.value} type="button" className="option" disabled={busy} onClick={() => send(o.value)}>{o.label}</button>)}</div>}
       <form className="field-box" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) send(typed); }}>
         {q.kind === 'number' && <><input value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" aria-label={q.question} autoFocus /><button className="btn" disabled={busy || !typed.trim()}>{t('Next', 'తర్వాత')}</button></>}
         <MicButton key={q.key} lang={lang} question={q.question} label={t('Speak the answer', 'సమాధానం చెప్పండి')} onText={(x) => send(x)} />

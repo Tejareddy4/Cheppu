@@ -322,3 +322,13 @@ def test_workflow_evidence_includes_the_safety_message_actually_returned(client)
     response = client.post(f"/api/session/{sid}/text", json={"text": "A live wire fell near the school", "speak": False}).json()
     row = store.quality_rows(0, sid)["items"][0]
     assert row["answer"] == quality.clean(response["reply"]) and "112" in row["answer"]
+
+
+def test_provider_workers_keep_the_conversation_trace():
+    from app.services import http
+    with quality.capture("Provider trace", "en-IN") as trace:
+        def call(provider):
+            quality.model_call("text", provider, 10, True)
+            return "Answer"
+        quality.mark(answer=http.first_good("text", ["test"], call, .1))
+    assert store.quality_get(trace["id"])["models"] == [{"job": "text", "model": "test", "ms": 10, "ok": True}]

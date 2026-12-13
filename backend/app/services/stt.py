@@ -53,20 +53,14 @@ def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None
 
 def transcribe(audio: bytes, filename: str = "audio.webm", mime: str = "audio/webm", question: str = "", lang: str | None = None) -> tuple[str, str | None, str | None]:
     """Returns (transcript, detected language code, age band guess). question/lang bias recognition of short answers."""
-    err: Exception = RuntimeError("no speech provider")
-    for provider in config.speech_order():
-        if not config.provider_ready("stt", provider):
-            continue
-        try:
-            if provider == "sarvam":
-                return _sarvam(audio, filename, mime)
-            if provider == "openai":
-                return _openai(audio, filename, mime, lang)
-            return _gemini(audio, mime, question, lang)
-        except Exception as e:
-            config.provider_failed("stt", provider, e)
-            err = e
-    raise err
+    def hear(provider: str) -> tuple[str, str | None, str | None]:
+        if provider == "sarvam":
+            return _sarvam(audio, filename, mime)
+        if provider == "openai":
+            return _openai(audio, filename, mime, lang)
+        return _gemini(audio, mime, question, lang)
+
+    return http.first_good("stt", [p for p in config.speech_order() if config.provider_ready("stt", p)], hear, config.PATIENCE["stt"])
 
 
 def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None, str | None]:

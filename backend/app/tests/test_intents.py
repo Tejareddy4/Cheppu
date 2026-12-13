@@ -25,7 +25,7 @@ def turned_away(client, say, mobile, name, answers=("old_age", "50"), notify="ye
     for a in (*answers, "no"):
         r = say(client, sid, a)
     assert r["step"] == "NOTIFY", r
-    for a in (notify, *((mobile, "yes", name, "yes") if notify == "yes" else ())):
+    for a in (notify, *((mobile, "yes", name) if notify == "yes" else ())):
         r = say(client, sid, a)
     assert r["step"] == "DESCRIBE", r
     return sid, r

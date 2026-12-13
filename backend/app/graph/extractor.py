@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app import config
 from app.config import REQUEST_TYPES, field_def
 from app.graph.state import Conv, TurnState
-from app.services import i18n, llm, village_match
+from app.services import eligibility, i18n, llm, village_match
 
 log = logging.getLogger("cheppu.extractor")
 
@@ -39,6 +39,7 @@ _RELATIONS = {
 }
 _LIGHT_WORDS = ("లైట్", "light", "దీప", "బత్తి", "batti", "స్తంభం", "बत्ती", "लाइट", "बिजली का खंभा", "விளக்கு", "ದೀಪ", "വിളക്ക", "দীপ", "বাতি", "ਬੱਤੀ", "ଆଲୋକ", "લાઇટ", "दिवा")
 _VILLAGE_PAT = re.compile(r"(?:మా\s+)?(?:ఊరు|గ్రామం)\s+(\S+)|(\S+)\s+(?:గ్రామంలో|ఊరిలో|ఊర్లో|ఊళ్ళో|గ్రామం)")
+_VILLAGE_EN = re.compile(r"\b(?:in|from) ([A-Z][a-z]{3,})")  # taken only when it is a village we know
 _NOTHING_MORE = {"ఏమీ లేదు", "లేదు", "అంతే", "ఏం లేదు", "ఏమి లేదు", "no", "nothing", "అంతే అండి", "లేదండి"}
 
 
@@ -149,6 +150,8 @@ def extract_all_rules(text: str, rtype: str, lang: str = "te-IN") -> dict:
         raw = vm.group(1) or vm.group(2)
         if raw not in ("మా", "మన"):
             out["fields"]["village"] = _place("village", raw, out, lang)
+    elif (vm := _VILLAGE_EN.search(text)) and village_match.match("village", vm.group(1), lang):
+        out["fields"]["village"] = _place("village", vm.group(1), out, lang)
     out["fields"]["description"] = text.strip()
     return out
 
@@ -209,7 +212,8 @@ def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
         val = latest_value(text).strip()
         nothing = _NOTHING_MORE | {w.lower() for w in i18n.words(conv.lang, "nothing_more")}
         if key == "description" and text.strip(" .।").lower() in nothing:
-            val = conv.extras.get("original") or "-"
+            # Opened from a service page there is no description: the name of the service says what it is about.
+            val = conv.extras.get("original") or (i18n.rtype(conv.lang, rtype)["title"] if rtype != "grievance" else "")  # a grievance needs the problem itself
     elif fd["kind"] == "number":
         val = _survey_number(text)
     elif fd["kind"] == "phone":
@@ -226,14 +230,21 @@ def extract_field_rules(text: str, rtype: str, key: str, conv: Conv) -> dict:
     return out
 
 
+class Said(BaseModel):
+    key: str
+    value: str
+    quote: str  # the speaker's own words that say it
+
+
 class LLMExtraction(BaseModel):
     fields: dict[str, str | None]
     relation: str | None = None  # Telugu relation of beneficiary to applicant, e.g. తల్లి
     is_self: bool = False  # applicant is the beneficiary
     issue_kind: str | None = None  # "water" | "streetlight" for complaints
+    answers: list[Said] = []  # eligibility questions and free details the description already answers
 
 
-def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", conv: Conv | None = None) -> dict:
+def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", conv: Conv | None = None, everything: bool = False) -> dict:
     defs = [field_def(rtype, k) for k in keys]
     spec = "\n".join(f"- {d['key']}: {d['label_en']} (e.g. {d['example']})" for d in defs)
     system = (
@@ -243,6 +254,13 @@ def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", co
         "in the speaker's own script as spoken. since_when should be a short phrase in the speaker's language, e.g. 'రెండు నెలల నుంచి'. "
         "Never output Aadhaar, bank account or OTP numbers.\nFields:\n" + spec
     )
+    questions = {q["key"]: q for q in (eligibility.rules(rtype) or {}).get("questions", [])} if everything else {}
+    free = {d["key"] for d in defs if d["kind"] == "free" and d["key"] not in ("description", "since_when")} if everything else set()
+    if questions or free:
+        kinds = {"choice": lambda q: "one of " + "|".join(o["value"] for o in q["options"]), "number": lambda q: "whole number", "yes_no": lambda q: "yes|no"}
+        system += ("\nanswers: only for keys below that the speaker already answered, with quote = their exact words copied from the speech. "
+                   "Leave out anything not said outright; never infer income, land, a job or a vehicle.\n"
+                   + "\n".join([f"- {k}: {q['question']['en-IN']} ({kinds[q['kind']](q)})" for k, q in questions.items()] + [f"- {k}: {field_def(rtype, k)['label_en']} (free text)" for k in free]))
     r = llm.json_call(system, text, LLMExtraction, max_tokens=600)
     out: dict = {"fields": {}, "extras": {}}
     for k in keys:
@@ -257,6 +275,15 @@ def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", co
                 v = rule_v.get("fields", {}).get(k, "")
             if v:
                 out["fields"][k] = _place_unless_rejected(k, v, out, conv) if field_def(rtype, k)["kind"] == "place" and conv else v
+    flat = " ".join(text.split()).casefold()
+    for a in r.answers:  # an answer whose quote is not in the speech word for word is dropped
+        quote = " ".join(a.quote.split())
+        if not quote or quote.casefold() not in flat:
+            continue
+        if a.key in questions and (val := eligibility.clean(questions[a.key], a.value)) not in (None, eligibility.UNSURE):
+            out.setdefault("answers", {})[a.key] = val
+        elif a.key in free:
+            out.setdefault("said", {})[a.key] = quote  # the speaker's own words, not the model's
     if r.relation:
         out["extras"]["relation"] = r.relation
     if r.is_self and out["extras"].get("relation") is None:
@@ -276,7 +303,7 @@ def extract(text: str, conv: Conv, mode: str) -> dict:
         return rules
     keys = [f["key"] for f in conv.field_defs()] if mode == "all" else [conv.current_field]
     try:
-        got = _extract_llm(text, rtype, keys, conv.lang, conv)
+        got = _extract_llm(text, rtype, keys, conv.lang, conv, mode == "all")
     except Exception as e:
         log.warning("extractor LLM failed, using rules: %s", e)
         if raw_key:
@@ -301,7 +328,9 @@ def extract(text: str, conv: Conv, mode: str) -> dict:
         rules["fields"][conv.current_field] = validate_candidate(rules["fields"][conv.current_field], conv.current_field, conv)
         if not rules["fields"][conv.current_field]:
             rules["fields"].pop(conv.current_field, None)
-    for k in ("matched", "implied"):
+    for k, v in got.get("said", {}).items():
+        rules["fields"].setdefault(k, v)
+    for k in ("matched", "implied", "answers"):
         if k in got:
             rules[k] = got[k]
     return rules

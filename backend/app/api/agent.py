@@ -68,7 +68,7 @@ def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_ba
         c = Conv(id=sid, lang=lang if lang in i18n.LANGS else i18n.DEFAULT, channel="phone")
         digits = "".join(ch for ch in caller or "" if ch.isdigit())[-10:]
         if len(digits) == 10:
-            c.candidates["mobile"] = digits
+            c.candidates["mobile"] = c.own_mobile = digits
         out = turn(c, "", "start", speak=False, age_band=age_band)
         if not text.strip():
             return {"say": out["reply"], "step": out["step"], "done": False, "pace": out["pace"]}

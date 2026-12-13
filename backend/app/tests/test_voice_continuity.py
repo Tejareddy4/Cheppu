@@ -17,7 +17,7 @@ def test_question_does_not_become_a_form_field(question, monkeypatch):
     assert c.step == "COLLECT" and c.current_field == "applicant_name"
     assert c.fields == {"mobile": "-"} and not c.candidates and not c.history
     out = run_turn(c, "Lakshmi")
-    assert c.step == "CONFIRM_VALUE" and c.candidates["applicant_name"] == "Lakshmi"
+    assert c.fields["applicant_name"] == "Lakshmi"
 
 
 def test_question_failure_keeps_the_pending_question(monkeypatch):
