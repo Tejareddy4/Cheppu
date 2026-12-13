@@ -5,6 +5,7 @@ nothing extra to keep in sync. Autofill itself stays in graph/planner.py (_prefi
 """
 import logging
 import re
+import time
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -143,6 +144,44 @@ def citizens(q: str = "", standing: str = "", page: int = 1, size: int = 20) -> 
     return {"items": items, "total": len(rows), "page": page, "size": size, "counts": counts}
 
 
+def next_steps(history: list[dict], intents: list[dict], now: float | None = None) -> list[dict]:
+    """What staff should do for this person now, most urgent first: [{urgent, title, ref, text}]. Per service, the latest application
+    decides; a visit counts only when that service was never applied for. intents: as intents.view() gives them."""
+    now, out, seen = now or time.time(), [], set()
+
+    def step(rtype: str, text: str, rank: int, ref: str | None = None) -> None:
+        out.append((rank, {"urgent": rank == 0, "title": _title("en-IN", rtype), "ref": ref, "text": text}))
+
+    for s in history:  # newest first
+        rtype, status = s["request_type"], s["status"]
+        if rtype in seen:
+            continue
+        seen.add(rtype)
+        late = status in _OPEN and s.get("due_at") and s["due_at"] < now
+        if s.get("citizen_fixed") == "no":
+            step(rtype, "The citizen says it is not fixed. Check it and take it up again.", 0, s["ref"])
+        elif status == "received":
+            step(rtype, ("Overdue. " if late else "") + "Check the request and send it to the right officer.", 0 if late else 1, s["ref"])
+        elif status == "in_progress":
+            step(rtype, ("Overdue. " if late else "") + "Get the office's decision and record it.", 0 if late else 2, s["ref"])
+        elif status == "rejected" and s.get("reason") != "duplicate":
+            docs = ", ".join(s.get("missing_docs") or [])
+            step(rtype, f"Ask them to bring {docs} and apply again." if docs else "Tell them why it was rejected and what to correct before applying again.", 3, s["ref"])
+    for i in intents:  # newest first
+        rtype = i["request_type"]
+        if rtype in seen or i["outcome"] == "submitted":
+            continue
+        seen.add(rtype)
+        if i["outcome"] == "incomplete":
+            missing = ", ".join(i["missing"])
+            step(rtype, "Call them to finish the form." + (f" Still missing: {missing}." if missing else ""), 4)
+        elif i["outcome"] == "asked":
+            step(rtype, "They only asked about this. Offer to start the form.", 5)
+        elif i["guidance"].startswith("They can apply now") and not i["campaign_id"]:
+            step(rtype, "They could not apply before but can now. Call them.", 3)
+    return [x for _, x in sorted(out, key=lambda r: r[0])]
+
+
 def citizen(cid: str) -> dict | None:
     """One citizen as profile() gives it, plus whether they are saved and the other people on the same number."""
     if cid.startswith("u:"):
@@ -160,8 +199,9 @@ def citizen(cid: str) -> dict | None:
     history = [s for s in store.list_submissions(mobile or None, limit=1000) if s["id"] in keys]
     from app.services import intents  # intents imports this module
 
+    visits = [intents.view(i) for i in me["intents"]]
     return {"id": me["id"], "mobile": me["mobile"], "name": me["name"], "saved": me["saved"], "details": me["details"], "history": history,
-            "intents": [intents.view(i) for i in me["intents"]],
+            "intents": visits, "next_steps": next_steps(history, visits),
             "eligibility": eligibility(history), "others": [{"id": p["id"], "name": p["name"]} for p in household if mobile and p["id"] != cid]}
 
 

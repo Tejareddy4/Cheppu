@@ -137,3 +137,32 @@ def test_missing_mobile_does_not_link_unrelated_citizens(admin):
     person = admin.get(f"/api/admin/citizens/{cid}").json()
     assert len(person["history"]) == 1
     assert person["others"] == []
+
+
+def test_profile_says_what_to_do_next(admin):
+    m = new_mobile()
+    mid = store.save_member(m, None, "Zznext Person", {})
+    get = lambda: admin.get(f"/api/admin/citizens/{mid}").json()["next_steps"]
+    assert get() == []
+    apply(m, f"cit-{m}:a", "Zznext Person", member_id=mid)
+    assert len(get()) == 1 and "send it to the right officer" in get()[0]["text"] and not get()[0]["urgent"]
+    store.set_case(f"cit-{m}:a", due_at=1.0)
+    assert get()[0]["urgent"] and get()[0]["text"].startswith("Overdue.")
+    store.set_status(f"cit-{m}:a", "rejected", None, "missing_documents", ["Bank passbook"])
+    assert "bring Bank passbook and apply again" in get()[0]["text"]
+    store.set_status(f"cit-{m}:a", "closed", None)
+    assert get() == []
+    store.set_citizen_fixed(f"cit-{m}:a", False)
+    assert get()[0]["urgent"] and "not fixed" in get()[0]["text"]
+
+
+def test_next_step_for_visits_without_an_application():
+    from app.services.profiles import next_steps
+    visit = lambda rtype, outcome, **kw: {"request_type": rtype, "outcome": outcome, "missing": [], "guidance": "", "campaign_id": None, **kw}
+    got = next_steps([], [visit("pension_new", "incomplete", missing=["Village"]), visit("job_card", "asked"),
+                          visit("income_certificate", "not_eligible", guidance="They can apply now. Documents to bring: x."),
+                          visit("pension_stopped", "not_eligible", guidance="Not yet: too young.")])
+    assert [s["text"].split(".")[0] for s in got] == ["They could not apply before but can now", "Call them to finish the form", "They only asked about this"]
+    assert "Still missing: Village." in got[1]["text"]
+    done = [{"request_type": "pension_new", "status": "approved", "ref": "CH-1"}]
+    assert next_steps(done, [visit("pension_new", "incomplete")]) == []  # they applied: the unfinished visit no longer matters

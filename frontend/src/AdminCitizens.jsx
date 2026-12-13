@@ -50,6 +50,15 @@ function Profile({ id, onClose, onOpen, onSaved }) {
       {err && <p className="adm-err" role="alert">{err}</p>}
       {c && (
         <>
+          <section className="adm-stack"><h4>Next step</h4>
+            {!c.next_steps.length && <p className="adm-msg">Nothing to do for this person now.</p>}
+            {c.next_steps.map((s) => (
+              <div key={s.ref || s.title} className="adm-elig">
+                {s.urgent && <span className="adm-pill st-critical">Urgent</span>} <b>{s.title}</b>{s.ref && <small> · {s.ref}</small>}
+                <p className="adm-msg">{s.text}</p>
+              </div>
+            ))}
+          </section>
           {c.others.length > 0 && (
             <section className="adm-stack"><h4>Other people on this number</h4>
               <div className="adm-row">{c.others.map((o) => <button key={o.id} type="button" onClick={() => onOpen(o.id)}>{noName(o.name)}</button>)}</div>
