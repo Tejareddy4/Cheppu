@@ -225,6 +225,7 @@ What changed in Cheppu:
 - Description: "The caller's application, request or grievance status. Finds it from the number they call from; pass ref when the caller says their CH reference."
 - URL: `{APP_URL}/api/agent/tools/application_status`, POST, header `X-Agent-Token`, timeout 10 s
 - Body: `{"call_id": "{{call_id}}", "service": "<optional: which service>", "number": "<optional: place in the dates read out>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
+- The answer gives the reference, the day it was sent, the status, the office's note if any, and the office to contact. While it is open it also says that no decision is recorded yet. It never gives a number of days.
 - One application on the number: its status is said at once. Several: `CHOOSE` asks which service, then, for several of the same service, reads their dates, newest first.
 - Response: `{"ok", "speech", "state": "ANSWERED|CHOOSE|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
 
@@ -234,6 +235,9 @@ on-start hook `cheppu_start` needs them; the other tools are trusted through its
 
 - **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server). Set it in the Sarvam tool editor: the Sarvam MCP server refuses to attach credentials.
 - **Body**: `caller_number` = `@` **User Identifier** (system variable `user_identifier`, the caller's phone number; filled on inbound calls only).
+
+When `/start` comes without a valid token the caller hears no error, so the server logs `agent start without a valid token` and why
+(no token sent, wrong token, or `AGENT_TOKEN` not set). The token and the number are never logged.
 
 `lookup` forwards a status question to `application_status` under the same rule.
 A version must be committed and the deployment moved to it before callers get a change: check `app_version` on the deployment.

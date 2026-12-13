@@ -11,7 +11,7 @@ See the [multilingual assistant guide](ASSISTANT.md) for separate staff/citizen 
 
 Use [Live conversation](LIVE_CONVERSATION.md) for automatic listen–answer–listen turns without pressing Send. The [economical Docker setup](deploy/economy/README.md) runs the app in one container, with an optional HTTPS proxy.
 
-Visitors can call **+91 79658 63004** from the homepage or `/contact`, or request a callback with their number, issue, chosen language and consent. Staff handle requests in **Admin → Calls → Callback requests**, where they can dial the citizen and record progress or a resolution. Requests do not automatically trigger outbound campaigns. Change the public phone and optional calling hours in **Admin → Settings**, or with `PUBLIC_SUPPORT_PHONE` and `PUBLIC_SUPPORT_HOURS`.
+Visitors can call **+91 79658 63004** from the homepage or `/contact`, or request a callback with their number, issue, chosen language and consent. Staff see requests in **Admin → Calls → Callback requests**, where they can dial the citizen and record progress or a resolution. Each new request is queued for a call the moment it arrives, with no approval step; Cheppu phones the citizen between 9 am and 8 pm IST, ahead of campaign calls. A request waits for staff only when outbound calling is not set up or the person asked not to be called. Change the public phone and optional calling hours in **Admin → Settings**, or with `PUBLIC_SUPPORT_PHONE` and `PUBLIC_SUPPORT_HOURS`.
 
 ## How it works
 

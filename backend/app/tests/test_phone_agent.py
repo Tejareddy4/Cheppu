@@ -240,6 +240,8 @@ def test_the_form_works_without_the_token_for_a_call_that_start_opened(client):
 
 
 def test_status_by_the_calling_number_asks_which_of_several(client):
+    from app.services import phone_lookup
+
     number = "9000066777"
     start = lambda **kw: client.post("/api/agent/start", json={"user_information": {"phone_number": f"+91{number}"}}, **kw).json()["call_id"]
     trusted, untrusted = start(headers={"X-Agent-Token": "secret"}), start()
@@ -251,6 +253,8 @@ def test_status_by_the_calling_number_asks_which_of_several(client):
     assert ask()["state"] == "ANSWERED" and ask()["ref"] == store.ref("by-number-1:pension_new")  # one: said at once
     assert tool(client, "lookup", {"call_id": trusted, "question": "what is the status of my application", "lang": "en"}, headers={}).json()["state"] == "ANSWERED"
     assert "ref" not in ask(untrusted) and ask(untrusted)["state"] == "NEED_REF"  # anyone can type a number into /start
+    for lang in ("en-IN", "te-IN", "hi-IN"):  # a general line: not "nothing on this number", which was never checked
+        assert ask(untrusted, lang=lang)["speech"] == phone_lookup.say("need_ref", lang)
 
     add(2, "income_certificate")
     store._run("UPDATE submissions SET created_at=? WHERE session_id=?", ("2026-12-02 20:00:00", "by-number-2:income_certificate"))
@@ -266,6 +270,30 @@ def test_status_by_the_calling_number_asks_which_of_several(client):
     assert ask(service="income_certificate", number=9)["state"] == "CHOOSE" and ask(service="ration card")["state"] == "CHOOSE"
     for lang in ("te", "hi"):
         assert ask(lang=lang)["state"] == "CHOOSE"
+
+
+@pytest.mark.parametrize("lang, sent, undecided", [("en-IN", "sent on 3 December", "No decision"), ("te-IN", "3 డిసెంబర్", "నిర్ణయం"), ("hi-IN", "3 दिसंबर", "फ़ैसला")])
+def test_status_says_the_day_sent_the_office_and_that_nothing_is_decided(lang, sent, undecided):
+    from app.services import phone_lookup
+
+    number, key = "9000066888", f"full-status-{lang}:income_certificate"
+    store.add_submission(key, "en-IN", "income_certificate", number, {}, {}, i18n.rtype("en-IN", "income_certificate")["office"], "phone")
+    store._run("UPDATE submissions SET created_at=? WHERE session_id=?", ("2026-12-02 20:00:00", key))
+    say = lambda: phone_lookup.status(number, store.ref(key), lang)["speech"]
+    office = phone_lookup._plain(i18n.rtype(lang, "income_certificate")["office"]).rstrip(" .।")
+    assert sent in say() and undecided in say() and office in say()  # the office in the caller's language, not the form's
+    store.set_status(key, "approved", None)
+    assert sent in say() and undecided not in say() and office in say()
+
+
+def test_a_start_without_a_valid_token_leaves_a_warning(client, caplog):
+    start = lambda **h: client.post("/api/agent/start", json={"caller_number": "9876543210"}, headers=h)
+    start(Authorization="Bearer secret")
+    assert "valid token" not in caplog.text
+    start()
+    assert "no token sent" in caplog.text
+    start(Authorization="Bearer not-the-one")
+    assert "wrong token" in caplog.text and "not-the-one" not in caplog.text and "9876543210" not in caplog.text
 
 
 def test_form_link_goes_to_whatsapp_at_most_three_times_a_day(client, monkeypatch):

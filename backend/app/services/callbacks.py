@@ -1,8 +1,13 @@
-"""Citizen-requested calls for the office queue. Saving a request never places a call: the form is public, so anyone can type any
-number and text. Staff read it, then press "Call now" (call_now), which puts it in the same queue as campaign calls."""
+"""Citizen-requested calls for the office queue. A new request is queued at once, with nobody pressing "Call now": the campaign
+worker phones the citizen on its next pass (every 15 seconds), inside calling hours. A request stays pending for staff when calling
+is not set up or the person asked not to be called; staff can still queue it themselves (call_now)."""
+import logging
 import time
 
 from app.services import campaigns, seal, store
+
+log = logging.getLogger("cheppu.callbacks")
+AUTOMATIC = "automatic"  # recorded as the actor when the call is queued the moment the request arrives
 
 
 class TooManyRequests(ValueError):
@@ -24,6 +29,8 @@ def request(cid: str, mobile: str, lang: str, name: str, issue: str) -> None:
             raise TooManyRequests("Please wait before requesting another call")
         connection.execute(store._q("INSERT INTO callbacks (id, created, updated, mobile, lang, detail, status, note) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING"),
                            (cid, now, now, mobile, lang, seal.dumps({"name": name, "issue": issue, "consent": True}), "pending", seal.seal_text("")))
+    # A retry of a saved request returned above, so this runs once per request. Outside the lock: queueing takes the same one.
+    approve_automatically(cid)
 
 
 def call_now(cid: str, actor: str) -> bool:
@@ -47,6 +54,21 @@ def call_now(cid: str, actor: str) -> bool:
     campaigns.set_status(camp_id, "running")
     update(cid, "in_progress", seal.open_text(note), actor)
     return True
+
+
+def approve_automatically(cid: str) -> bool:
+    """Queue the call for a request that has just arrived, so nobody has to press "Call now". False when the request stays
+    pending for staff: calling is not set up, or the person asked not to be called. Never raises: the request is saved either way."""
+    if not campaigns.configured():
+        return False
+    try:
+        return call_now(cid, AUTOMATIC)
+    except CannotCall as error:
+        log.info("callback left for staff: %s", error)
+        return False
+    except Exception as e:
+        log.warning("callback not queued: %s", type(e).__name__)
+        return False
 
 
 def message(cid: str) -> tuple[str, str]:
