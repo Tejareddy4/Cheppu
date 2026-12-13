@@ -14,14 +14,14 @@ Built by **Team Slash** (Teja and Jagadeeswar) for the **India Runs on Voice** h
 
 | Step | What happens |
 | --- | --- |
-| Listen | Phone (Sarvam Saaras + Bulbul), kiosk (Gemini Live) or WhatsApp, in 11 Indian languages |
+| Listen | Phone in Telugu, Hindi or English (Sarvam Saaras + Bulbul); website and kiosk in 11 Indian languages (Gemini Live for six of them); or WhatsApp |
 | Understand | A LangGraph planner with classifier, extractor, confirmer, question and drafter agents |
 | Confirm | One question at a time, then a read-back before anything is written |
 | Act | PDF letter or filled official form, routed to the right department, with a CH reference |
 | Follow up | Case stages, 21-day due dates, and a WhatsApp "Is the problem really fixed?" check |
 | Stay safe | Danger first (tells the caller to call 112 and marks the case urgent), identity numbers masked |
 
-Every AI step has a fallback: Gemini, Sarvam, OpenAI and Claude are tried in turn where configured, and when no model is available Cheppu still answers from the office's saved records (`MOCK_MODE` runs with no keys at all).
+Every AI step has a fallback: Gemini, Sarvam, OpenAI and Claude are tried in turn where configured, and when no model is available Cheppu still answers from the office's saved records where they cover the question, as described in [FALLBACKS.md](FALLBACKS.md) (`MOCK_MODE` runs with no keys at all).
 
 ---
 

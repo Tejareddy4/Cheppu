@@ -16,7 +16,7 @@ See [Local development without Docker](README.md#local-development-without-docke
 
 ```bash
 cd backend && python -m pytest -q
-cd frontend && npm test && npm run build
+cd ../frontend && npm test && npm run build
 ```
 
 PDF tests need Chromium (`python -m playwright install chromium`).
