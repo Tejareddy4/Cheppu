@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StrictBool, UUID4, field_validator
 
-from app.services import auth, callbacks, i18n, office, store
+from app.services import auth, callbacks, campaigns, i18n, office, store
 
 router = APIRouter(prefix="/api")
 Status = Literal["pending", "in_progress", "unreachable", "resolved", "cancelled"]
@@ -63,6 +63,19 @@ def request_callback(body: CallbackIn):
 @router.get("/admin/callbacks")
 def callback_queue(status: Status | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100), _: dict = Depends(auth.require_admin)):
     return callbacks.list_requests(status or "", page, size)
+
+
+@router.post("/admin/callbacks/{cid}/call")
+def call_now(cid: UUID, actor: dict = Depends(auth.require_admin)):
+    if not campaigns.configured():
+        raise HTTPException(503, "Calling is not set up on this server")
+    try:
+        found = callbacks.call_now(str(cid), actor.get("email", ""))
+    except callbacks.CannotCall as error:
+        raise HTTPException(409, str(error)) from error
+    if not found:
+        raise HTTPException(404, "Callback request not found")
+    return {"ok": True}
 
 
 class UpdateIn(BaseModel):

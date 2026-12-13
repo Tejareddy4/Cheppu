@@ -159,7 +159,7 @@ function Detail({ id, back }) {
   const [said, setSaid] = useState('');
   const [meta, setMeta] = useState({});
   const task = useTask();
-  const take = (d) => { setC(d); if ('ready' in d) setMeta({ ready: d.ready, test_mode: d.test_mode }); };
+  const take = (d) => { setC(d); if ('ready' in d) setMeta({ ready: d.ready, test_mode: d.test_mode, max_calls: d.max_calls }); };
   const load = () => api(`/campaigns/${id}`).then(take).catch(() => {});
   useEffect(() => { task.run('Loading…', async () => take(await api(`/campaigns/${id}`))); }, [id]);
   useEffect(() => { // watch calls come in while it runs
@@ -178,6 +178,7 @@ function Detail({ id, back }) {
   };
   if (!c) return <><div className="adm-toolbar"><button onClick={back}>← Campaigns</button></div><Status {...task} /></>;
   const queued = c.counts.queued || 0;
+  const again = (c.counts.failed || 0) + (c.counts.no_answer || 0);
   return (
     <>
       <div className="adm-toolbar">
@@ -187,11 +188,12 @@ function Detail({ id, back }) {
         <Pill s={c.status} />
         {(c.status === 'draft' || c.status === 'paused') && <button className="adm-primary" disabled={!!task.busy || !queued} onClick={() => confirm(`Start calling ${queued} number${queued > 1 ? 's' : ''}?`) && act('start')}>{c.status === 'draft' ? 'Start' : 'Resume'}</button>}
         {c.status === 'running' && <button disabled={!!task.busy} onClick={() => act('pause')}>Pause</button>}
+        {again > 0 && <button disabled={!!task.busy} onClick={() => confirm(`Call ${people(again)} again?`) && act('retry')}>Call failed and unanswered again ({again})</button>}
         <Status {...task} />
       </div>
       <Banners {...meta} />
       <div className="adm-card">
-        <p className="adm-msg">{LANGS.find((l) => l.code === c.lang)?.en || c.lang} · calls go out 9 am to 8 pm India time, no answer is tried twice.</p>
+        <p className="adm-msg">{LANGS.find((l) => l.code === c.lang)?.en || c.lang} · calls go out 9 am to 8 pm India time, no answer is tried twice.{meta.max_calls && ` At most ${meta.max_calls} calls run at a time across all campaigns; the rest wait in the queue.`}</p>
         <p style={{ margin: 0 }}>{c.purpose}</p>
         <Counts counts={c.counts} />
         {Object.keys(c.outcomes || {}).length > 0 && <p style={{ margin: 0 }}>Answers: {Object.entries(c.outcomes).map(([k, n]) => `${label(k)} ${n}`).join(', ')}</p>}

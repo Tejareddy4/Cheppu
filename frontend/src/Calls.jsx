@@ -138,6 +138,11 @@ const CALLBACK_STATUS = [['pending', 'Waiting for a call'], ['in_progress', 'In 
 function Callback({ item, onSaved }) {
   const [status, setStatus] = useState(item.status), [note, setNote] = useState(item.note);
   const task = useTask();
+  const waiting = ['queued', 'calling'].includes(item.call?.status);
+  const call = () => confirm(`Cheppu will phone ${item.name || 'this citizen'} on ${item.mobile} and read out the request above. Call now?`) && task.run('Adding to the call queue…', async () => {
+    await api(`/callbacks/${item.id}/call`, { method: 'POST' });
+    onSaved();
+  });
   const save = (event) => {
     event.preventDefault();
     task.run('Saving…', async () => {
@@ -149,6 +154,10 @@ function Callback({ item, onSaved }) {
     <div className="adm-row"><h3>{item.name || 'Citizen'} · {item.reference}</h3><a href={`tel:+91${item.mobile}`}>Call +91 {item.mobile}</a></div>
     <p>{LANG_EN[item.lang] || item.lang} · Requested {new Date(item.created * 1000).toLocaleString()} · Consent to this callback recorded</p>
     <p style={{ whiteSpace: 'pre-wrap' }}>{item.issue}</p>
+    <div className="adm-row">
+      <button type="button" disabled={!!task.busy || waiting} onClick={call}>{item.call ? 'Call again' : 'Call now'}</button>
+      {item.call && <span role="status">Cheppu call: {item.call.status.replace('_', ' ')}{item.call.outcome && `, ${item.call.outcome.replaceAll('_', ' ')}`}</span>}
+    </div>
     <form onSubmit={save}>
       <div className="adm-row"><label className="adm-field">Status<select value={status} onChange={(event) => setStatus(event.target.value)}>{CALLBACK_STATUS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label className="adm-field adm-grow">Follow-up or resolution note<textarea rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label></div>
@@ -172,7 +181,7 @@ function Callbacks() {
   }, [status, page, version]);
   return <>
     <div className="adm-toolbar"><h2>Callback requests</h2><label>Status <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All</option>{CALLBACK_STATUS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button onClick={() => setVersion((value) => value + 1)}>Refresh</button></div>
-    <p className="adm-msg">Citizens asked the support team to call about these issues. Use the phone link to call, then record what happened. Saving a request or changing its status does not place an automated call.</p>
+    <p className="adm-msg">Citizens asked the support team to call about these issues. Read the request, then press Call now: Cheppu phones them between 9 am and 8 pm, in turn with the campaign calls. Or use the number to call yourself. The request moves to In progress; record what happened.</p>
     <Status busy={!data && !error ? 'Loading callback requests…' : ''} err={error} />
     {data?.items.map((item) => <Callback key={`${item.id}-${item.updated}`} item={item} onSaved={() => setVersion((value) => value + 1)} />)}
     {data && !data.items.length && <Empty title="No callback requests here">New website requests appear under Waiting for a call.</Empty>}
