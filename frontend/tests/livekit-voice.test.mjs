@@ -18,6 +18,7 @@ function harness({ connect, rpcDelay = 0 } = {}) {
       registerRpcMethod: (_name, handler) => { this.tool = handler; },
       performRpc: async (data) => {
         calls.push(JSON.parse(data.payload));
+        if (!rpcDelay) return 'ok';
         // The JS SDK's timeout is milliseconds (the Python SDK uses seconds).
         return new Promise((resolve, reject) => setTimeout(() => {
           if (rpcDelay > data.responseTimeout) reject(new Error('RPC timeout'));
