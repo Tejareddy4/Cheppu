@@ -57,6 +57,8 @@ The offline diagnostic currently exits nonzero because it misses the 90% gate. C
 
 ## Voice latency and Neon versus AWS
 
+The [user-flow review](docs/user-flows/README.md) demonstrates evidence review, correction, approved test-case creation and the evaluation UI, alongside the citizen and staff journeys. It distinguishes local API checks from simulated provider responses and lists the remaining staging checks.
+
 We do not yet have measured production end-of-speech-to-first-audio latency. The dashboard measures recorded processing, retrieval and generation/model attempts; it excludes its own record persistence, microphone capture, playback and network travel. Measure actual voice turns across cold/warm starts and concurrency before choosing a database migration.
 
 The inspected Neon deployment is on AWS Singapore, while this repository's demo deployment uses Hyderabad. Neon therefore already uses AWS infrastructure; moving to RDS is a different database operation, not automatically a speed improvement. First compare regional network time, suspended-compute activation, query time, lock contention, speech recognition, generation and speech playback. Neon documents [compute activation after idle](https://github.com/neondatabase/website/blob/main/content/docs/introduction/compute-lifecycle.md), [regional placement](https://neon.com/faster) and [connection pooling](https://github.com/neondatabase/website/blob/main/content/docs/connect/connection-pooling.md). Pooling does not remove the application's global lock.

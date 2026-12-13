@@ -1,0 +1,68 @@
+"""Complete local form, tracking, desk and quality actions after capture.py."""
+import json
+from capture import BASE, OUT, authenticate, go, shot
+from playwright.sync_api import expect, sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 1440, "height": 1000}, locale="en-US")
+    page.add_init_script("localStorage.setItem('site_lang','en-IN')")
+    authenticate(page)
+    go(page, "/forms/demo-form")
+    page.locator("#f-name").fill("Demo Citizen")
+    page.locator("#f-detail").fill("DEMO: Repair the leaking water pipe near the school.")
+    shot(page, "26-form-ready", "Fill a published form", "Open the synthetic published form and enter answers. The form is explicitly marked DEMO.")
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download the filled form", exact=True).click()
+    download.value.save_as(str(OUT / "demo-filled-form.pdf"))
+    assert (OUT / "demo-filled-form.pdf").read_bytes().startswith(b"%PDF")
+    expect(page.get_by_text("Your reference", exact=False)).to_be_visible()
+    shot(page, "27-form-download", "Filled form and reference", "The actual local API generated a PDF and tracking reference. The downloaded PDF was checked for a PDF signature.")
+    go(page, "/track")
+    page.locator("#mobile").fill("9000000001")
+    page.get_by_role("button", name="Check", exact=True).click()
+    expect(page.get_by_role("heading", name="Requests from this number", exact=False)).to_be_visible()
+    shot(page, "28-track-limited", "Track with a mobile number", "The mobile-only view shows dates and status; request details remain hidden without the reference.")
+    page.locator("#ref").fill("CH-000000")
+    page.get_by_role("button", name="Check", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("No request found")
+    shot(page, "29-track-not-found", "Track: unmatched reference", "An incorrect reference returns a recoverable error without revealing another citizen's request.")
+
+    go(page, "/admin/desk")
+    form = page.get_by_role("form", name="Add a walk-in")
+    form.get_by_label("Name", exact=True).fill("Demo Walk-in")
+    form.get_by_label("Mobile (10 digits)").fill("9000000004")
+    with page.expect_response(lambda r: r.request.method == "POST" and "/desk/" in r.url) as response:
+        form.get_by_role("button", name="Give token", exact=True).click()
+    assert response.value.ok, response.value.text()
+    expect(page.locator(".desk-next")).to_be_enabled()
+    shot(page, "46-desk-token", "Front desk: issue a token", "Staff creates a walk-in through the real API. A token is placed in the local waiting queue.")
+    page.locator(".desk-next").click()
+    expect(page.locator(".desk-now").get_by_role("button", name="Served", exact=True)).to_be_visible()
+    shot(page, "47-desk-called", "Front desk: call the next token", "The queue advances to the next citizen. This is an office queue action, not an outbound telephone call.")
+    page.locator(".desk-now").get_by_role("button", name="Served", exact=True).click()
+    expect(page.locator(".desk-now").get_by_role("button", name="Served", exact=True)).to_have_count(0)
+    shot(page, "48-desk-served", "Front desk: mark served", "The current token leaves the serving position after the update succeeds.")
+
+    go(page, "/admin/quality")
+    page.get_by_label("Search recorded conversation").fill("What time does the demo office close?")
+    page.get_by_role("button", name="What time does the demo office close?", exact=True).click()
+    page.get_by_label("Review status").select_option("resolved")
+    page.get_by_label("Review note").fill("DEMO ONLY: synthetic office policy, not a verified government fact.")
+    page.get_by_label("Correct answer").fill("The demo office closes at 5 PM.")
+    page.get_by_label("Official source link", exact=True).fill("https://example.gov.in/demo-policy")
+    page.get_by_label("Verified evidence excerpt").fill("DEMO ONLY. The demo office closes at 5 PM. Synthetic evidence for workflow testing.")
+    with page.expect_response(lambda r: r.request.method == "PUT" and "/review" in r.url) as response:
+        page.get_by_role("button", name="Save review", exact=True).click()
+    assert response.value.ok, response.value.text()
+    expect(page.get_by_label("Expected facts, one per line", exact=True)).to_be_visible()
+    page.get_by_label("Expected facts, one per line", exact=True).fill("The demo office closes at 5 PM.")
+    shot(page, "58-quality-persisted", "Save a researched review locally", "The correction and synthetic evidence were persisted by the real API. Review data is not automatically published into the knowledge base.")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/quality/cases")) as response:
+        page.get_by_role("button", name="Approve and save test case", exact=True).click()
+    assert response.value.ok, response.value.text()
+    page.get_by_role("button", name="Evaluations", exact=True).click()
+    expect(page.locator("summary").filter(has_text="What time does the demo office close?").first).to_be_visible()
+    shot(page, "59-quality-local-case", "Create a regression case", "The reviewed question appears in the real local case list. Running a live model evaluation requires configured providers; no live score is claimed here.")
+    browser.close()
+print("Local form download, tracking privacy, queue lifecycle, review persistence and case creation passed.")
