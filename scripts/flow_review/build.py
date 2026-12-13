@@ -22,7 +22,7 @@ journeys = [
     ("Citizen questions", "Chat or speak → ask → follow up → inspect answer → delete saved chat.", "Local fallback and fixture context checks; unsupported question, deletion and cancellation tested.", "14–16, 50–57"),
     ("Microphone and accessibility", "Speak → denied permission → type instead; use keyboard, larger text, contrast and Telugu.", "Simulated denial plus browser assertions; physical speech accuracy is unmeasured.", "84–86"),
     ("Guided application", "Kiosk → English → describe water problem → confirm → collect details → summary → draft → no changes → PDF.", "Local API through DONE and PDF download. Typed input and mock drafting; no physical microphone.", "20–25"),
-    ("Optional ID verification", "Kiosk → pension problem → confirm person → ID gate → I'll do it later → continue.", "Local conversation and actual skip action. Live camera and OCR remain untested.", "89–90"),
+    ("Optional ID verification", "Kiosk → pension problem → confirm person → ID gate → Skip the process → continue.", "Local conversation and actual skip action. Live camera and OCR remain untested.", "89–90"),
     ("Published form", "Forms → DEMO form → enter name and request → download → reference and preview.", "Local PDF generation and download passed; synthetic template only.", "26–27"),
     ("Request tracking", "Enter mobile → limited status → wrong reference → correct reference → office response → not fixed.", "Local API; privacy boundary, error and citizen feedback exercised.", "28–29, 81–82"),
     ("Callback request", "Call & support → details → consent → submit → receipt; staff reviews and resolves.", "Local receipt; simulated outage/retry identity and staff-resolution API fixtures. No call placed.", "10–11, 87–88"),

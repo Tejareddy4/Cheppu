@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.config import REQUEST_TYPES
 
 STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "ELIGIBILITY", "NOT_ELIGIBLE", "NOTIFY", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
-CONFIRM_KINDS = {"number", "phone"}  # digits are repeated back at once; a matched village with its mandal and district is one question; the rest is read back in the summary
+CONFIRM_KINDS = {"number", "phone"}  # digits are repeated back at once; village, mandal and district are read back together as one question; the rest is read back in the summary
 _ABOUT_PERSON = ("mobile", "applicant_name", "beneficiary_name", "village", "mandal", "district")
 
 
@@ -38,6 +38,7 @@ class Conv(BaseModel):
     eligibility: dict = Field(default_factory=dict)  # answers given before applying, and "result": ok | override
     current_field: str | None = None  # the field, or the eligibility question, being asked
     letter: Letter | None = None
+    letter_key: str = ""  # hash of the facts the letter was drafted from: the same facts never call the LLM again
     last_reply: str = ""
     last_choices: list[dict] = Field(default_factory=list)
     fails: int = 0
@@ -66,6 +67,9 @@ class Conv(BaseModel):
 
     def heard_places(self) -> list[str]:
         return [f["key"] for f in self.field_defs() if f["kind"] == "place" and f["key"] in self.candidates]
+
+    def unheard_places(self) -> list[str]:
+        return [f["key"] for f in self.field_defs() if f["kind"] == "place" and f["key"] not in self.candidates and f["key"] not in self.fields]
 
     def snapshot(self) -> dict:
         return self.model_dump(exclude={"history", "transcript"})

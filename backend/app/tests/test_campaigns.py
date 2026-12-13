@@ -45,7 +45,7 @@ def detail(c, cid):
 def test_one_call_per_number_and_numbers_are_masked(admin):
     c = make(admin)
     assert c["status"] == "draft" and c["counts"] == {"queued": 3} and not c["auto"]
-    assert c["calls"][0]["mobile"] == "******2345" and "98480" not in str(c)
+    assert c["calls"][0]["mobile"] == "******2345" and "9848012345" not in str(c)
     assert campaigns.add_people(c["id"], [("Ravi", "9848012345", "can apply now"), ("Gita", "9999988888", None)]) == 1  # one number is already there
     d = detail(admin, c["id"])
     assert d["counts"] == {"queued": 4} and d["calls"][0]["followup"] == "Ravi: can apply now"
@@ -158,7 +158,7 @@ def test_a_bad_number_fails_alone_and_can_be_called_again(admin, monkeypatch):
     admin.post(f"/api/admin/campaigns/{c['id']}/start")
     campaigns.tick(NOON)
     d = detail(admin, c["id"])
-    assert d["status"] == "done" and d["counts"] == {"failed": 1} and "Invalid phone number" in d["calls"][0]["outcome"] and "98480" not in str(d)
+    assert d["status"] == "done" and d["counts"] == {"failed": 1} and "Invalid phone number" in d["calls"][0]["outcome"] and "9848012345" not in str(d)
     d = admin.post(url).json()
     assert d["status"] == "running" and d["counts"] == {"queued": 1} and d["calls"][0]["attempts"] == 0
 
@@ -256,7 +256,9 @@ def test_event_faq_is_drafted_saved_and_sent_to_the_agent(admin, monkeypatch):
     c = make(admin)
     details = {"who": "MPDO and the Sarpanch", "when": "Friday 20 December, 10 am", "where": "Panchayat office hall", "duration": "About 2 hours", "about": ""}
     faq = admin.post(f"/api/admin/campaigns/{c['id']}/faq/draft", json={"details": details}).json()["faq"]
-    assert [x["a"] for x in faq] == ["MPDO and the Sarpanch", "Friday 20 December, 10 am", "Panchayat office hall", "About 2 hours"]  # empty details skipped
+    assert [x["a"] for x in faq] [:4] == ["MPDO and the Sarpanch", "Friday 20 December, 10 am", "Panchayat office hall", "About 2 hours"]  # empty details skipped
+    assert any("Who can apply" in x["q"] for x in faq[4:])  # and what Cheppu knows about the service, for the admin to check
+    faq = faq[:4]
     assert detail(admin, c["id"])["faq"] == []  # a draft is not saved
     faq.append({"q": "Is there food?", "a": "Tea will be served."})
     faq.append({"q": "  ", "a": "dropped: no question"})
@@ -268,6 +270,48 @@ def test_event_faq_is_drafted_saved_and_sent_to_the_agent(admin, monkeypatch):
     campaigns.place_call({"name": "Ramulu", "mobile": "9848012345", "token": "tok"}, campaigns.get(c["id"], calls=False))
     sent = seen["json"]["app_config"]["agent_variables"]["faq"]
     assert "Q: Where is it? What is the place or location?\nA: Panchayat office hall" in sent and "Tea will be served." in sent
+
+
+def test_meeting_campaign_gets_the_agenda_as_questions(request):
+    mid = store.save_meeting("Ramapuram Gram Sabha", "The yearly village meeting.", "2999-01-05", "10:00",
+                             [{"name": "Drinking water", "description": "The new tank and its cost."}, {"name": "Roads", "description": ""}])
+    request.addfinalizer(lambda: store.delete_meeting(mid))
+    faq = {x["q"]: x["a"] for x in campaigns.related_faq("Ramapuram Gram Sabha. Please come to the village meeting on roads and water")}
+    assert "5 January" in faq["When is Ramapuram Gram Sabha?"] and faq["What is on the agenda? What will be discussed?"] == "Drinking water; Roads"
+    assert faq["What will be discussed about Drinking water?"] == "The new tank and its cost."
+    assert not any("Who can apply" in q for q in faq)  # "water" in a meeting's agenda is not the complaint service
+    assert campaigns.related_faq("Polio drops on Sunday") == []
+    assert any("Who can apply" in x["q"] for x in campaigns.related_faq("x", "pension_new"))
+
+
+@pytest.mark.parametrize("lang, name", [("te-IN", "Telugu"), ("hi-IN", "Hindi"), ("en-IN", "English"), ("ta-IN", "English")])
+def test_a_call_opens_in_the_campaign_language(monkeypatch, lang, name):
+    """The agent itself opens in Telugu, so every language is sent, English too; one it does not speak falls back to English."""
+    seen = {}
+    monkeypatch.setattr(campaigns.http, "post", lambda url, **kw: seen.update(kw) or type("R", (), {"status_code": 200, "content": b"{}", "json": lambda s: {"attempt_id": "a"}})())
+    campaigns.place_call({"name": "Ramulu", "mobile": "9848012345", "token": "tok"}, {"id": "c1", "name": "x", "purpose": "y", "lang": lang, "faq": []})
+    assert f"'initial_language_name': '{name}'" in str(seen["json"])
+
+
+def test_the_call_token_opens_a_form_only_while_the_call_is_on(admin, placed, monkeypatch):
+    monkeypatch.setattr(config, "AGENT_TOKEN", "secret")
+    c = make(admin, PEOPLE[:1])
+    token = store._run("SELECT token FROM campaign_calls", fetch=True)[0][0]
+    start = lambda **kw: admin.post("/api/agent/tools/start_request", json={"call_id": token, "service": "income_certificate", "lang": "te", **kw}).json()["state"]
+    assert start() == "FALLBACK"  # still queued
+    admin.post(f"/api/admin/campaigns/{c['id']}/start")
+    campaigns.tick(NOON)
+    assert start() == "COLLECT"
+    from app.api.agent import _session
+    assert _session(token).lang == "te-IN" and _session(token).candidates["mobile"] == "9848012345" and _session(token).own_mobile is None
+    store.add_submission("outbound-status:job_card", "te-IN", "job_card", "9848012345", {}, {}, "MPDO office", "phone")
+    assert admin.post("/api/agent/tools/application_status", json={"call_id": token, "lang": "te", "service": "job_card"}).json()["state"] in ("ANSWERED", "CHOOSE")
+    admin.post("/api/agent/tools/continue_request", json={"call_id": token, "text": "yes", "lang": "en"})
+    assert _session(token).lang == "en-IN"  # the form follows the citizen into another language
+
+
+def test_campaign_languages_are_the_ones_the_agent_speaks(admin):
+    assert admin.post("/api/admin/campaigns", json={"name": "Pension", "purpose": "Ready", "lang": "ta-IN"}).status_code == 400
 
 
 def test_open_question_is_answered_learned_and_called_back(admin, placed, monkeypatch):

@@ -129,7 +129,7 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 ### continue_request
 - Description: "Give the caller's exact words to the request form and get the next thing to say. Call after every caller answer while a request is being filed."
 - URL: `{APP_URL}/api/agent/tools/continue_request`
-- Body: `{"call_id": "{{call_id}}", "text": "<caller's exact words>"}`
+- Body: `{"call_id": "{{call_id}}", "text": "<caller's exact words>", "lang": "te|hi|en"}`
 - Response: same as start_request. `pace` says how slowly to speak.
 
 ### send_form_link
@@ -166,6 +166,14 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - Cheppu keeps one row in `phone_calls`: hashed call id, time, language, duration, outcome (`disposition` if sent, else `submitted`, `incomplete` or `answered`; `handoff` is never overwritten), request type, submitted yes/no. No phone number is stored in it. The transcript is kept separately, with phone and ID numbers taken out, and admins read it under Calls, Conversations.
 - Outbound campaign calls work the same way. The agent variable `followup` holds what to tell this one person: the answer to a question they asked earlier, or that they can apply now and what is still missing. The outbound prompt must say it when it is not `None.`, and set `disposition` at the end, for example `interested`, `not_interested` or `opted_out`. The campaign page counts them.
 
+## 4b. Outbound agent (Cheppu Outreach)
+
+- After the message the citizen can ask questions. The agent answers from the campaign's FAQ first, then calls `lookup` (eligibility, meetings, agenda, notices) or `documents_required`. `meeting_question` notes a question for a village meeting.
+- Its tools use the same URLs as the help line, with `call_id` set to the agent variable `{{call_token}}`. While that campaign call is on, the token also opens a form (`start_request`, `continue_request`, `send_form_link`), so no `X-Agent-Token` is needed. With `VOICE_CALL_TO_OVERRIDE` set, the citizen's number is not used for the form.
+- **Draft FAQ** on the campaign page adds answers from Cheppu's records when the campaign names one service or one upcoming meeting: who can apply, documents, office, date and agenda. It is a guess from the words, so check it before saving. Campaigns Cheppu drafts for a known service get these answers by themselves.
+- Campaigns can be in Telugu, Hindi or English, the languages the agent speaks. Each call opens in the campaign's language and follows the citizen if they switch.
+- `version_filter` is `latest`: a committed agent version is used by the next campaign call. Commit only what the deployed server supports. The inbound help line is different: after a commit, move its deployment to the new version.
+
 ## 5. Publish and test
 
 1. Fill the variables by hand in the Sarvam playground (`call_id` any string) and try: documents in Telugu, an unclear service, a free question, filing a pension request, asking for a person.
@@ -196,8 +204,8 @@ What changed in Cheppu:
 - Public answers (`documents_required`, `lookup`, `handoff`, `off_topic`, `meeting_question`) work even with a missing or wrong token: the website shows
   the same information to anyone. `start_request`, `continue_request` and
   `send_form_link` work without the token when `call_id` came from `/start`; the caller number sent with them is then
-  ignored, so nothing saved on a number is read out. `application_status` then needs the number from `/start` and the CH
-  reference. `identify_caller` always needs the token. Otherwise they answer `NO_ACCESS`/`FALLBACK` and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
+  ignored, so nothing saved on a number is read out. `application_status` then works by number alone only when `/start` itself
+  came with the token, or when Cheppu placed the call; else it also needs the CH reference, because anyone can type a number into `/start`. `identify_caller` always needs the token. Otherwise they answer `NO_ACCESS`/`FALLBACK` and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
   tools as well as headers.
 - `start_request` / `continue_request` no longer need the on-start `call_id`: without it they use the caller number and
   the date.
@@ -216,17 +224,18 @@ What changed in Cheppu:
 ### New tool: application_status (alias grievance_status)
 - Description: "The caller's application, request or grievance status. Finds it from the number they call from; pass ref when the caller says their CH reference."
 - URL: `{APP_URL}/api/agent/tools/application_status`, POST, header `X-Agent-Token`, timeout 10 s
-- Body: `{"call_id": "{{call_id}}", "caller_number": "<caller number variable>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
-- Response: `{"ok", "speech", "state": "ANSWERED|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
+- Body: `{"call_id": "{{call_id}}", "service": "<optional: which service>", "number": "<optional: place in the dates read out>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
+- One application on the number: its status is said at once. Several: `CHOOSE` asks which service, then, for several of the same service, reads their dates, newest first.
+- Response: `{"ok", "speech", "state": "ANSWERED|CHOOSE|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
 
-### Two settings per tool for the full service
-Without them forms still work on a call (see above), but saved household details and a status by number alone do not. Set both
-in the Sarvam tool editor (the Sarvam MCP server refuses to attach credentials, so this is done in the console):
+### Two settings on the on-start hook for the full service
+Without them forms still work on a call (see above), but saved household details and a status by number alone do not. Only the
+on-start hook `cheppu_start` needs them; the other tools are trusted through its `call_id`:
 
-- **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server).
-- **Body**: `caller_number` = `@` **User Identifier** (the caller's phone number; filled on inbound calls only).
+- **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server). Set it in the Sarvam tool editor: the Sarvam MCP server refuses to attach credentials.
+- **Body**: `caller_number` = `@` **User Identifier** (system variable `user_identifier`, the caller's phone number; filled on inbound calls only).
 
-`lookup` forwards a status question to `application_status` only when it carries the token; without it no status is given.
+`lookup` forwards a status question to `application_status` under the same rule.
 A version must be committed and the deployment moved to it before callers get a change: check `app_version` on the deployment.
 
 ### Steps in the Sarvam dashboard (Cheppu Helpline)

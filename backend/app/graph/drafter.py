@@ -1,4 +1,6 @@
 """Drafter agent: formal letter in the office language from confirmed facts only; read-back in the user's language."""
+import hashlib
+import json
 import logging
 import re
 from collections import defaultdict
@@ -122,6 +124,11 @@ def draft(c: Conv) -> Letter:
     return draft_template(c)
 
 
+def _facts_key(c: Conv) -> str:
+    facts = [c.request_type, c.lang, c.letter_lang, date.today().isoformat(), c.fields, c.extras, c.eligibility]
+    return hashlib.sha256(json.dumps(facts, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def drafter_node(s: TurnState) -> dict:
     c = s["conv"]
     if c.request_type.startswith("tpl_"):  # admin-uploaded form: fill it, no letter to draft
@@ -129,5 +136,7 @@ def drafter_node(s: TurnState) -> dict:
 
         c.letter = templates.as_letter(c)
         return {"last": "drafter"}
-    c.letter = draft(c)
+    key = _facts_key(c)
+    if c.letter is None or c.letter_key != key:
+        c.letter, c.letter_key = draft(c), key
     return {"last": "drafter"}

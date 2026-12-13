@@ -38,6 +38,22 @@ _RELATIONS = {
     "అమ్మమ్మకు": "అమ్మమ్మ", "అవ్వ": "అవ్వ", "అవ్వకు": "అవ్వ",
 }
 _LIGHT_WORDS = ("లైట్", "light", "దీప", "బత్తి", "batti", "స్తంభం", "बत्ती", "लाइट", "बिजली का खंभा", "விளக்கு", "ದೀಪ", "വിളക്ക", "দীপ", "বাতি", "ਬੱਤੀ", "ଆଲୋକ", "લાઇટ", "दिवा")
+# Sewage, drains, potholes and garbage are not a drinking-water problem, even when the citizen says "dirty water".
+_OTHER_CIVIC_WORDS = ("sewage", "sewer", "drain", "manhole", "gutter", "pothole", "garbage", "dump", "mosquito",
+                      "మురుగు", "మ్యాన్‌హోల్", "మ్యాన్ హోల్", "మాన్‌హోల్", "డ్రైనేజ్", "డ్రైనేజీ", "కాలువ", "గుంత", "చెత్త", "దోమ",
+                      "सीवर", "मैनहोल", "नाली", "गटर", "गड्ढा", "कचरा", "मच्छर")
+
+
+def issue_kind(text: str) -> str | None:
+    """light, water, or None for other civic problems (the letter then says just "problem", never the wrong one)."""
+    low = (text or "").lower()
+    if any(w in low for w in _LIGHT_WORDS):
+        return "light"
+    if any(w in low for w in _OTHER_CIVIC_WORDS):
+        return None
+    return "water"
+
+
 _VILLAGE_PAT = re.compile(r"(?:మా\s+)?(?:ఊరు|గ్రామం)\s+(\S+)|(\S+)\s+(?:గ్రామంలో|ఊరిలో|ఊర్లో|ఊళ్ళో|గ్రామం)")
 _VILLAGE_EN = re.compile(r"\b(?:in|from) ([A-Z][a-z]{3,})")  # taken only when it is a village we know
 _NOTHING_MORE = {"ఏమీ లేదు", "లేదు", "అంతే", "ఏం లేదు", "ఏమి లేదు", "no", "nothing", "అంతే అండి", "లేదండి"}
@@ -117,6 +133,10 @@ def validate_candidate(value: str, key: str, conv: Conv) -> str | None:
     limit = 5 if kind == "name" else 4 if kind == "place" else 30
     if len(toks) > limit:
         return None
+    # The person's own name given again for a place is a misheard answer, unless a place we know has that name.
+    people = {(conv.fields.get(k) or conv.candidates.get(k) or "").casefold() for k in ("applicant_name", "beneficiary_name")}
+    if key in ("village", "mandal", "district") and value.casefold() in people and not village_match.match(key, value, conv.lang):
+        return None
     return value
 
 
@@ -135,8 +155,8 @@ def _description_extras(text: str, rtype: str) -> dict:
     ):
         extras["self"] = "1"
     if rtype == "water_or_streetlight_complaint":
-        light = any(w in text.lower() for w in _LIGHT_WORDS)
-        extras["issue_kind"] = "light" if light else "water"
+        if kind := issue_kind(text):
+            extras["issue_kind"] = kind
     return extras
 
 
@@ -288,8 +308,8 @@ def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", co
         out["extras"]["relation"] = r.relation
     if r.is_self and out["extras"].get("relation") is None:
         out["extras"]["self"] = "1"
-    if r.issue_kind:
-        out["extras"]["issue_kind"] = "light" if r.issue_kind == "streetlight" else "water"
+    if r.issue_kind and (kind := "light" if r.issue_kind == "streetlight" else issue_kind(text)):
+        out["extras"]["issue_kind"] = kind
     return out
 
 

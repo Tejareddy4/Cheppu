@@ -22,7 +22,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import ai, conversations, eligibility, evolution, i18n, intents, meetings, phone_lookup, rag, safety, store
+from app.services import ai, campaigns, conversations, eligibility, evolution, i18n, intents, meetings, phone_lookup, rag, safety, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -59,14 +59,28 @@ def _sid(call_id: str) -> str:
     return "call_" + hashlib.sha256(call_id.encode()).hexdigest()[:24]
 
 
+_CALL_ID = re.compile(r"[\w-]{32}", re.A)  # from /start, or an outbound call's token
+
+
 def _session(call_id: str) -> Conv | None:
+    """The call's form. An outbound call has its campaign call token as call_id, and gets one while that call is on."""
     raw = store.load(_sid(call_id)) if call_id else None
-    return Conv.model_validate_json(raw) if raw else None
+    if raw:
+        return Conv.model_validate_json(raw)
+    out = campaigns.call_by_token(call_id) if _CALL_ID.fullmatch(call_id) else None
+    if not out or out["status"] != "calling":
+        return None
+    c = Conv(id=_sid(call_id), channel="phone")
+    if not config.VOICE_CALL_TO_OVERRIDE:  # a test call rings another phone than the citizen's
+        c.candidates["mobile"] = c.extras["dialled"] = out["mobile"]  # we placed the call to it, so it may hear its own application status
+    store.save(c.id, c.model_dump_json())
+    return c
 
 
-def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_band: str | None = None, service: str = "") -> dict:
+def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_band: str | None = None, service: str = "", switch: bool = False) -> dict:
     """One caller utterance through the form engine; the first call for a call_id opens the form.
-    service: what they already chose on this call, so the form does not ask for it again."""
+    service: what they already chose on this call, so the form does not ask for it again.
+    switch: the agent named the language, so a form already open follows the caller into it."""
     sid = _sid(call_id)
     c = _session(call_id)
     if not c or c.step == "GREET":  # GREET: /start made it and no form is open yet
@@ -82,6 +96,8 @@ def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_ba
         if not text.strip():
             return {"say": out["reply"], "step": out["step"], "done": False, "pace": out["pace"]}
         c = load_conv(sid)
+    elif switch:
+        c.lang = lang
     keep = c.current_field == "mobile"
     out = turn(c, text, "text", transcript=redact(text, keep_mobile=keep), speak=False, age_band=age_band)
     return {"say": out["reply"], "step": out["step"], "done": out["letter_ready"], "pace": out["pace"]}
@@ -296,10 +312,15 @@ def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_reques
     if not a["call_id"]:
         return _fail("missing_call_id")
     sid = _sid(str(a["call_id"]))
-    r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, _mobile(a), a.get("age_band"), str(a.get("service") or ""))
+    r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, _mobile(a), a.get("age_band"), str(a.get("service") or ""), switch=bool(a.get("lang")))
     c = load_conv(sid)
     store.save_call(sid, lang=c.lang, request_type=c.request_type, submitted=r["done"])
     if r["done"]:
+        try:  # the caller has no screen: say the CH reference, which a status check on a later call needs
+            spoken = " ".join(store.ref(f"{sid}:{c.request_type}").replace("-", ""))
+            r = {**r, "say": f"{r['say']} {phone_lookup.say('your_ref', c.lang, ref=spoken)}"}
+        except Exception as e:
+            log.warning("agent: reference not added to the closing line: %s", type(e).__name__)
         return _out(r["say"], "DONE", "Request filed; the letter goes to their WhatsApp. Say this, thank them, and end the call.", **r)
     return _out(r["say"], "COLLECT", "Say `speech` word for word at `pace`, wait for the caller, then call continue_request with their exact words. Do not answer for them.", **r)
 
@@ -352,7 +373,8 @@ def _t_lookup(a: dict, lang: str) -> dict:
                     "or speak to a person (handoff). Never tell them it is safe.")
     r = phone_lookup.search(redact(question), lang)
     if r["state"] == "NEED_STATUS":  # lookup is public, a caller's status is not
-        return _t_status(a, lang) if a.get("_authed") else _fallback("application_status", lang, "no_access")
+        own = a if a.get("_authed") else _own_call("application_status", a)
+        return _t_status(own, lang) if own else _fallback("application_status", lang, "no_access")
     if r["state"] == "ANSWERED" and r.get("source") != "knowledge_base":
         store.log_question("phone", lang, redact(question), True)  # KB outcomes are recorded once by kb_answer
     if r["state"] == "ANSWERED":
@@ -394,7 +416,10 @@ def _t_meeting_question(a: dict, lang: str) -> dict:
 
 def _t_status(a: dict, lang: str) -> dict:
     """The caller's application or grievance status, by caller number and/or the CH- reference they say."""
-    r = phone_lookup.status(_mobile(a), str(a.get("ref") or a.get("reference") or ""), lang)
+    number = re.search(r"\d+", str(a.get("number") or ""))
+    r = phone_lookup.status(_mobile(a), str(a.get("ref") or a.get("reference") or ""), lang, str(a.get("service") or ""), int(number[0]) if number else 0)
+    if r["state"] == "CHOOSE":
+        return _out(r["speech"], "CHOOSE", "Say this and wait. Then call application_status again with service, and with number when they chose one by its place or date.")
     if r["found"]:
         return _out(r["speech"], "ANSWERED", "Say this. Read the reference one character at a time. Never read the phone number.",
                     **{k: r[k] for k in ("ref", "status", "title", "office")})
@@ -410,20 +435,25 @@ _TOOLS = {"identify_caller": _t_identify_caller, "documents_required": _t_docume
 # so a mis-set token never silences the help line. Tools that read or write a caller's own data still need the token.
 _PUBLIC = {"documents_required", "lookup", "handoff", "off_topic", "meeting_question"}
 # Anyone can also fill a form on the website. On a call without the token these need a call_id that /start handed out, and the
-# caller number in the request is ignored: nothing saved on a number is read out, and a status needs the number and the reference, as on /track.
+# caller number in the request is ignored. A status needs a certain number (/start came with the token, or Cheppu placed the call),
+# else the number and the reference, as on /track: anyone can type a number into /start.
 _WITH_CALL = {"start_request", "continue_request", "send_form_link", "application_status", "grievance_status"}
 
 
 def _own_call(tool: str, a: dict) -> dict | None:
     """The request as it may be used without the token, or None when it may not."""
     call_id = str(a.get("call_id") or "")
-    c = _session(call_id) if tool in _WITH_CALL and re.fullmatch(r"[0-9a-f]{32}", call_id) else None
+    c = _session(call_id) if tool in _WITH_CALL and re.fullmatch(_CALL_ID, call_id) else None
     if not c:
         return None
     a = {k: v for k, v in a.items() if k not in ("caller_number", "caller", "phone_number", "user_information")}
     if tool in ("application_status", "grievance_status"):
-        mobile = c.own_mobile or c.candidates.get("mobile")
-        return {**a, "caller_number": mobile} if mobile and (a.get("ref") or a.get("reference")) else None
+        if mobile := c.own_mobile or c.extras.get("dialled"):  # the number is certain, so it is enough
+            return {**a, "caller_number": mobile}
+        mobile = c.candidates.get("mobile")
+        if not mobile:
+            return None
+        return {**a, "caller_number": mobile if a.get("ref") or a.get("reference") else ""}  # no reference yet: it is asked for
     return a
 
 

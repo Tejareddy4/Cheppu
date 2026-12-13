@@ -133,7 +133,7 @@ def test_notices_seeded_public_and_editable(admin):
 
 def test_voice_for_forms_hands_over_to_the_browser_when_speech_is_off(client):
     assert client.post("/api/voice/listen", files={"file": ("a.webm", b"x", "audio/webm")}, data={"lang": "te-IN"}).status_code == 503
-    assert client.post("/api/voice/speak", json={"text": "నమస్కారం"}).json() == {"audio": None}
+    assert client.post("/api/voice/speak", json={"text": "నమస్కారం"}).json() == {"audio": None, "audio_mime": None}
     assert client.post("/api/ask", json={"question": "office hours?", "lang": "en-IN"}).json()["answer"]
 
 

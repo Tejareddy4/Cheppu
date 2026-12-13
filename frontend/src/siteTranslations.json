@@ -323,7 +323,13 @@
     "The photo is checked and deleted. Only the result is saved.": "फ़ोटो की जांच करके उसे हटा दिया जाता है। केवल परिणाम ही सहेजा जाता है।",
     "I will help you explain your problem and prepare a letter.": "मैं आपकी समस्या समझाने और पत्र तैयार करने में मदद करूँगा।",
     "Connecting the voice… one moment": "आवाज़ कनेक्ट की जा रही है… कृपया एक क्षण रुकें",
-    "I am writing your letter now — one moment…": "मैं अभी आपका पत्र लिख रहा हूँ — एक क्षण…"
+    "I am writing your letter now — one moment…": "मैं अभी आपका पत्र लिख रहा हूँ — एक क्षण…",
+    "Eligible": "पात्र",
+    "Your document is verified — you appear eligible to apply.": "आपके दस्तावेज़ की जाँच हो गई है — आप आवेदन करने के पात्र लगते हैं।",
+    "The check did not pass — you may not be eligible. The office will confirm.": "जाँच सफल नहीं हुई — हो सकता है आप पात्र न हों। कार्यालय इसकी पुष्टि करेगा।",
+    "The check could not decide. The office will take a final look.": "जाँच से तय नहीं हो पाया। कार्यालय इसे अंतिम रूप से देखेगा।",
+    "Skipping…": "छोड़ा जा रहा है…",
+    "Skip the process": "प्रक्रिया छोड़ें"
   },
   "ta-IN": {
     "Could not delete the saved chat. Try again.": "சேமித்த உரையாடலை நீக்க முடியவில்லை. மீண்டும் முயலவும்.",
@@ -649,7 +655,13 @@
     "The photo is checked and deleted. Only the result is saved.": "புகைப்படம் சரிபார்க்கப்பட்டு நீக்கப்படும். முடிவு மட்டுமே சேமிக்கப்படும்.",
     "I will help you explain your problem and prepare a letter.": "உங்கள் பிரச்சனையை விளக்கி, ஒரு கடிதத்தை தயார் செய்ய நான் உங்களுக்கு உதவுகிறேன்.",
     "Connecting the voice… one moment": "குரல் இணைக்கப்படுகிறது… ஒரு நிமிடம்",
-    "I am writing your letter now — one moment…": "நான் இப்போது உங்கள் கடிதத்தை எழுதுகிறேன் — ஒரு நிமிடம்…"
+    "I am writing your letter now — one moment…": "நான் இப்போது உங்கள் கடிதத்தை எழுதுகிறேன் — ஒரு நிமிடம்…",
+    "Eligible": "தகுதி உள்ளது",
+    "Your document is verified — you appear eligible to apply.": "உங்கள் ஆவணம் சரிபார்க்கப்பட்டது — நீங்கள் விண்ணப்பிக்கத் தகுதி உள்ளவராகத் தெரிகிறீர்கள்.",
+    "The check did not pass — you may not be eligible. The office will confirm.": "சரிபார்ப்பு வெற்றிபெறவில்லை — உங்களுக்குத் தகுதி இல்லாமல் இருக்கலாம். அலுவலகம் இதனை உறுதி செய்யும்.",
+    "The check could not decide. The office will take a final look.": "சரிபார்ப்பில் முடிவு செய்ய முடியவில்லை. அலுவலகம் இதனை இறுதியாகப் பார்க்கும்.",
+    "Skipping…": "தவிர்க்கப்படுகிறது…",
+    "Skip the process": "செயல்முறையைத் தவிர்க்கவும்"
   },
   "kn-IN": {
     "Could not delete the saved chat. Try again.": "ಉಳಿಸಿದ ಸಂಭಾಷಣೆ ಅಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
@@ -975,7 +987,13 @@
     "The photo is checked and deleted. Only the result is saved.": "ಫೋಟೋವನ್ನು ಪರಿಶೀಲಿಸಿ ನಂತರ ಅಳಿಸಲಾಗುತ್ತದೆ. ಫಲಿತಾಂಶವನ್ನು ಮಾತ್ರ ಉಳಿಸಲಾಗುತ್ತದೆ.",
     "I will help you explain your problem and prepare a letter.": "ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ವಿವರಿಸಲು ಮತ್ತು ಅರ್ಜಿ ಸಿದ್ಧಪಡಿಸಲು ನಾನು ನಿಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.",
     "Connecting the voice… one moment": "ಧ್ವನಿಯನ್ನು ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ… ಒಂದು ಕ್ಷಣ",
-    "I am writing your letter now — one moment…": "ನಾನು ಈಗ ನಿಮ್ಮ ಅರ್ಜಿಯನ್ನು ಬರೆಯುತ್ತಿದ್ದೇನೆ — ಒಂದು ಕ್ಷಣ ಇರಿ…"
+    "I am writing your letter now — one moment…": "ನಾನು ಈಗ ನಿಮ್ಮ ಅರ್ಜಿಯನ್ನು ಬರೆಯುತ್ತಿದ್ದೇನೆ — ಒಂದು ಕ್ಷಣ ಇರಿ…",
+    "Eligible": "ಅರ್ಹರು",
+    "Your document is verified — you appear eligible to apply.": "ನಿಮ್ಮ ದಾಖಲೆ ಪರಿಶೀಲನೆಯಾಗಿದೆ — ನೀವು ಅರ್ಜಿ ಸಲ್ಲಿಸಲು ಅರ್ಹರಾಗಿರುವಂತೆ ತೋರುತ್ತದೆ.",
+    "The check did not pass — you may not be eligible. The office will confirm.": "ಪರಿಶೀಲನೆ ಸಫಲವಾಗಿಲ್ಲ — ನೀವು ಅರ್ಹರಾಗಿರದಿರಬಹುದು. ಕಚೇರಿಯವರು ಖಚಿತಪಡಿಸುತ್ತಾರೆ.",
+    "The check could not decide. The office will take a final look.": "ಪರಿಶೀಲನೆಯಿಂದ ನಿರ್ಧರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಕಚೇರಿಯವರು ಅಂತಿಮವಾಗಿ ಪರಿಶೀಲಿಸುತ್ತಾರೆ.",
+    "Skipping…": "ಮುಂದೆ ಹೋಗಲಾಗುತ್ತಿದೆ…",
+    "Skip the process": "ಪ್ರಕ್ರಿಯೆಯನ್ನು ಬಿಟ್ಟು ಮುಂದೆ ಹೋಗಿ"
   },
   "ml-IN": {
     "Could not delete the saved chat. Try again.": "സൂക്ഷിച്ച സംഭാഷണം ഇല്ലാതാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
@@ -1301,7 +1319,13 @@
     "The photo is checked and deleted. Only the result is saved.": "ഫോട്ടോ പരിശോധിച്ച ശേഷം ഒഴിവാക്കും. പരിശോധനാഫലം മാത്രമേ സൂക്ഷിക്കുകയുള്ളൂ.",
     "I will help you explain your problem and prepare a letter.": "നിങ്ങളുടെ പ്രശ്നം വിശദീകരിക്കാനും ഒരു കത്ത് തയ്യാറാക്കാനും ഞാൻ സഹായിക്കാം.",
     "Connecting the voice… one moment": "വോയ്‌സുമായി ബന്ധിപ്പിക്കുന്നു… ഒരു നിമിഷം",
-    "I am writing your letter now — one moment…": "ഞാൻ നിങ്ങളുടെ കത്ത് തയ്യാറാക്കുകയാണ് — ഒരു നിമിഷം…"
+    "I am writing your letter now — one moment…": "ഞാൻ നിങ്ങളുടെ കത്ത് തയ്യാറാക്കുകയാണ് — ഒരു നിമിഷം…",
+    "Eligible": "അർഹതയുണ്ട്",
+    "Your document is verified — you appear eligible to apply.": "നിങ്ങളുടെ രേഖ പരിശോധിച്ചു — നിങ്ങൾക്ക് അപേക്ഷിക്കാൻ അർഹതയുള്ളതായി കാണുന്നു.",
+    "The check did not pass — you may not be eligible. The office will confirm.": "പരിശോധന വിജയിച്ചില്ല — നിങ്ങൾക്ക് അർഹതയില്ലായിരിക്കാം. ഓഫീസ് ഇക്കാര്യം സ്ഥിരീകരിക്കും.",
+    "The check could not decide. The office will take a final look.": "പരിശോധനയിലൂടെ തീരുമാനിക്കാൻ കഴിഞ്ഞില്ല. ഓഫീസ് ഇത് അവസാനമായി പരിശോധിക്കും.",
+    "Skipping…": "ഒഴിവാക്കുന്നു…",
+    "Skip the process": "ഈ പ്രക്രിയ ഒഴിവാക്കുക"
   },
   "mr-IN": {
     "Could not delete the saved chat. Try again.": "जतन केलेले संभाषण हटवता आले नाही. पुन्हा प्रयत्न करा.",
@@ -1627,7 +1651,13 @@
     "The photo is checked and deleted. Only the result is saved.": "फोटो तपासला जातो आणि हटवला जातो. फक्त निकाल जतन केला जातो.",
     "I will help you explain your problem and prepare a letter.": "तुमची समस्या मांडण्यासाठी आणि पत्र तयार करण्यासाठी मी तुम्हाला मदत करेन.",
     "Connecting the voice… one moment": "व्हॉईस जोडत आहे… एक क्षण थांबा",
-    "I am writing your letter now — one moment…": "मी आता तुमचे पत्र लिहीत आहे — एक क्षण थांबा…"
+    "I am writing your letter now — one moment…": "मी आता तुमचे पत्र लिहीत आहे — एक क्षण थांबा…",
+    "Eligible": "पात्र",
+    "Your document is verified — you appear eligible to apply.": "तुमच्या कागदपत्रांची पडताळणी झाली आहे — तुम्ही अर्ज करण्यासाठी पात्र दिसत आहात.",
+    "The check did not pass — you may not be eligible. The office will confirm.": "पडताळणी यशस्वी झाली नाही — तुम्ही पात्र नसू शकता. कार्यालय याची खात्री करेल.",
+    "The check could not decide. The office will take a final look.": "पडताळणीतून निर्णय होऊ शकला नाही. कार्यालय अंतिम तपासणी करेल.",
+    "Skipping…": "वगळत आहे…",
+    "Skip the process": "प्रक्रिया वगळा"
   },
   "gu-IN": {
     "Could not delete the saved chat. Try again.": "સાચવેલી વાતચીત કાઢી શકાઈ નથી. ફરી પ્રયત્ન કરો.",
@@ -1953,7 +1983,13 @@
     "The photo is checked and deleted. Only the result is saved.": "ફોટો તપાસીને કાઢી નાખવામાં આવે છે. માત્ર પરિણામ જ સાચવવામાં આવે છે.",
     "I will help you explain your problem and prepare a letter.": "હું તમને તમારી સમસ્યા સમજાવવામાં અને પત્ર તૈયાર કરવામાં મદદ કરીશ.",
     "Connecting the voice… one moment": "અવાજ જોડાઈ રહ્યો છે… એક ક્ષણ",
-    "I am writing your letter now — one moment…": "હું અત્યારે તમારો પત્ર લખી રહ્યો છું — એક ક્ષણ…"
+    "I am writing your letter now — one moment…": "હું અત્યારે તમારો પત્ર લખી રહ્યો છું — એક ક્ષણ…",
+    "Eligible": "પાત્ર",
+    "Your document is verified — you appear eligible to apply.": "તમારા દસ્તાવેજની ચકાસણી થઈ ગઈ છે — તમે અરજી કરવા માટે પાત્ર જણાઓ છો.",
+    "The check did not pass — you may not be eligible. The office will confirm.": "ચકાસણી સફળ થઈ નથી — તમે કદાચ પાત્ર ન હોઈ શકો. ઑફિસ આની ખાતરી કરશે.",
+    "The check could not decide. The office will take a final look.": "ચકાસણીમાં કોઈ નિર્ણય થઈ શક્યો નથી. ઑફિસ આખરી તપાસ કરશે.",
+    "Skipping…": "છોડી રહ્યા છીએ…",
+    "Skip the process": "પ્રક્રિયા છોડો"
   },
   "bn-IN": {
     "Could not delete the saved chat. Try again.": "সংরক্ষিত কথোপকথন মোছা যায়নি। আবার চেষ্টা করুন।",
@@ -2279,7 +2315,13 @@
     "The photo is checked and deleted. Only the result is saved.": "ছবিটি যাচাই করে মুছে ফেলা হয়। শুধুমাত্র ফলাফল সংরক্ষণ করা হয়।",
     "I will help you explain your problem and prepare a letter.": "আমি আপনার সমস্যাটি গুছিয়ে বলতে এবং একটি চিঠি তৈরি করতে সাহায্য করব।",
     "Connecting the voice… one moment": "ভয়েস সংযোগ করা হচ্ছে… একটু অপেক্ষা করুন",
-    "I am writing your letter now — one moment…": "আমি এখন আপনার চিঠিটি লিখছি — এক মুহূর্ত অপেক্ষা করুন…"
+    "I am writing your letter now — one moment…": "আমি এখন আপনার চিঠিটি লিখছি — এক মুহূর্ত অপেক্ষা করুন…",
+    "Eligible": "যোগ্য",
+    "Your document is verified — you appear eligible to apply.": "আপনার নথি যাচাই করা হয়েছে — আপনি আবেদন করার যোগ্য বলে মনে হচ্ছে।",
+    "The check did not pass — you may not be eligible. The office will confirm.": "যাচাই সফল হয়নি — আপনি হয়তো যোগ্য নন। অফিস থেকে এটি নিশ্চিত করা হবে।",
+    "The check could not decide. The office will take a final look.": "যাচাই করে সিদ্ধান্ত নেওয়া যায়নি। অফিস এটি চূড়ান্তভাবে খতিয়ে দেখবে।",
+    "Skipping…": "এড়িয়ে যাওয়া হচ্ছে…",
+    "Skip the process": "প্রক্রিয়াটি এড়িয়ে যান"
   },
   "od-IN": {
     "Could not delete the saved chat. Try again.": "ସଞ୍ଚିତ କଥୋପକଥନ ହଟାଇ ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
@@ -2605,7 +2647,13 @@
     "The photo is checked and deleted. Only the result is saved.": "ଫଟୋଟି ଯାଞ୍ଚ କରାଯାଇ ଡିଲିଟ୍ କରିଦିଆଯାଏ। କେବଳ ଫଳାଫଳ ସଂରକ୍ଷିତ ରଖାଯାଏ।",
     "I will help you explain your problem and prepare a letter.": "ଆପଣଙ୍କ ସମସ୍ୟା ବୁଝାଇବା ଏବଂ ଏକ ଚିଠି ପ୍ରସ୍ତୁତ କରିବାରେ ମୁଁ ଆପଣଙ୍କୁ ସାହାଯ୍ୟ କରିବି।",
     "Connecting the voice… one moment": "ଭଏସ୍ ସଂଯୋଗ ହେଉଛି… ଟିକିଏ ଅପେକ୍ଷା କରନ୍ତୁ",
-    "I am writing your letter now — one moment…": "ମୁଁ ଏବେ ଆପଣଙ୍କ ଚିଠି ଲେଖୁଛି — ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ…"
+    "I am writing your letter now — one moment…": "ମୁଁ ଏବେ ଆପଣଙ୍କ ଚିଠି ଲେଖୁଛି — ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ…",
+    "Eligible": "ଯୋଗ୍ୟ",
+    "Your document is verified — you appear eligible to apply.": "ଆପଣଙ୍କ ଦସ୍ତାବିଜ ଯାଞ୍ଚ ହୋଇଛି — ଆପଣ ଆବେଦନ କରିବାକୁ ଯୋଗ୍ୟ ଜଣାପଡୁଛନ୍ତି।",
+    "The check did not pass — you may not be eligible. The office will confirm.": "ଯାଞ୍ଚ ସଫଳ ହେଲା ନାହିଁ — ଆପଣ ହୁଏତ ଯୋଗ୍ୟ ନହୋଇପାରନ୍ତି। କାର୍ଯ୍ୟାଳୟ ଏହା ନିଶ୍ଚିତ କରିବ।",
+    "The check could not decide. The office will take a final look.": "ଯାଞ୍ଚରେ କୌଣସି ନିଷ୍ପତ୍ତି ହୋଇପାରିଲା ନାହିଁ। କାର୍ଯ୍ୟାଳୟ ଏହାର ଅନ୍ତିମ ଯାଞ୍ଚ କରିବ।",
+    "Skipping…": "ବାଦ୍ ଦିଆଯାଉଛି…",
+    "Skip the process": "ପ୍ରକ୍ରିୟାକୁ ବାଦ୍ ଦିଅନ୍ତୁ"
   },
   "pa-IN": {
     "Could not delete the saved chat. Try again.": "ਸੰਭਾਲੀ ਗੱਲਬਾਤ ਮਿਟ ਨਹੀਂ ਸਕੀ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
@@ -2931,6 +2979,12 @@
     "The photo is checked and deleted. Only the result is saved.": "ਫੋਟੋ ਦੀ ਜਾਂਚ ਕੀਤੀ ਜਾਂਦੀ ਹੈ ਅਤੇ ਮਿਟਾ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ। ਸਿਰਫ਼ ਨਤੀਜਾ ਹੀ ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ।",
     "I will help you explain your problem and prepare a letter.": "ਮੈਂ ਤੁਹਾਡੀ ਸਮੱਸਿਆ ਸਮਝਾਉਣ ਅਤੇ ਪੱਤਰ ਤਿਆਰ ਕਰਨ ਵਿੱਚ ਤੁਹਾਡੀ ਮਦਦ ਕਰਾਂਗਾ।",
     "Connecting the voice… one moment": "ਆਵਾਜ਼ ਕਨੈਕਟ ਹੋ ਰਹੀ ਹੈ… ਇੱਕ ਪਲ",
-    "I am writing your letter now — one moment…": "ਮੈਂ ਹੁਣ ਤੁਹਾਡਾ ਪੱਤਰ ਲਿਖ ਰਿਹਾ ਹਾਂ — ਇੱਕ ਪਲ ਉਡੀਕੋ…"
+    "I am writing your letter now — one moment…": "ਮੈਂ ਹੁਣ ਤੁਹਾਡਾ ਪੱਤਰ ਲਿਖ ਰਿਹਾ ਹਾਂ — ਇੱਕ ਪਲ ਉਡੀਕੋ…",
+    "Eligible": "ਯੋਗ",
+    "Your document is verified — you appear eligible to apply.": "ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ ਦੀ ਜਾਂਚ ਹੋ ਗਈ ਹੈ — ਤੁਸੀਂ ਅਰਜ਼ੀ ਦੇਣ ਦੇ ਯੋਗ ਲੱਗਦੇ ਹੋ।",
+    "The check did not pass — you may not be eligible. The office will confirm.": "ਜਾਂਚ ਸਫ਼ਲ ਨਹੀਂ ਹੋਈ — ਹੋ ਸਕਦਾ ਹੈ ਤੁਸੀਂ ਯੋਗ ਨਾ ਹੋਵੋ। ਦਫ਼ਤਰ ਇਸਦੀ ਪੁਸ਼ਟੀ ਕਰੇਗਾ।",
+    "The check could not decide. The office will take a final look.": "ਜਾਂਚ ਵਿੱਚ ਫ਼ੈਸਲਾ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਦਫ਼ਤਰ ਇਸਦੀ ਆਖ਼ਰੀ ਜਾਂਚ ਕਰੇਗਾ।",
+    "Skipping…": "ਛੱਡਿਆ ਜਾ ਰਿਹਾ ਹੈ…",
+    "Skip the process": "ਇਹ ਪ੍ਰਕਿਰਿਆ ਛੱਡੋ"
   }
 }

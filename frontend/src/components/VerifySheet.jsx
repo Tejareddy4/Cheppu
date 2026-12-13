@@ -5,7 +5,7 @@ import { translate } from '../siteLanguage';
 import Icon from './Icon';
 
 /* The identity verification sheet: eligibility result, a photo of the required ID document
-   (live camera or a file from the device), the verification verdict, and "I'll do it later".
+   (live camera or a file from the device), the outcome — eligible or not — and "Skip the process".
    It opens from the conversation (action "verify") right after the summary is confirmed;
    completing it (or skipping) lets the letter be drafted as before. */
 
@@ -178,10 +178,16 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
           </div>
         )}
 
-        {/* 3. verdict — the age bar is checked from the DOCUMENT's date of birth */}
+        {/* 3. the outcome — eligible (green) or not eligible (red); the age bar is checked from the
+            DOCUMENT's date of birth, and the failed check is spelled out below the headline */}
         {doc && (
           <div className={`verify-result ${verdict}`}>
-            <b>{doc.verdict === 'pass' ? T('Verified', 'ధృవీకరించబడింది') : doc.verdict === 'fail' ? T('Not verified', 'ధృవీకరించబడలేదు') : T('Needs a look', 'తనిఖీ అవసరం')}</b>
+            <b>{doc.verdict === 'pass' ? T('Eligible', 'అర్హులు') : doc.verdict === 'fail' ? T('Not eligible', 'అర్హత లేదు') : T('Needs a look', 'తనిఖీ అవసరం')}</b>
+            <small>{verdict === 'ok'
+              ? T('Your document is verified — you appear eligible to apply.', 'మీ పత్రం ధృవీకరించబడింది — దరఖాస్తుకు అర్హులుగా అనిపిస్తుంది.')
+              : verdict === 'bad'
+                ? T('The check did not pass — you may not be eligible. The office will confirm.', 'తనిఖీ నిలవలేదు — మీరు అర్హులు కాకపోవచ్చు. కార్యాలయం ధృవీకరిస్తుంది.')
+                : T('The check could not decide. The office will take a final look.', 'తనిఖీ నిర్ణయించలేకపోయింది. కార్యాలయం చివరి తీర్పు చెబుతుంది.')}</small>
             {doc.doc_type && doc.doc_type !== 'unknown' && <small>{T('Document: ', 'పత్రం: ') + docName(doc.doc_type)}</small>}
             {doc.name && <small>{T('Name on card: ', 'కార్డు మీద పేరు: ') + doc.name}{doc.name_match === true ? ' ✓' : doc.name_match === false ? ' ✗' : ''}</small>}
             {doc.age != null && <small>{T('Age from card: ', 'కార్డు ప్రకారం వయస్సు: ') + doc.age}{doc.age_ok === false ? ` — ${T('needs {age}+', '{age}+ అవసరం').replace('{age}', doc.min_age)}` : doc.age_match === true ? ' ✓' : ''}</small>}
@@ -194,9 +200,11 @@ export default function VerifySheet({ verification, sessionId, lang, onProceed, 
         )}
 
         {err && <p className="verify-err" role="alert">{err.startsWith('Camera') ? T('Camera unavailable. Use "Upload from device" instead.', 'కెమెరా అందుబాటులో లేదు. పరికరం నుంచి ఫోటో అప్‌లోడ్ చేయండి.') : T('Verification failed. Try again or continue.', 'ధృవీకరణ విఫలమైంది. మళ్లీ ప్రయత్నించండి లేదా కొనసాగండి.')}</p>}
-        {busy !== 'sending' && !doc && !notEligible && (
-          <button type="button" className="verify-later" onClick={doLater} disabled={busy === 'checking'}>
-            {T("I'll do it later — continue now", 'తర్వాత చేస్తా — ఇప్పుడు లేఖ కావాలి')}
+        {/* Skip the process: the check is skipped and the letter continues — offered before the photo
+            AND on the outcome screen (a fail or an unreadable photo is not a dead end). */}
+        {busy !== 'sending' && !notEligible && (
+          <button type="button" className="verify-btn verify-skip" onClick={doLater} disabled={busy === 'checking'}>
+            {busy === 'checking' ? T('Skipping…', 'వదిలేస్తున్నాను…') : T('Skip the process', 'ఈ ప్రక్రియను వదిలేయండి')}
           </button>
         )}
         <small className="verify-note">{T('The photo is checked and deleted. Only the result is saved.', 'ఫోటో తనిఖీ చేసి తొలగించబడుతుంది. ఫలితం మాత్రమే పొందబడుతుంది.')}</small>

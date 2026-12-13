@@ -92,7 +92,14 @@ with sync_playwright() as p:
         if code not in ('te-IN', 'en-IN'):
             expect(page.locator('.verify-sheet h2')).to_have_text(COPY[code]['Verify your identity'])
             expect(page.locator('.verify-actions .verify-btn').first).to_contain_text(COPY[code]['Take a photo now'])
-            expect(page.locator('.verify-later')).to_have_text(COPY[code]["I'll do it later — continue now"])
+            expect(page.locator('.verify-skip')).to_have_text(COPY[code]['Skip the process'])
+        page.locator('.verify-sheet .sheet-close').click()
+    for verdict, label in [('pass', 'Eligible'), ('fail', 'Not eligible'), ('concern', 'Needs a look')]:
+        fixture['verification']['doc'] = {'verdict': verdict, 'doc_type': 'aadhaar', 'name': 'Test citizen'}
+        switch('ta-IN')
+        page.locator('.verify-chip').click()
+        expect(page.locator('.verify-result b')).to_have_text(COPY['ta-IN'][label])
+        expect(page.locator('.verify-skip')).to_have_text(COPY['ta-IN']['Skip the process'])
         page.locator('.verify-sheet .sheet-close').click()
     fixture.update(step='DONE', verification={}, letter_ready=True, letter_url='/test-letter.pdf')
     page.route('**/api/session/*/submission', lambda route: route.fulfill(json={'submissions': [{'ref': 'CH-TEST'}]}))

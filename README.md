@@ -82,6 +82,7 @@ Open <http://localhost:5741> for the homepage; the voice assistant is at <http:/
 
 ```bash
 cd backend
+pip install -r voice-requirements.txt  # includes requirements.txt, plus livekit-agents and google-genai for the voice worker tests
 python -m pytest -q
 ```
 

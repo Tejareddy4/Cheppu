@@ -9,7 +9,7 @@ from app.config import REQUEST_TYPES, field_def
 from app.graph.classifier import classifier_node, classify_rules
 from app.graph.confirmer import confirmer_node, no_words, yes_words
 from app.graph.drafter import drafter_node
-from app.graph.extractor import extractor_node
+from app.graph.extractor import extractor_node, issue_kind
 from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
 from app.services import eligibility, i18n, store
@@ -56,7 +56,10 @@ def advance(c: Conv) -> None:
     for key in _notify_missing(c) if notify else c.missing():
         kind = field_def(c.request_type, key)["kind"]
         if key in c.candidates:
-            if kind in CONFIRM_KINDS or (kind == "place" and len(c.heard_places()) > 1):
+            if kind == "place" and (unheard := c.unheard_places()):  # hear them all first: they are read back as one question
+                c.current_field, c.step = unheard[0], "COLLECT"
+                return
+            if kind in CONFIRM_KINDS or kind == "place":
                 c.current_field, c.step = key, "CONFIRM_VALUE"
                 return
             c.fields[key] = c.candidates.pop(key)
@@ -365,7 +368,9 @@ def _after_extract(s: TurnState) -> dict:
     _merge(c, ext, refresh_implied=True)
     c.fails = 0
     kind = field_def(c.request_type, key)["kind"]
-    if kind not in CONFIRM_KINDS and not (kind == "place" and len(c.heard_places()) > 1):
+    if kind == "place":
+        advance(c)  # the next place, or all of them read back as one question
+    elif kind not in CONFIRM_KINDS:
         c.fields[key] = c.candidates.pop(key)  # taken as said; the summary reads it back
         advance(c)
     else:
@@ -555,13 +560,13 @@ def _after_confirm(s: TurnState) -> dict:
             if it == "no":
                 return _ask_which(c)
             return _not_heard(c)
-        # REVIEW asks "anything to change?": no / fine = done, bare yes = wants a change.
+        # REVIEW asks "is the letter right?": yes / fine / "nothing to add" = done, no = ask what to change.
         # Anything else the citizen says is FEEDBACK about the letter — never "didn't hear":
         # route it to the change flow so the extractor can work with it.
-        if it == "no" or (it == "yes" and d.get("fine")):
+        if it == "yes" or text.lower().strip(" ,.!?।") in {w.lower() for w in i18n.words(c.lang, "nothing_more")}:
             c.step, c.fails = "DONE", 0
             return _ask()
-        if it == "yes":
+        if it == "no":
             return _ask_which(c)
         if len(text.split()) >= 2:  # real feedback, not a stray sound: treat as a change request
             return _ask_which(c)
@@ -576,8 +581,8 @@ def _after_confirm(s: TurnState) -> dict:
             c.extras = {"original": orig}
             _prefill(c)
             if nxt == "water_or_streetlight_complaint":
-                light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి", "बत्ती", "लाइट"))
-                c.extras["issue_kind"] = "light" if light else "water"
+                if kind := issue_kind(orig):
+                    c.extras["issue_kind"] = kind
             advance(c)
             return _ask([i18n.ui(c.lang, "lets_write", title=i18n.rtype(c.lang, nxt)["title"])])
         if c.pending_types and it == "no":

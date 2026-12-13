@@ -114,6 +114,25 @@ def test_lookup_never_gives_a_status_without_the_token(client):
     assert tool(client, "lookup", body).json()["ref"] == store.ref("phone-status-2:pension_stopped")
 
 
+@pytest.mark.parametrize("lang, question", [("en-IN", "What is on the agenda of the gram sabha?"), ("te-IN", "గ్రామ సభలో ఏం చర్చిస్తారు?"), ("hi-IN", "ग्राम सभा का एजेंडा क्या है?")])
+def test_agenda_questions_are_answered_from_the_meeting(request, monkeypatch, lang, question):
+    from app.services import phone_lookup, rag
+    monkeypatch.setattr(rag, "answer", lambda *a: pytest.fail("needed the slow knowledge base"))
+    mid = store.save_meeting("Gram Sabha", "Yearly meeting.", "2999-01-05", "10:00",
+                             [{"name": "Drinking water", "description": "The new tank and its cost."}, {"name": "Roads", "description": "Repairs."}])
+    request.addfinalizer(lambda: store.delete_meeting(mid))
+    r = phone_lookup.search(question, lang)
+    assert r["source"] == "meetings" and "Drinking water, Roads" in r["speech"]
+    assert "new tank" in phone_lookup.agenda("what will you discuss about drinking water", "en-IN")
+
+
+@pytest.mark.parametrize("question", ["Who is eligible for the old age pension?", "who can get a pension", "పెన్షన్ ఎవరికి వస్తుంది?", "पेंशन के लिए कौन आवेदन कर सकता है?"])
+def test_who_can_get_a_pension_is_the_new_pension_rules(question):
+    from app.services import phone_lookup
+    r = phone_lookup.search(question, "en-IN")
+    assert r["service"] == "pension_new" and "57" in r["speech"]
+
+
 def test_questions_from_real_calls_are_answered_without_a_model(client, request, monkeypatch):
     """Asked on the help line on 12 Dec 2026 and not answered."""
     from app.services import phone_lookup, rag
@@ -195,7 +214,7 @@ def test_call_end_stores_a_minimal_record(client):
     c = store.get_call(cid("e1"))
     assert c["lang"] == "hi-IN" and c["duration"] == 71 and c["outcome"] == "answered"
     assert c["request_type"] == "land_record_correction" and not c["submitted"]
-    assert "98480" not in str(c)
+    assert "98480" not in str({**c, "at": 0})  # a timestamp can hold these digits by chance
     # webhook that cannot set headers: ?key=
     assert client.post("/api/agent/call-end?key=secret", json={"call_id": "e2"}).json() == {"ok": True}
     assert store.get_call(cid("e2"))["outcome"] == "answered"
@@ -217,7 +236,36 @@ def test_the_form_works_without_the_token_for_a_call_that_start_opened(client):
     # a made-up or guessable call id opens nothing, and a number alone gives no status
     assert tool(client, "start_request", {"call_id": "f" * 32}, headers={}).json()["state"] == "FALLBACK"
     assert tool(client, "continue_request", {"call_id": "num:9000066601:2026-12-13", "text": "yes"}, headers={}).json()["state"] == "FALLBACK"
-    assert tool(client, "application_status", {"call_id": call, "lang": "en"}, headers={}).json()["state"] == "NO_ACCESS"
+    assert tool(client, "application_status", {"call_id": call, "lang": "en"}, headers={}).json()["state"] == "NEED_REF"
+
+
+def test_status_by_the_calling_number_asks_which_of_several(client):
+    number = "9000066777"
+    start = lambda **kw: client.post("/api/agent/start", json={"user_information": {"phone_number": f"+91{number}"}}, **kw).json()["call_id"]
+    trusted, untrusted = start(headers={"X-Agent-Token": "secret"}), start()
+    ask = lambda call=trusted, **kw: tool(client, "application_status", {"call_id": call, "lang": "en", **kw}, headers={}).json()
+    add = lambda n, kind: store.add_submission(f"by-number-{n}:{kind}", "en-IN", kind, number, {}, {}, "MPDO office", "phone")
+
+    assert ask()["state"] == "NEED_REF"  # nothing on this number
+    add(1, "pension_new")
+    assert ask()["state"] == "ANSWERED" and ask()["ref"] == store.ref("by-number-1:pension_new")  # one: said at once
+    assert tool(client, "lookup", {"call_id": trusted, "question": "what is the status of my application", "lang": "en"}, headers={}).json()["state"] == "ANSWERED"
+    assert "ref" not in ask(untrusted) and ask(untrusted)["state"] == "NEED_REF"  # anyone can type a number into /start
+
+    add(2, "income_certificate")
+    store._run("UPDATE submissions SET created_at=? WHERE session_id=?", ("2026-12-02 20:00:00", "by-number-2:income_certificate"))
+    add(3, "income_certificate")
+    r = ask()
+    assert r["state"] == "CHOOSE" and "You have 3 applications" in r["speech"] and "2 Income" in r["speech"] and "1 " in r["speech"]
+    assert ask(service="pension")["ref"] == store.ref("by-number-1:pension_new")
+    for said in ("income_certificate", "income certificate", "ఆదాయం సర్టిఫికెట్"):
+        r = ask(service=said)
+        assert r["state"] == "CHOOSE" and "2. 3 December" in r["speech"]  # 20:00 UTC is the next day in India
+    assert ask(service="income_certificate", number=1)["ref"] == store.ref("by-number-3:income_certificate")
+    assert ask(service="income_certificate", number="2")["ref"] == store.ref("by-number-2:income_certificate")
+    assert ask(service="income_certificate", number=9)["state"] == "CHOOSE" and ask(service="ration card")["state"] == "CHOOSE"
+    for lang in ("te", "hi"):
+        assert ask(lang=lang)["state"] == "CHOOSE"
 
 
 def test_form_link_goes_to_whatsapp_at_most_three_times_a_day(client, monkeypatch):
@@ -246,3 +294,23 @@ def test_guidance_says_when_someone_turned_away_can_apply():
     i["answers"] = {answers[0]["key"]: answers[0]["options"][0]["value"], "age": 40}
     assert intents.guidance(i).startswith("Not yet:") and "around 20" in intents.guidance(i)
     assert intents.guidance(i, time.time() + 40 * intents.YEAR).startswith("They can apply now.")
+
+
+def test_filing_on_a_call_ends_by_saying_the_reference(client, monkeypatch):
+    from app.api.session import load_conv
+    from app.services import pdf
+
+    monkeypatch.setattr(pdf, "make_pdf", lambda sid, letter: (pdf.PDF_DIR.mkdir(parents=True, exist_ok=True), (pdf.PDF_DIR / f"{sid}.pdf").write_bytes(b"%PDF-1.4"))[1])
+    answers = {"applicant_name": "రాము", "village": "రామాపురం", "mandal": "శంకర్‌పల్లి", "district": "రంగారెడ్డి",
+               "since_when": "రెండు నెలల నుంచి", "location_detail": "ప్రధాన వీధి", "description": "దీపం వెలగడం లేదు"}
+    tool(client, "start_request", {"call_id": "ref1", "lang": "te-IN", "caller_number": "+91 90000 31313"})
+    r = tool(client, "continue_request", {"call_id": "ref1", "text": "మా వీధిలో వీధి దీపం వెలగడం లేదు"}).json()
+    for _ in range(40):
+        if r["state"] == "DONE":
+            break
+        c = load_conv(cid("ref1"))
+        text = answers.get(c.current_field, "అవును") if c.step == "COLLECT" and c.current_field != "mobile" else ("బాగుంది" if c.step == "REVIEW" else "అవును")
+        r = tool(client, "continue_request", {"call_id": "ref1", "text": text}).json()
+    assert r["state"] == "DONE", r
+    spoken = " ".join(store.ref(f"{cid('ref1')}:{load_conv(cid('ref1')).request_type}").replace("-", ""))
+    assert f"మీ రిఫరెన్స్ నంబరు {spoken}." in r["speech"]
