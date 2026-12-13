@@ -37,6 +37,16 @@ rm Caddyfile.next
 printf 'APP_IMAGE=%s\nAPP_URL=%s\nAPP_HOST=%s\n' "$APP_IMAGE" "$APP_URL" "$APP_HOST" > release.env
 compose=(docker compose --env-file runtime.env --env-file release.env -f compose.yaml)
 
+# Read only whether the four required values exist. Never source or print app.env.
+voice_profile() {
+  export COMPOSE_PROFILES=''
+  if docker run --rm --env-file app.env --entrypoint python "$1" -c \
+    'import os,sys; sys.exit(not all(os.getenv(k, "").strip() for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "GEMINI_API_KEY")))'; then
+    export COMPOSE_PROFILES=livekit
+  fi
+}
+voice_profile "$APP_IMAGE"
+
 if "${compose[@]}" up -d --wait --wait-timeout 300 && "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile; then
   curl --fail --silent --show-error http://127.0.0.1:8741/api/health
   echo
@@ -51,7 +61,8 @@ else
     cp Caddyfile.previous Caddyfile
     # Compose must read the prior image instead of exported values from this deployment.
     unset APP_IMAGE APP_URL APP_HOST
-    "${compose[@]}" up -d --wait --wait-timeout 300
+    voice_profile "$(sed -n 's/^APP_IMAGE=//p' release.env)"
+    "${compose[@]}" up -d --remove-orphans --wait --wait-timeout 300
     "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile
     echo 'Restored the previous app release.'
   fi

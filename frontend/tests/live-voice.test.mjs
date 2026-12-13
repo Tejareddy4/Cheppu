@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 
-const source = readFileSync(new URL('../src/hooks/useLiveVoice.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/hooks/useGeminiVoice.js', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace('export function', 'function');
 
 function voice(getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] })) {
@@ -44,7 +44,7 @@ function voice(getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] })
     btoa: (s) => Buffer.from(s, 'binary').toString('base64'), atob: (s) => Buffer.from(s, 'base64').toString('binary'),
   });
   vm.runInContext(source, context);
-  const hook = context.useLiveVoice({ speech: { current: {} }, onStatus: (x) => statuses.push(x), onLevel() {},
+  const hook = context.useGeminiVoice({ speech: { current: {} }, onStatus: (x) => statuses.push(x), onLevel() {},
     onTool: (call, respond, current) => tools.push({ call, respond, current }), onFallback: () => fallbacks++ });
   return { hook, sockets, nodes, playing, statuses, tools, get fallbacks() { return fallbacks; }, get interrupted() { return interrupted; } };
 }

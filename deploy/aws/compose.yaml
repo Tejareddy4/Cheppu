@@ -43,6 +43,8 @@ services:
       WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:?Missing webhook secret}
       DB_PATH: /data/cheppu.db
       PDF_DIR: /data/letters
+      LIVEKIT_VOICE_ENABLED: 'true'
+      LIVEKIT_VOICE_HEALTH_URL: http://voice-agent:8081/
     ports:
       - '127.0.0.1:8741:8741'
     volumes:
@@ -53,6 +55,27 @@ services:
       timeout: 6s
       retries: 8
       start_period: 90s
+
+  voice-agent:
+    <<: *service
+    profiles: [livekit]
+    image: ${APP_IMAGE:?Set APP_IMAGE to the tested image digest}
+    command: ['python', 'voice_agent.py', 'start']
+    env_file:
+      - path: app.env
+        format: raw
+    environment:
+      LIVEKIT_VOICE_AGENT: cheppu-citizen-voice
+      FORMS_AUTOSCAN: 'false'
+    # The agent connects outbound to LiveKit Cloud; no public port is opened.
+    mem_limit: 1536m
+    stop_grace_period: 40s
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
 
   evolution:
     <<: *service
