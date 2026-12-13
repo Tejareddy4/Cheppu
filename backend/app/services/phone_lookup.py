@@ -57,6 +57,10 @@ _SAY = {
     "which_date": {"te-IN": "{title} కోసం మీకు {n} దరఖాస్తులు ఉన్నాయి, కొత్తది ముందు: {items}. ఏది కావాలి?",
                    "hi-IN": "{title} के आपके {n} आवेदन हैं, नया पहले: {items}। कौन सा चाहिए?",
                    "en-IN": "You have {n} applications for {title}, newest first: {items}. Which one?"},
+    # the number is missing or not proven, so nothing was looked up: a general line, never the reason
+    "need_ref": {"te-IN": "మీ దరఖాస్తు స్థితి ఇప్పుడు నేరుగా చూడలేకపోతున్నాను. మీ సీ హెచ్ రిఫరెన్స్ నంబరు చెప్తారా?",
+                 "hi-IN": "अभी आपके आवेदन की स्थिति सीधे नहीं देख पा रही। क्या आप अपना सी एच रेफरेंस नंबर बताएंगे?",
+                 "en-IN": "I cannot check your status directly right now. Can you tell me your C H reference number?"},
     "no_status": {"te-IN": "ఈ నంబరుతో దరఖాస్తు ఏదీ దొరకలేదు. మీ సీ హెచ్ రిఫరెన్స్ నంబరు చెప్తారా?",
                   "hi-IN": "इस नंबर पर कोई आवेदन नहीं मिला। क्या आप अपना सी एच रेफरेंस नंबर बताएंगे?",
                   "en-IN": "I could not find a request on this number. Can you tell me your C H reference number?"},
@@ -353,7 +357,7 @@ def status(mobile: str, ref: str, lang: str, service: str = "", number: int = 0)
         # number. The tool still needs the agent token, and the reply never reads out personal details.
         hit = next((s for s in store.list_submissions(None, limit=REF_SCAN) if s["ref"] == ref), None)
     if not hit:
-        return {"state": "NOT_FOUND", "speech": say("no_status", lang), "found": False}
+        return {"state": "NOT_FOUND", "speech": say("no_status" if mobile or ref else "need_ref", lang), "found": False}
     title = _title(hit["request_type"], lang)
     st = hit["status"] or "received"
     word = (_STATUS_WORDS.get(st) or {}).get(lang) or (_STATUS_WORDS.get(st) or {}).get("en-IN") or st.replace("_", " ")

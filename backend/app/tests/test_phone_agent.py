@@ -240,6 +240,8 @@ def test_the_form_works_without_the_token_for_a_call_that_start_opened(client):
 
 
 def test_status_by_the_calling_number_asks_which_of_several(client):
+    from app.services import phone_lookup
+
     number = "9000066777"
     start = lambda **kw: client.post("/api/agent/start", json={"user_information": {"phone_number": f"+91{number}"}}, **kw).json()["call_id"]
     trusted, untrusted = start(headers={"X-Agent-Token": "secret"}), start()
@@ -251,6 +253,8 @@ def test_status_by_the_calling_number_asks_which_of_several(client):
     assert ask()["state"] == "ANSWERED" and ask()["ref"] == store.ref("by-number-1:pension_new")  # one: said at once
     assert tool(client, "lookup", {"call_id": trusted, "question": "what is the status of my application", "lang": "en"}, headers={}).json()["state"] == "ANSWERED"
     assert "ref" not in ask(untrusted) and ask(untrusted)["state"] == "NEED_REF"  # anyone can type a number into /start
+    for lang in ("en-IN", "te-IN", "hi-IN"):  # a general line: not "nothing on this number", which was never checked
+        assert ask(untrusted, lang=lang)["speech"] == phone_lookup.say("need_ref", lang)
 
     add(2, "income_certificate")
     store._run("UPDATE submissions SET created_at=? WHERE session_id=?", ("2026-12-02 20:00:00", "by-number-2:income_certificate"))
