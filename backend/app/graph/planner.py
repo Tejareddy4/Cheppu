@@ -9,7 +9,7 @@ from app.config import REQUEST_TYPES, field_def
 from app.graph.classifier import classifier_node, classify_rules
 from app.graph.confirmer import confirmer_node, no_words, yes_words
 from app.graph.drafter import drafter_node
-from app.graph.extractor import extractor_node
+from app.graph.extractor import extractor_node, issue_kind
 from app.graph.question import question_node
 from app.graph.state import CONFIRM_KINDS, Conv, TurnState
 from app.services import eligibility, i18n, store
@@ -563,8 +563,8 @@ def _after_confirm(s: TurnState) -> dict:
             c.extras = {"original": orig}
             _prefill(c)
             if nxt == "water_or_streetlight_complaint":
-                light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి", "बत्ती", "लाइट"))
-                c.extras["issue_kind"] = "light" if light else "water"
+                if kind := issue_kind(orig):
+                    c.extras["issue_kind"] = kind
             advance(c)
             return _ask([i18n.ui(c.lang, "lets_write", title=i18n.rtype(c.lang, nxt)["title"])])
         if c.pending_types and it == "no":

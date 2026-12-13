@@ -167,3 +167,14 @@ def test_whatsapp_settings(admin, monkeypatch):
         assert put({"OFFICE_HELPLINE": "040 1234 5678"}).status_code == 200 and config.EVOLUTION_API_KEY == "super-secret-key"
     finally:
         store.set_setting("office", {})
+
+
+def test_letter_subject_never_calls_a_drain_problem_water_supply():
+    from app.graph.extractor import issue_kind
+
+    assert issue_kind("మా వీధిలో మ్యాన్‌హోల్ పొంగి మురుగు నీరు రోడ్డు మీద పారుతోంది") is None
+    assert issue_kind("Sewage water is flowing on the road") is None
+    assert issue_kind("सड़क पर गड्ढा है") is None
+    assert issue_kind("మా ఊరిలో తాగు నీరు రావడం లేదు") == "water"
+    assert issue_kind("No drinking water for three days") == "water"
+    assert issue_kind("వీధి దీపం వెలగడం లేదు") == "light"
