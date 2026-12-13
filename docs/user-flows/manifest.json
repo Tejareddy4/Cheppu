@@ -1,0 +1,1070 @@
+{
+  "01-welcome": {
+    "id": "01-welcome",
+    "title": "First visit: choose a language",
+    "detail": "Choose one of the eleven languages. The selection is saved in the browser.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/01-welcome.jpg"
+  },
+  "02-page": {
+    "id": "02-page",
+    "title": "Citizen home",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/02-page.jpg"
+  },
+  "03-page": {
+    "id": "03-page",
+    "title": "How it works",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/guide",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/03-page.jpg"
+  },
+  "04-page": {
+    "id": "04-page",
+    "title": "Service catalogue",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/services",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/04-page.jpg"
+  },
+  "05-page": {
+    "id": "05-page",
+    "title": "Service details and evidence",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/services/pension_new",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/05-page.jpg"
+  },
+  "06-page": {
+    "id": "06-page",
+    "title": "Meetings and agenda",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/meetings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/06-page.jpg"
+  },
+  "07-page": {
+    "id": "07-page",
+    "title": "Notices and orders",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/notices",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/07-page.jpg"
+  },
+  "08-page": {
+    "id": "08-page",
+    "title": "Published forms",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/forms",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/08-page.jpg"
+  },
+  "09-page": {
+    "id": "09-page",
+    "title": "Call and support",
+    "detail": "Page loaded through the real local API. DEMO content is synthetic; built-in service rules still require office review.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/contact",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/09-page.jpg"
+  },
+  "10-callback-ready": {
+    "id": "10-callback-ready",
+    "title": "Request a callback",
+    "detail": "Enter a number, describe the issue and give consent. The form does not promise a callback time.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/contact",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/10-callback-ready.jpg"
+  },
+  "11-callback-receipt": {
+    "id": "11-callback-receipt",
+    "title": "Callback request received",
+    "detail": "A CB reference is returned and a real record is saved in the local staff queue. No phone call is placed.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/contact",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/11-callback-receipt.jpg"
+  },
+  "12-eligibility": {
+    "id": "12-eligibility",
+    "title": "Eligibility: choose the pension type",
+    "detail": "The type determines which age and supporting rules apply. Not sure keeps uncertainty for the office.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/services/pension_new",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/12-eligibility.jpg"
+  },
+  "13-not-eligible": {
+    "id": "13-not-eligible",
+    "title": "Eligibility: negative result and alternatives",
+    "detail": "A low age for the selected pension type is explained. The citizen can check again or apply anyway; the office makes the decision.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/services/pension_new",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/13-not-eligible.jpg"
+  },
+  "14-chat-answer": {
+    "id": "14-chat-answer",
+    "title": "Citizen chat: published-record answer",
+    "detail": "With model services disabled, the real fallback uses configured service records. The recording disclosure and deletion action are visible.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/14-chat-answer.jpg"
+  },
+  "15-chat-unknown": {
+    "id": "15-chat-unknown",
+    "title": "Citizen chat: unsupported question",
+    "detail": "The knowledge flow declines a question it cannot support. It does not turn the conversation into new knowledge automatically.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/15-chat-unknown.jpg"
+  },
+  "16-chat-delete": {
+    "id": "16-chat-delete",
+    "title": "Delete the saved conversation",
+    "detail": "The visible chat clears after the real deletion endpoint succeeds.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/16-chat-delete.jpg"
+  },
+  "17-not-found": {
+    "id": "17-not-found",
+    "title": "Unknown route recovery",
+    "detail": "The citizen receives a usable not-found page with navigation back to the site.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/missing-walkthrough-page",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/17-not-found.jpg"
+  },
+  "18-mobile-home": {
+    "id": "18-mobile-home",
+    "title": "Mobile citizen home",
+    "detail": "390 px viewport. No horizontal overflow was observed.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/18-mobile-home.jpg"
+  },
+  "19-mobile-telugu": {
+    "id": "19-mobile-telugu",
+    "title": "Mobile Telugu interface",
+    "detail": "The language selector changes the public interface. Speech recognition quality is not established by this screenshot.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/19-mobile-telugu.jpg"
+  },
+  "20-kiosk-language": {
+    "id": "20-kiosk-language",
+    "title": "Guided application: language",
+    "detail": "The kiosk opens with eleven language choices and a route back home.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/20-kiosk-language.jpg"
+  },
+  "21-kiosk-confirm": {
+    "id": "21-kiosk-confirm",
+    "title": "Confirm the requested service",
+    "detail": "The citizen's problem is classified and read back before collecting personal details.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/21-kiosk-confirm.jpg"
+  },
+  "22-kiosk-collect": {
+    "id": "22-kiosk-collect",
+    "title": "Guided application: collect",
+    "detail": "Real workflow response. Typed answers exercise the same application state transitions without a physical microphone.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/22-kiosk-collect.jpg"
+  },
+  "22-kiosk-confirm_value": {
+    "id": "22-kiosk-confirm_value",
+    "title": "Guided application: confirm value",
+    "detail": "Real workflow response. Typed answers exercise the same application state transitions without a physical microphone.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/22-kiosk-confirm_value.jpg"
+  },
+  "23-kiosk-summary": {
+    "id": "23-kiosk-summary",
+    "title": "Review collected details",
+    "detail": "The summary offers individual corrections before the letter is generated. Complaint flows do not require an ID-photo check.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/23-kiosk-summary.jpg"
+  },
+  "24-kiosk-letter-review": {
+    "id": "24-kiosk-letter-review",
+    "title": "Review the draft letter",
+    "detail": "The local mock drafting path creates a letter for review. This validates workflow, not live model writing quality.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/24-kiosk-letter-review.jpg"
+  },
+  "25-kiosk-done": {
+    "id": "25-kiosk-done",
+    "title": "Letter ready and next actions",
+    "detail": "The completed application offers PDF, checklist and deletion controls. A locally generated application is not proof of government acceptance.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/25-kiosk-done.jpg"
+  },
+  "26-form-ready": {
+    "id": "26-form-ready",
+    "title": "Fill a published form",
+    "detail": "Open the synthetic published form and enter answers. The form is explicitly marked DEMO.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/forms/demo-form",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/26-form-ready.jpg"
+  },
+  "27-form-download": {
+    "id": "27-form-download",
+    "title": "Filled form and reference",
+    "detail": "The actual local API generated a PDF and tracking reference. The downloaded PDF was checked for a PDF signature.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/forms/demo-form",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/27-form-download.jpg"
+  },
+  "28-track-limited": {
+    "id": "28-track-limited",
+    "title": "Track with a mobile number",
+    "detail": "The mobile-only view shows dates and status; request details remain hidden without the reference.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/track",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/28-track-limited.jpg"
+  },
+  "29-track-not-found": {
+    "id": "29-track-not-found",
+    "title": "Track: unmatched reference",
+    "detail": "An incorrect reference returns a recoverable error without revealing another citizen's request.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/track",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/29-track-not-found.jpg"
+  },
+  "30-admin-overview": {
+    "id": "30-admin-overview",
+    "title": "Staff: Overview",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/overview",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/30-admin-overview.jpg"
+  },
+  "31-admin-desk": {
+    "id": "31-admin-desk",
+    "title": "Staff: Front desk",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/desk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/31-admin-desk.jpg"
+  },
+  "32-admin-submissions": {
+    "id": "32-admin-submissions",
+    "title": "Staff: Grievances",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/submissions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/32-admin-submissions.jpg"
+  },
+  "33-admin-citizens": {
+    "id": "33-admin-citizens",
+    "title": "Staff: Citizens",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/citizens",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/33-admin-citizens.jpg"
+  },
+  "34-admin-services": {
+    "id": "34-admin-services",
+    "title": "Staff: Services",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/services",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/34-admin-services.jpg"
+  },
+  "35-admin-forms": {
+    "id": "35-admin-forms",
+    "title": "Staff: Forms",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/forms",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/35-admin-forms.jpg"
+  },
+  "36-admin-notices": {
+    "id": "36-admin-notices",
+    "title": "Staff: Notices and orders",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/notices",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/36-admin-notices.jpg"
+  },
+  "37-admin-meetings": {
+    "id": "37-admin-meetings",
+    "title": "Staff: Meetings",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/meetings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/37-admin-meetings.jpg"
+  },
+  "38-admin-knowledge": {
+    "id": "38-admin-knowledge",
+    "title": "Staff: Knowledge base",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/knowledge",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/38-admin-knowledge.jpg"
+  },
+  "39-admin-whatsapp": {
+    "id": "39-admin-whatsapp",
+    "title": "Staff: WhatsApp",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/39-admin-whatsapp.jpg"
+  },
+  "40-admin-calls": {
+    "id": "40-admin-calls",
+    "title": "Staff: Calls",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/calls",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/40-admin-calls.jpg"
+  },
+  "41-admin-quality": {
+    "id": "41-admin-quality",
+    "title": "Staff: Conversation quality",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/41-admin-quality.jpg"
+  },
+  "42-admin-campaigns": {
+    "id": "42-admin-campaigns",
+    "title": "Staff: Campaigns",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/campaigns",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/42-admin-campaigns.jpg"
+  },
+  "43-admin-ai": {
+    "id": "43-admin-ai",
+    "title": "Staff: AI models",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/ai",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/43-admin-ai.jpg"
+  },
+  "44-admin-settings": {
+    "id": "44-admin-settings",
+    "title": "Staff: Settings",
+    "detail": "Real local API with a local-only test identity. Empty or unavailable provider states are intentional; this is not live Neon sign-in.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/settings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/44-admin-settings.jpg"
+  },
+  "45-admin-mobile": {
+    "id": "45-admin-mobile",
+    "title": "Staff review on mobile",
+    "detail": "The staff quality page at a narrow viewport. Detailed review and evaluation flows are captured separately.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/45-admin-mobile.jpg"
+  },
+  "46-desk-token": {
+    "id": "46-desk-token",
+    "title": "Front desk: issue a token",
+    "detail": "Staff creates a walk-in through the real API. A token is placed in the local waiting queue.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/desk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/46-desk-token.jpg"
+  },
+  "47-desk-called": {
+    "id": "47-desk-called",
+    "title": "Front desk: call the next token",
+    "detail": "The queue advances to the next citizen. This is an office queue action, not an outbound telephone call.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/desk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/47-desk-called.jpg"
+  },
+  "48-desk-served": {
+    "id": "48-desk-served",
+    "title": "Front desk: mark served",
+    "detail": "The current token leaves the serving position after the update succeeds.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/desk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/48-desk-served.jpg"
+  },
+  "50-quality-unreviewed": {
+    "id": "50-quality-unreviewed",
+    "title": "Quality: unreviewed conversation",
+    "detail": "Answered does not mean correct. Human-reviewed correctness has its own denominator.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/50-quality-unreviewed.jpg"
+  },
+  "51-quality-evidence": {
+    "id": "51-quality-evidence",
+    "title": "Quality: investigate a missing answer",
+    "detail": "Inspect the returned answer, retrieved excerpts, model timings and source leads before reviewing.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/51-quality-evidence.jpg"
+  },
+  "52-quality-review": {
+    "id": "52-quality-review",
+    "title": "Quality: evidence-backed correction",
+    "detail": "Add an official source link and verified excerpt. Saving a review does not publish knowledge.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/52-quality-review.jpg"
+  },
+  "53-quality-case": {
+    "id": "53-quality-case",
+    "title": "Quality: approve a regression case",
+    "detail": "After verifying a turn, specify the expected facts to test future answers.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/53-quality-case.jpg"
+  },
+  "54-quality-evaluation": {
+    "id": "54-quality-evaluation",
+    "title": "Quality: evaluation result",
+    "detail": "Illustrative fixture result only: this 1/1 display is not a new live benchmark. The separately recorded live benchmark used 40 cases.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/54-quality-evaluation.jpg"
+  },
+  "55-quality-mobile": {
+    "id": "55-quality-mobile",
+    "title": "Quality: mobile evaluation",
+    "detail": "The existing browser test asserts no horizontal overflow at 390 px.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/55-quality-mobile.jpg"
+  },
+  "56-mobile-followup": {
+    "id": "56-mobile-followup",
+    "title": "Mobile chat: follow-up context",
+    "detail": "The browser test verifies the same conversation ID and prior-turn history reach the API.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/56-mobile-followup.jpg"
+  },
+  "57-mobile-delete": {
+    "id": "57-mobile-delete",
+    "title": "Mobile chat: deletion confirmation",
+    "detail": "The browser test verifies deletion targets the current conversation and clears the visible chat.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/57-mobile-delete.jpg"
+  },
+  "58-quality-persisted": {
+    "id": "58-quality-persisted",
+    "title": "Save a researched review locally",
+    "detail": "The correction and synthetic evidence were persisted by the real API. Review data is not automatically published into the knowledge base.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/58-quality-persisted.jpg"
+  },
+  "59-quality-local-case": {
+    "id": "59-quality-local-case",
+    "title": "Create a regression case",
+    "detail": "The reviewed question appears in the real local case list. Running a live model evaluation requires configured providers; no live score is claimed here.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/quality",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/59-quality-local-case.jpg"
+  },
+  "60-whatsapp-connect": {
+    "id": "60-whatsapp-connect",
+    "title": "WhatsApp: connection setup",
+    "detail": "Linking requires the office's authorized WhatsApp account; this run uses fixtures.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1280,
+      "height": 1000
+    },
+    "image": "screenshots/60-whatsapp-connect.jpg"
+  },
+  "61-whatsapp-connect-error": {
+    "id": "61-whatsapp-connect-error",
+    "title": "WhatsApp: provider unavailable",
+    "detail": "The UI exposes the failure and retains a recovery action. No real QR code was used.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1280,
+      "height": 1000
+    },
+    "image": "screenshots/61-whatsapp-connect-error.jpg"
+  },
+  "62-whatsapp-inbox": {
+    "id": "62-whatsapp-inbox",
+    "title": "WhatsApp: select a citizen",
+    "detail": "Search and open one conversation. Tests also check that late results cannot show a different citizen's messages.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1280,
+      "height": 1000
+    },
+    "image": "screenshots/62-whatsapp-inbox.jpg"
+  },
+  "63-whatsapp-template": {
+    "id": "63-whatsapp-template",
+    "title": "WhatsApp: template preview",
+    "detail": "Insert a language-specific template, edit the text and inspect its formatting before sending.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1280,
+      "height": 1000
+    },
+    "image": "screenshots/63-whatsapp-template.jpg"
+  },
+  "64-whatsapp-team": {
+    "id": "64-whatsapp-team",
+    "title": "WhatsApp: team takeover",
+    "detail": "The simulated reply appears in history and the UI offers Resume assistant. No real message was sent.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1280,
+      "height": 1000
+    },
+    "image": "screenshots/64-whatsapp-team.jpg"
+  },
+  "65-whatsapp-retry": {
+    "id": "65-whatsapp-retry",
+    "title": "WhatsApp: uncertain send outcome",
+    "detail": "A failed/uncertain send preserves the draft and offers a status check to avoid duplicate messages.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 1280,
+      "height": 1000
+    },
+    "image": "screenshots/65-whatsapp-retry.jpg"
+  },
+  "66-whatsapp-mobile": {
+    "id": "66-whatsapp-mobile",
+    "title": "WhatsApp: mobile conversation",
+    "detail": "The mobile layout keeps the conversation readable and allows returning to the citizen list.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/66-whatsapp-mobile.jpg"
+  },
+  "67-whatsapp-deleted": {
+    "id": "67-whatsapp-deleted",
+    "title": "WhatsApp: deleted conversation",
+    "detail": "Stale messages disappear and reply controls are disabled when the conversation no longer exists.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/admin/whatsapp",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/67-whatsapp-deleted.jpg"
+  },
+  "70-public-load-error": {
+    "id": "70-public-load-error",
+    "title": "Public page: load failure",
+    "detail": "A failed API call is shown as an error, not as an empty list; Try again recovers the page.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/meetings",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/70-public-load-error.jpg"
+  },
+  "71-meeting-agenda": {
+    "id": "71-meeting-agenda",
+    "title": "Meeting agenda and invitation",
+    "detail": "The existing test checks agenda expansion and the generated WhatsApp invitation URL; it does not send the invitation.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/meetings",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "image": "screenshots/71-meeting-agenda.jpg"
+  },
+  "72-public-empty": {
+    "id": "72-public-empty",
+    "title": "Public page: genuine empty state",
+    "detail": "An empty successful response is distinguished from a loading failure.",
+    "mode": "Built frontend with intercepted synthetic API/provider responses; no external delivery",
+    "url": "/meetings",
+    "viewport": {
+      "width": 390,
+      "height": 900
+    },
+    "image": "screenshots/72-public-empty.jpg"
+  },
+  "73-notice-published": {
+    "id": "73-notice-published",
+    "title": "Publish a notice",
+    "detail": "The staff form saves an explicitly synthetic notice to the disposable database.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/notices",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/73-notice-published.jpg"
+  },
+  "74-notice-public": {
+    "id": "74-notice-public",
+    "title": "Citizen sees the published notice",
+    "detail": "The same notice appears through the real public endpoint after staff publication.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/notices",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/74-notice-public.jpg"
+  },
+  "75-notice-edited": {
+    "id": "75-notice-edited",
+    "title": "Edit a published notice",
+    "detail": "An existing notice is updated through the staff interface.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/notices",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/75-notice-edited.jpg"
+  },
+  "76-notice-remove": {
+    "id": "76-notice-remove",
+    "title": "Confirm notice removal",
+    "detail": "Removal requires a confirmation. This walkthrough removes only its own disposable DEMO notice.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/notices",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/76-notice-remove.jpg"
+  },
+  "77-meeting-created": {
+    "id": "77-meeting-created",
+    "title": "Create a meeting and agenda",
+    "detail": "Meeting storage succeeds locally; vector indexing is unavailable without Neon and a model key.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/meetings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/77-meeting-created.jpg"
+  },
+  "78-meeting-public": {
+    "id": "78-meeting-public",
+    "title": "Public meeting listing",
+    "detail": "The newly created meeting is visible to citizens. No invitations were sent.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/meetings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/78-meeting-public.jpg"
+  },
+  "79-case-handling": {
+    "id": "79-case-handling",
+    "title": "Assign a case and record acknowledgement",
+    "detail": "A synthetic officer and acknowledgement are saved in case history. The office-only note remains separate from the citizen note.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/submissions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/79-case-handling.jpg"
+  },
+  "80-case-closed": {
+    "id": "80-case-closed",
+    "title": "Record the office decision",
+    "detail": "Closure requires a citizen-facing note. Provider credentials are disabled, so no WhatsApp notification is delivered.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/submissions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/80-case-closed.jpg"
+  },
+  "81-track-office-answer": {
+    "id": "81-track-office-answer",
+    "title": "Citizen checks the office response",
+    "detail": "The full reference and mobile reveal status and acknowledgement. Office closure is kept separate from the citizen's assessment.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/track?ref=CH-3758B6",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/81-track-office-answer.jpg"
+  },
+  "82-track-not-fixed": {
+    "id": "82-track-not-fixed",
+    "title": "Citizen reports the problem remains",
+    "detail": "The real tracking endpoint records the citizen's negative confirmation so staff can follow up.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/track?ref=CH-3758B6",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/82-track-not-fixed.jpg"
+  },
+  "83-campaign-draft": {
+    "id": "83-campaign-draft",
+    "title": "Create a campaign draft",
+    "detail": "A draft is saved without recipients. Start is not invoked and no telephone calls are placed.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/admin/campaigns",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/83-campaign-draft.jpg"
+  },
+  "84-microphone-denied": {
+    "id": "84-microphone-denied",
+    "title": "Microphone blocked: typing remains available",
+    "detail": "A simulated permission denial shows recovery guidance and leaves the text box enabled.",
+    "mode": "Local frontend; simulated permission/provider failures and synthetic records; no external delivery",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "image": "screenshots/84-microphone-denied.jpg"
+  },
+  "85-chat-retry": {
+    "id": "85-chat-retry",
+    "title": "Chat request fails without losing the question",
+    "detail": "An injected API failure preserves the typed question. The same test covers cancelling an in-flight reply.",
+    "mode": "Local frontend; simulated permission/provider failures and synthetic records; no external delivery",
+    "url": "/",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "image": "screenshots/85-chat-retry.jpg"
+  },
+  "86-large-text-telugu": {
+    "id": "86-large-text-telugu",
+    "title": "Telugu chat with larger text and contrast",
+    "detail": "The browser test checks narrow-screen fit, keyboard focus, Escape, contrast, larger text and late microphone cancellation.",
+    "mode": "Local frontend; simulated permission/provider failures and synthetic records; no external delivery",
+    "url": "/",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "image": "screenshots/86-large-text-telugu.jpg"
+  },
+  "87-callback-retry": {
+    "id": "87-callback-retry",
+    "title": "Callback retry keeps the request identity",
+    "detail": "A simulated outage preserves the entered data and reuses the request ID. The retry then receives a real local receipt.",
+    "mode": "Local frontend; simulated permission/provider failures and synthetic records; no external delivery",
+    "url": "/contact#callback",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/87-callback-retry.jpg"
+  },
+  "88-callback-resolved": {
+    "id": "88-callback-resolved",
+    "title": "Staff resolves a callback request",
+    "detail": "The existing test verifies the staff update and saved note with intercepted private API responses. Telephone links are checked but never opened.",
+    "mode": "Local frontend; simulated permission/provider failures and synthetic records; no external delivery",
+    "url": "/admin/calls",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/88-callback-resolved.jpg"
+  },
+  "89-id-gate": {
+    "id": "89-id-gate",
+    "title": "Optional ID check during an application",
+    "detail": "A real local pension conversation opens the ID gate after confirming the person's name. Eligibility remains unknown with model providers disabled.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/89-id-gate.jpg"
+  },
+  "90-id-later": {
+    "id": "90-id-later",
+    "title": "Continue without an ID photo",
+    "detail": "The real skip endpoint records skipped verification and returns to the conversation. No ID photo or live OCR was used.",
+    "mode": "Real local frontend + API; synthetic data; external services disabled",
+    "url": "/kiosk",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/90-id-later.jpg"
+  },
+  "91-staff-sign-in": {
+    "id": "91-staff-sign-in",
+    "title": "Staff sign-in entry",
+    "detail": "The local API rejects anonymous staff requests with HTTP 401. The signed-out auth response is simulated; real Neon sign-in and sign-out need staging validation.",
+    "mode": "Local protected API; simulated signed-out authentication response",
+    "url": "/admin",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "image": "screenshots/91-staff-sign-in.jpg"
+  }
+}
