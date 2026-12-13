@@ -115,7 +115,7 @@ export async function speak(text, lang, rate = 1) {
   }
 }
 
-export function SpeakButton({ text, lang, label, rate = 1 }) {
+export function SpeakButton({ text, lang, label, rate = 1, disabled = false }) {
   const [on, setOn] = useState(false);
   const live = useRef(true);
   const mine = useRef(false); // leaving silences only what this button started, not the next question being read
@@ -127,7 +127,7 @@ export function SpeakButton({ text, lang, label, rate = 1 }) {
     mine.current = false;
     if (live.current) setOn(false);
   };
-  return <button type="button" className={`vo${on ? ' is-on' : ''}`} aria-pressed={on} onClick={tap}><Icon name="speaker" size={20} /><span>{label}</span></button>;
+  return <button type="button" className={`vo${on ? ' is-on' : ''}`} aria-pressed={on} disabled={disabled} onClick={tap}><Icon name="speaker" size={20} /><span>{label}</span></button>;
 }
 
 // ---- listening ----------------------------------------------------------------
@@ -154,8 +154,11 @@ export function useMic(lang, onError) {
     r.lang = bcp(lang);
     let text = '', err = null;
     r.onresult = (e) => { text = e.results[0][0].transcript; };
-    r.onerror = (e) => { if (/not-allowed/.test(e.error)) err = Object.assign(new Error(), { name: 'NotAllowedError' }); };
-    r.onend = () => { sr.current = null; err ? reject(err) : resolve(text.trim()); };
+    r.onerror = (e) => {
+      if (/not-allowed/.test(e.error)) err = Object.assign(new Error(), { name: 'NotAllowedError' });
+      else if (!['no-speech', 'aborted'].includes(e.error)) err = new Error(t('Voice recognition is unavailable. Tap the microphone to try browser speech, or type your answer.', 'మాటలను గుర్తించడం అందుబాటులో లేదు. బ్రౌజర్‌లో ప్రయత్నించడానికి మైక్ నొక్కండి లేదా సమాధానం టైప్ చేయండి.'));
+    };
+    r.onend = () => { if (sr.current === r) sr.current = null; err ? reject(err) : resolve(text.trim()); };
     r.start();
   });
 
@@ -202,7 +205,12 @@ export function useMic(lang, onError) {
     if (starting.current) { attempt.current++; starting.current = false; setState('idle'); }
     rec.stop(); sr.current?.stop();
   };
-  return { state, listen, stop };
+  const cancel = () => {
+    attempt.current++; starting.current = false; upload.current?.abort();
+    rec.cancel(); sr.current?.abort(); sr.current = null;
+    if (alive.current) setState('idle');
+  };
+  return { state, listen, stop, cancel };
 }
 
 export function MicButton({ lang, question, number, onText, label, disabled = false, onStateChange, onError }) {
