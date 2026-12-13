@@ -214,7 +214,7 @@ def _draft(service: str, lang: str) -> str:
     cid = campaigns.create(f"Can apply now: {title}", f"Tell them they can now apply for {title}. They asked before and could not, and that has changed. "
                            "Say what changed, what to bring and which details are still needed, and ask if they want to apply.", lang, "automatic", source)
     details = {"about": eligibility.about(service, "en-IN"), "where": _bare(t["office"]), "bring": ", ".join(map(_bare, t["documents"]))}
-    campaigns.save_faq(cid, details, campaigns.draft_faq(details))
+    campaigns.save_faq(cid, details, campaigns.draft_faq(details) + campaigns.related_faq(title, service))
     return cid
 
 

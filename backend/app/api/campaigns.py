@@ -44,8 +44,8 @@ def list_campaigns(_: dict = Depends(auth.require_admin)):
 def create_campaign(body: CampaignIn, user: dict = Depends(auth.require_admin)):
     if not body.name.strip() or not body.purpose.strip():
         raise HTTPException(400, "name and message are required")
-    if body.lang not in i18n.LANGS:
-        raise HTTPException(400, "unknown language")
+    if body.lang not in campaigns.CALL_LANGS:
+        raise HTTPException(400, "Calls are made in Telugu, Hindi or English")
     cid = campaigns.create(body.name, body.purpose, body.lang, user.get("email"))
     res = _add(cid, body)
     if any(v.strip() for v in body.details.values()):
@@ -110,8 +110,8 @@ class FaqIn(BaseModel):
 @router.post("/admin/campaigns/{cid}/faq/draft")
 def draft_faq(cid: str, body: FaqIn, _: dict = Depends(auth.require_admin)):
     """Questions and answers drafted from the event details; nothing is saved until PUT .../faq."""
-    _get(cid)
-    return {"faq": campaigns.draft_faq(body.details)}
+    c = _get(cid)
+    return {"faq": campaigns.draft_faq(body.details) + campaigns.related_faq(f"{c['name']}. {c['purpose']}")}
 
 
 @router.post("/admin/campaigns/{cid}/faq/from-document")
