@@ -4,7 +4,7 @@ asked() keeps the services a person only asked about, on a call, WhatsApp or the
 note() runs after every turn and keeps one row per form a person started: the service, their eligibility answers, the limits they were
 checked against, why they could not apply, and the mobile and name once confirmed. sweep() re-checks the people who were turned away.
 When the rule, the list of documents or the person's age has changed in their favour, they are put together in one draft campaign per
-service and language. An admin looks at it and starts it: nothing here places a call.
+service and language. An admin looks at it and starts it: nothing here places a call or sends a WhatsApp message.
 """
 import logging
 import threading
@@ -124,7 +124,7 @@ def _known(mobile: str, name: str | None) -> set[str]:
 
 
 def candidates(now: float | None = None) -> list[dict]:
-    """People turned away before who could apply today: {table, key, mobile, name, lang, service, text}."""
+    """People turned away before who could apply today: {table, key, mobile, name, lang, service, text, whatsapp}."""
     now = now or time.time()
     subs = {s["id"]: {**s, "service": eligibility.service_of(s["request_type"]), "at": profiles._epoch(s["created_at"]),
                       "name": str(s["fields"].get("applicant_name") or "").strip()} for s in store.list_submissions(limit=1_000_000)}
@@ -148,7 +148,8 @@ def candidates(now: float | None = None) -> list[dict]:
             known = _known(i["mobile"], i["name"])
             missing += [f["label_en"] for f in config.REQUEST_TYPES.get(i["request_type"], {}).get("fields", []) if f["key"] in i["missing"] and f["key"] not in known]
         out.append({"table": "intents", "key": i["id"], "mobile": i["mobile"], "name": i["name"] or "", "lang": i["lang"], "service": service,
-                    "text": _text(service, i["at"], i["reason"], missing)})
+                    "text": _text(service, i["at"], i["reason"], missing, eligibility.loosened(service, i["answers"], i["limits"], "en-IN")),
+                    "whatsapp": _whatsapp(service, i["name"], _lang(i["lang"]), eligibility.loosened(service, i["answers"], i["limits"], _lang(i["lang"])))})
 
     dropped: dict[str, set] = {}
     for s in subs.values():
@@ -159,13 +160,36 @@ def candidates(now: float | None = None) -> list[dict]:
         if not {_bare(d) for d in s["missing_docs"]} <= dropped[s["service"]] or applied_since(s["mobile"], s["name"], s["service"], s["at"]):
             continue
         out.append({"table": "submissions", "key": s["id"], "mobile": s["mobile"], "name": s["name"], "lang": s["lang"], "service": s["service"],
-                    "text": _text(s["service"], s["at"], f"These documents were missing: {', '.join(s['missing_docs'])}. They are no longer needed.", [])})
+                    "text": _text(s["service"], s["at"], f"These documents were missing: {', '.join(s['missing_docs'])}. They are no longer needed.", []),
+                    "whatsapp": _whatsapp(s["service"], s["name"], _lang(s["lang"]))})
     return out
 
 
-def _text(service: str, at: float, reason: str, missing: list[str]) -> str:
+def _lang(lang: str | None) -> str:
+    return lang if lang in i18n.LANGS else i18n.DEFAULT
+
+
+def _whatsapp(service: str, name: str | None, lang: str, change: tuple[str, str] | None = None) -> str:
+    """The same news as a WhatsApp message in the person's language: what changed, the documents, where to apply."""
+    title = profiles._title(lang, service)
+    out = [f"*{name}*"] if name else []
+    out.append(i18n.ui(lang, "can_apply_rule", title=title, rule=change[0], old=change[1]) if change else i18n.ui(lang, "can_apply_now", title=title))
+    if docs := profiles.documents(lang, service):
+        out.append(i18n.ui(lang, "can_apply_docs") + "\n" + "\n".join(f"- {_bare(d)}" for d in docs))
+    if config.APP_URL:
+        out.append(i18n.ui(lang, "can_apply_portal", link=config.APP_URL))
+    out.append(i18n.ui(lang, "can_apply_office", office=_bare(i18n.rtype(lang, service)["office"])))
+    return "\n\n".join(out)
+
+
+def _text(service: str, at: float, reason: str, missing: list[str], change: tuple[str, str] | None = None) -> str:
     day = time.strftime("%d %B %Y", time.localtime(at))
-    out = f"On {day} they asked about {profiles._title('en-IN', service)} and could not go ahead. Reason then: {reason} They can apply now."
+    out = f"On {day} they asked about {profiles._title('en-IN', service)} and could not go ahead. Reason then: {reason}"
+    if change:
+        out += f" The government has changed this rule. Now: {change[0]} Earlier the limit was {change[1]}."
+    out += " They can apply now."
+    if config.APP_URL:
+        out += f" Ask them to submit the application on the Cheppu portal, {config.APP_URL}."
     if missing:
         out += f" Details we still need from them: {', '.join(dict.fromkeys(missing))}."
     if docs := profiles.documents("en-IN", service):
@@ -195,9 +219,8 @@ def sweep(now: float | None = None) -> dict[str, int]:
         for p in candidates(now):
             if campaigns.is_optout(p["mobile"]):
                 continue
-            lang = p["lang"] if p["lang"] in i18n.LANGS else i18n.DEFAULT
-            cid = _draft(p["service"], lang)
-            campaigns.add_people(cid, [(p["name"], p["mobile"], p["text"])])
+            cid = _draft(p["service"], _lang(p["lang"]))
+            campaigns.add_people(cid, [(p["name"], p["mobile"], p["text"], p["whatsapp"])])
             store.mark_campaigned(p["table"], p["key"], cid)
             added[cid] = added.get(cid, 0) + 1
     if added:

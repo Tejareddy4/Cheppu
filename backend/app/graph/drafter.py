@@ -84,6 +84,14 @@ def _digits(s: str) -> set[str]:
     return set(re.findall(r"\d+", s))
 
 
+_DISTRICT = re.compile(r"(?<![\u0c00-\u0c7f])జిలా(?=లో|కు|కి|ల|[^\u0c00-\u0c7f]|$)")  # not the name జిలానీ
+
+
+def _spell(s: str) -> str:
+    """A slip seen in a Telugu letter: "district" is జిల్లా."""
+    return _DISTRICT.sub("జిల్లా", s)
+
+
 def draft_llm(c: Conv) -> Letter:
     lang = c.letter_lang or c.lang
     tmpl = draft_template(c)
@@ -112,7 +120,7 @@ def draft_llm(c: Conv) -> Letter:
         raise ValueError("draft introduced numbers not in the confirmed facts")
     if len(d.from_lines) != 3 or not d.signer.strip():
         raise ValueError("draft missing sender lines")
-    return tmpl.model_copy(update={"subject": d.subject, "body": d.body, "readback": d.readback, "from_lines": d.from_lines, "signer": d.signer})
+    return tmpl.model_copy(update={"subject": _spell(d.subject), "body": _spell(d.body), "readback": _spell(d.readback), "from_lines": [_spell(x) for x in d.from_lines], "signer": d.signer})
 
 
 def draft(c: Conv) -> Letter:

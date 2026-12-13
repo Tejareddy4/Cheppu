@@ -6,7 +6,7 @@ from cryptography.fernet import Fernet
 
 from app import config
 from app.main import app
-from app.services import auth, eligibility, intents, profiles, seal, store
+from app.services import auth, campaigns, eligibility, evolution, intents, profiles, seal, store
 
 
 @pytest.fixture
@@ -57,6 +57,74 @@ def test_a_lower_age_limit_makes_one_draft_campaign_once(admin, say_fn):
     text = c["calls"][0]["followup"]
     assert "Lakshmi:" in text and "Ramulu:" in text and "57" in text and "Village" in text and "Income within the limit" in text
     assert intents.sweep() == {}  # nobody is put in twice
+
+
+def test_the_changed_rule_is_told_on_the_call_and_on_whatsapp_once(admin, say_fn, monkeypatch):
+    sent, up = [], ["close"]
+    monkeypatch.setattr(config, "APP_URL", "https://portal.test")
+    monkeypatch.setattr(config, "VOICE_CALL_TO_OVERRIDE", "")
+    monkeypatch.setattr(evolution, "enabled", lambda: True)
+    monkeypatch.setattr(evolution, "state", lambda: up[0])
+    monkeypatch.setattr(evolution, "send_text", lambda number, text: sent.append((number, text)))
+    monkeypatch.setattr(campaigns, "place_call", lambda call, camp: "att")
+    monkeypatch.setattr(campaigns, "in_window", lambda now: True)
+    for mobile, name in (("9200000010", "Lakshmi"), ("9200000010", "Ramulu"), ("9200000011", "Sita"), ("9200000012", "Gita")):
+        turned_away(admin, say_fn, mobile, name)
+    store._run("UPDATE intents SET lang='te-IN' WHERE mobile='9200000012'")
+    eligibility.set_limits("pension_new", {"age_old_age": 50})
+    drafts = {c["lang"]: c for c in (admin.get(f"/api/admin/campaigns/{cid}").json() for cid in intents.sweep())}
+    call = next(c for c in drafts["en-IN"]["calls"] if "Lakshmi" in c["followup"])
+    for text in (call["followup"], call["whatsapp_text"]):
+        assert "government has changed" in text and "at least 50 years" in text and "Earlier the limit was 57" in text
+        assert "https://portal.test" in text and "Copy of Aadhaar card" in text
+    assert call["whatsapp"] == "queued" and "*Lakshmi*" in call["whatsapp_text"] and "*Ramulu*" in call["whatsapp_text"]
+    telugu = drafts["te-IN"]["calls"][0]["whatsapp_text"]
+    assert "ప్రభుత్వం" in telugu and "50" in telugu and "57" in telugu and "government" not in telugu
+
+    campaigns.tick()
+    assert not sent  # a draft sends nothing
+    cid = drafts["en-IN"]["id"]
+    admin.post(f"/api/admin/campaigns/{cid}/start")
+    campaigns.tick()
+    assert not sent  # the line is not linked: the message waits
+    up[0] = "open"
+    campaigns.add_optout("9200000011")
+    store._run("UPDATE campaign_calls SET status='completed' WHERE campaign_id=?", (cid,))  # only the message is left
+    admin.post(f"/api/admin/campaigns/{cid}/pause")
+    assert admin.post(f"/api/admin/campaigns/{cid}/start").status_code == 200
+    monkeypatch.setattr(config, "VOICE_CALL_TO_OVERRIDE", "7000000000")  # test mode: never the citizen
+    for _ in range(4):
+        campaigns.tick()
+    assert [n for n, _ in sent] == ["+917000000000"] and sent[0][1].startswith("*Cheppu*")
+    assert [c["whatsapp"] for c in admin.get(f"/api/admin/campaigns/{cid}").json()["calls"]] == ["opted_out", "sent"]
+
+
+def test_a_failed_whatsapp_message_is_not_sent_again(admin, monkeypatch):
+    tries = []
+
+    def boom(number, text):
+        tries.append(number)
+        raise TimeoutError
+
+    monkeypatch.setattr(evolution, "enabled", lambda: True)
+    monkeypatch.setattr(evolution, "state", lambda: "open")
+    monkeypatch.setattr(evolution, "send_text", boom)
+    cid = campaigns.create("x", "y", "en-IN", None)
+    campaigns.add_people(cid, [("Sita", "9200000013", None, "hello"), ("Gita", "9200000014", None)])
+    campaigns.set_status(cid, "running")
+    assert not campaigns.send_whatsapp() and not campaigns.send_whatsapp() and len(tries) == 1
+    assert [c["whatsapp"] for c in campaigns.get(cid)["calls"]] == ["failed", None]
+
+
+def test_a_rule_change_is_claimed_only_when_a_limit_moved_in_their_favour(admin, say_fn):
+    turned_away(admin, say_fn, "9200000015", "Lakshmi", ("old_age", "55"))
+    [p] = intents.candidates(time.time() + 2.1 * intents.YEAR)  # a birthday, no new rule
+    assert "has changed" not in p["text"] + p["whatsapp"] and "You can apply now" in p["whatsapp"]
+    eligibility.set_limits("pension_new", {"income": 200000})
+    then = {"age_old_age": 57, "income": 150000}
+    rule, old = eligibility.loosened("pension_new", {"pension_type": "old_age", "age": 60, "income_ok": "no"}, then, "en-IN")
+    assert "2 lakh" in rule and old == "1.5 lakh"
+    assert eligibility.loosened("pension_new", {"pension_type": "old_age", "age": 55}, then, "en-IN") is None
 
 
 def test_a_birthday_is_enough_and_someone_who_applied_since_is_left_alone(admin, say_fn):

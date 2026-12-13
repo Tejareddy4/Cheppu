@@ -13,7 +13,8 @@ from app.services import eligibility, i18n, verify
 
 def assert_copy_tree(source, translated, path=""):
     if isinstance(source, dict):
-        assert set(source) <= set(translated), path
+        missing = set(source) - set(translated)
+        assert not missing, f"{path}: missing translation keys {sorted(missing)}"
         for key, value in source.items():
             assert_copy_tree(value, translated[key], f"{path}/{key}")
     elif isinstance(source, list):

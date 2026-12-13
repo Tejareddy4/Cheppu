@@ -81,18 +81,44 @@ def _save_member(c: Conv, mobile: str) -> str | None:
         return c.member_id
 
 
+def _claim(c: Conv, letter: dict) -> tuple[str, dict | None]:
+    """The key for this letter, and the request already saved under it. A correction keeps its request. A new letter in the same
+    session ("new letter", or the next chat from one phone) gets its own: it must never be dropped or overwrite the first."""
+    own = c.case_keys.get(c.request_type)
+    row = store.get_submission(own) if own else None
+    if row and (row["letter"] == letter or row["status"] not in cases.DONE):
+        return own, row
+    base, n = f"{c.id}:{c.request_type}", 1
+    while row := store.get_submission(key := base if n == 1 else f"{base}:{n}"):
+        if row["letter"] == letter and row["fields"] == c.fields:  # saved before sessions remembered their request
+            return key, row
+        n += 1
+    return key, None
+
+
 def submit(c: Conv) -> str:
-    """Idempotent per (session, request type). Returns the WhatsApp status: sending | skipped | already."""
-    key = f"{c.id}:{c.request_type}"
+    """One request per letter: saved once, updated when the citizen corrects it. Returns the WhatsApp status: sending | skipped | already."""
+    letter = c.letter.model_dump()
+    key, saved = _claim(c, letter)
     rt = i18n.rtype(c.lang, c.request_type)
     mobile = c.fields.get("mobile")
     mobile = None if mobile in (None, "-") else mobile
     src = PDF_DIR / f"{c.id}.pdf"
-    if not store.add_submission(key, c.lang, c.request_type, mobile, c.fields, c.letter.model_dump(), rt["office"], c.channel,
-                                member_id=c.member_id, pdf=src.read_bytes() if src.exists() else None, eligibility=eligibility.record(c)):
+    pdf_bytes = src.read_bytes() if src.exists() else None
+    if saved:
+        c.case_keys[c.request_type] = key
+        if saved["letter"] == letter:
+            return "already"
+        store.update_submission(key, c.lang, mobile, c.fields, letter, rt["office"], pdf_bytes, eligibility.record(c))
+        store.add_event(key, "corrected", "citizen", {})
+    elif store.add_submission(key, c.lang, c.request_type, mobile, c.fields, letter, rt["office"], c.channel,
+                              member_id=c.member_id, pdf=pdf_bytes, eligibility=eligibility.record(c)):
+        c.case_keys[c.request_type] = key
+        cases.open_case(key, c.request_type, c.fields, c.channel, urgent=bool(c.extras.get("danger")))
+    else:  # the same reply sent twice at once: the other one saved it
         return "already"
-    cases.open_case(key, c.request_type, c.fields, c.channel, urgent=bool(c.extras.get("danger")))
-    if mobile:  # first time only, so repeats and "print" never add the same person twice
+    store.save(c.id, c.model_dump_json())
+    if mobile:  # not on repeats, so "print" never adds the same person twice
         mid = _save_member(c, mobile)
         if mid and mid != c.member_id:
             c.member_id = mid
@@ -102,7 +128,7 @@ def submit(c: Conv) -> str:
         store.set_whatsapp(key, "skipped")
         return "skipped"
     # Copy the PDF now: a second letter in the same session overwrites <sid>.pdf.
-    pdf = PDF_DIR / f"{c.id}-{c.request_type}.pdf"
+    pdf = PDF_DIR / f"{key.replace(':', '-')}.pdf"
     shutil.copyfile(src, pdf)
     threading.Thread(target=_send, args=(key, mobile, pdf, f"{rt['title']} · {store.ref(key)}", c.lang), daemon=True).start()
     return "sending"
