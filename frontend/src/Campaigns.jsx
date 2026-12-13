@@ -16,7 +16,7 @@ function Banners({ ready, test_mode }) {
   return (
     <>
       {ready === false && <p className="adm-card adm-warn" role="status">Sarvam keys are not set, so calls will not be placed. You can still prepare campaigns; set the SARVAM_* variables and APP_URL, then restart.</p>}
-      {test_mode && <p className="adm-card adm-warn" role="status">Test mode is on (VOICE_CALL_TO_OVERRIDE): every call goes to one test number, not to the citizens listed.</p>}
+      {test_mode && <p className="adm-card adm-warn" role="status">Test mode is on (VOICE_CALL_TO_OVERRIDE): every call and WhatsApp message goes to one test number, not to the citizens listed.</p>}
     </>
   );
 }
@@ -161,7 +161,7 @@ function Detail({ id, back }) {
   const [said, setSaid] = useState('');
   const [meta, setMeta] = useState({});
   const task = useTask();
-  const take = (d) => { setC(d); if ('ready' in d) setMeta({ ready: d.ready, test_mode: d.test_mode, max_calls: d.max_calls }); };
+  const take = (d) => { setC(d); if ('ready' in d) setMeta({ ready: d.ready, test_mode: d.test_mode, max_calls: d.max_calls, whatsapp: d.whatsapp }); };
   const load = () => api(`/campaigns/${id}`).then(take).catch(() => {});
   useEffect(() => { task.run('Loading…', async () => take(await api(`/campaigns/${id}`))); }, [id]);
   useEffect(() => { // watch calls come in while it runs
@@ -180,6 +180,7 @@ function Detail({ id, back }) {
   };
   if (!c) return <><div className="adm-toolbar"><button onClick={back}>← Campaigns</button></div><Status {...task} /></>;
   const queued = c.counts.queued || 0;
+  const messages = c.calls.filter((r) => r.whatsapp === 'queued').length;
   const again = (c.counts.failed || 0) + (c.counts.no_answer || 0);
   return (
     <>
@@ -188,7 +189,7 @@ function Detail({ id, back }) {
         <h2>{c.name}</h2>
         {c.auto && <Auto />}
         <Pill s={c.status} />
-        {(c.status === 'draft' || c.status === 'paused') && <button className="adm-primary" disabled={!!task.busy || !queued} onClick={() => confirm(`Start calling ${queued} number${queued > 1 ? 's' : ''}?`) && act('start')}>{c.status === 'draft' ? 'Start' : 'Resume'}</button>}
+        {(c.status === 'draft' || c.status === 'paused') && <button className="adm-primary" disabled={!!task.busy || !(queued || (messages && meta.whatsapp))} onClick={() => confirm(`Start calling ${queued} number${queued === 1 ? '' : 's'}${messages && meta.whatsapp ? ` and sending ${messages} WhatsApp message${messages > 1 ? 's' : ''}` : ''}?`) && act('start')}>{c.status === 'draft' ? 'Start' : 'Resume'}</button>}
         {c.status === 'running' && <button disabled={!!task.busy} onClick={() => act('pause')}>Pause</button>}
         {again > 0 && <button disabled={!!task.busy} onClick={() => confirm(`Call ${people(again)} again?`) && act('retry')}>Call failed and unanswered again ({again})</button>}
         <Status {...task} />
@@ -199,14 +200,15 @@ function Detail({ id, back }) {
         <p style={{ margin: 0 }}>{c.purpose}</p>
         <Counts counts={c.counts} />
         {Object.keys(c.outcomes || {}).length > 0 && <p style={{ margin: 0 }}>Answers: {Object.entries(c.outcomes).map(([k, n]) => `${label(k)} ${n}`).join(', ')}</p>}
-        {c.auto && c.status === 'draft' && <p className="adm-msg">These people could not finish this form before and can apply now. Check the list and the message for each person, then start the calls. Nobody is called until you do.</p>}
+        {c.auto && c.status === 'draft' && <p className="adm-msg">These people could not finish this form before and can apply now. Check the list and the message for each person, then start. Each person gets a call and a WhatsApp message in their language. Nothing goes out until you start.</p>}
+        {messages > 0 && meta.whatsapp === false && <p className="adm-card adm-warn" role="status">WhatsApp is not set up, so only the calls go out. Set it up in Settings before you start to send the {messages} WhatsApp message{messages > 1 ? 's' : ''} too.</p>}
       </div>
       <EventFaq key={c.id} c={c} onSaved={take} />
       <div className="adm-card adm-scroll">
         <table className="adm-table">
-          <thead><tr><th>Name</th><th>Mobile</th><th>Status</th><th>Tries</th><th>Outcome</th></tr></thead>
+          <thead><tr><th>Name</th><th>Mobile</th><th>Status</th><th>Tries</th><th>Outcome</th><th>WhatsApp</th></tr></thead>
           <tbody>
-            {c.calls.map((r) => <tr key={r.id}><td>{r.name || '–'}{r.followup && <small className="cmp-note">{r.followup}</small>}</td><td>{r.mobile}</td><td><Pill s={r.status} /></td><td>{r.attempts}</td><td>{r.outcome || '–'}</td></tr>)}
+            {c.calls.map((r) => <tr key={r.id}><td>{r.name || '–'}{r.followup && <small className="cmp-note">{r.followup}</small>}</td><td>{r.mobile}</td><td><Pill s={r.status} /></td><td>{r.attempts}</td><td>{r.outcome || '–'}</td><td>{r.whatsapp ? <details><summary>{label(r.whatsapp)}</summary><small className="cmp-note" style={{ whiteSpace: 'pre-wrap' }}>{r.whatsapp_text}</small></details> : '–'}</td></tr>)}
           </tbody>
         </table>
         {!c.calls.length && <p className="adm-msg">Nobody in this campaign yet. Choose who to call below.</p>}

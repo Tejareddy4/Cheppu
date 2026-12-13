@@ -145,6 +145,24 @@ def failed(service: str, answers: dict, lang: str) -> str | None:
     return None
 
 
+def loosened(service: str, answers: dict, then: dict, lang: str) -> tuple[str, str] | None:
+    """The rule that stopped these answers under the limits of that time and is easier now: (the rule today as a sentence, the old limit).
+    None when no limit moved in their favour, so nobody is told of a rule change that did not happen."""
+    now = limits(service)
+    for q in (_rules(service) or {}).get("questions", []):
+        a = answers.get(q["key"])
+        if a is None or a == UNSURE:
+            continue
+        if q["kind"] == "number" and q.get("min"):
+            k = q["min"].format_map(defaultdict(str, answers))
+            if k in now and k in then and now[k] < then[k] and a < then[k]:
+                return _text(q["fail"], lang, service, min=now[k]), _num(then[k], lang)
+        elif q["kind"] == "yes_no" and a != q["expect"]:  # a ceiling (income, land)
+            if up := [k for k, v in now.items() if "{%s}" % k in q["question"]["en-IN"] and v > then.get(k, v)]:
+                return _text(q["fail"], lang, service), ", ".join(_num(then[k], lang) for k in up)
+    return None
+
+
 # ---- understanding the spoken answer -------------------------------------
 
 def is_unsure(text: str, lang: str) -> bool:

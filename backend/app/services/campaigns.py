@@ -1,4 +1,5 @@
 """Outbound call campaigns: a list of citizens, one Sarvam voice-agent call each, paced and tracked per number.
+People Cheppu found by itself (services/intents.py) also get one WhatsApp message each, sent while the campaign runs.
 
 Placement copies the Instant Outbound API shape used by the sibling CRM: POST apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds
 with X-API-Key; Sarvam answers {attempt_id} and later POSTs the result to the per-call webhook_config.url. Never log numbers or names.
@@ -16,7 +17,7 @@ import httpx
 from pydantic import BaseModel
 
 from app import config
-from app.services import http, store
+from app.services import evolution, http, store, whatsapp
 
 log = logging.getLogger("cheppu.campaigns")
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no DST, so no tzdata dependency
@@ -63,21 +64,26 @@ def create(name: str, purpose: str, lang: str, by: str | None, source: str | Non
     return cid
 
 
-def add_people(cid: str, people: list[tuple[str, str, str | None]]) -> int:
-    """(name, 10-digit mobile, what to tell this person or None). One call per number: a second person on it adds their text to that call.
+def add_people(cid: str, people: list[tuple]) -> int:
+    """(name, 10-digit mobile, what to tell this person or None, and optionally a WhatsApp message for them). One call per number: a second person on it adds their text to that call.
     Returns the calls added."""
-    have = dict(store._run("SELECT mobile, followup FROM campaign_calls WHERE campaign_id=?", (cid,), fetch=True))
+    rows = store._run("SELECT mobile, followup, wa_text FROM campaign_calls WHERE campaign_id=?", (cid,), fetch=True)
+    have, wa_have = {r[0]: r[1] for r in rows}, {r[0]: r[2] for r in rows}
     now, added = time.time(), 0
-    for name, mobile, text in people:
+    for name, mobile, text, *rest in people:
+        wa = rest[0] if rest else None
         text = text and (f"{name}: {text}" if name else text)[:MAX_TEXT]
         if mobile in have:
             if text:
                 have[mobile] = "\n".join(x for x in (have[mobile], text) if x)[:2 * MAX_TEXT]
                 store._run("UPDATE campaign_calls SET followup=? WHERE campaign_id=? AND mobile=?", (have[mobile], cid, mobile))
+            if wa and wa not in (wa_have[mobile] or ""):  # two people on one phone: one message with both
+                wa_have[mobile] = "\n\n".join(x for x in (wa_have[mobile], wa) if x)
+                store._run("UPDATE campaign_calls SET wa_text=?, wa_status='queued' WHERE campaign_id=? AND mobile=?", (wa_have[mobile], cid, mobile))
             continue
-        store._run("INSERT INTO campaign_calls (id, campaign_id, name, mobile, status, token, updated_at, followup) VALUES (?,?,?,?,?,?,?,?)",
-                   (f"{time.time_ns():016x}{secrets.token_hex(2)}", cid, name[:60], mobile, "queued", secrets.token_urlsafe(24), now, text))
-        have[mobile] = text
+        store._run("INSERT INTO campaign_calls (id, campaign_id, name, mobile, status, token, updated_at, followup, wa_text, wa_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                   (f"{time.time_ns():016x}{secrets.token_hex(2)}", cid, name[:60], mobile, "queued", secrets.token_urlsafe(24), now, text, wa, "queued" if wa else None))
+        have[mobile], wa_have[mobile] = text, wa
         added += 1
     return added
 
@@ -227,8 +233,9 @@ def get(cid: str, calls: bool = True) -> dict | None:
         return None
     c = {**_row(rows[0]), "counts": _counts(cid).get(cid, {}), "outcomes": _outcomes(cid).get(cid, {})}
     if calls:
-        c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6], "followup": r[7]} for r in
-                      store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at, followup FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
+        c["calls"] = [{"id": r[0], "name": r[1], "mobile": mask(r[2]), "status": r[3], "attempts": r[4], "outcome": r[5], "updated_at": r[6], "followup": r[7],
+                       "whatsapp": r[8], "whatsapp_text": r[9]} for r in
+                      store._run("SELECT id, name, mobile, status, attempts, outcome, updated_at, followup, wa_status, wa_text FROM campaign_calls WHERE campaign_id=? ORDER BY id", (cid,), fetch=True)]
     return c
 
 
@@ -319,14 +326,41 @@ def is_optout(mobile: str) -> bool:
     return bool(store._run("SELECT 1 FROM call_optout WHERE mobile=?", (mobile,), fetch=True))
 
 
+def send_whatsapp() -> bool:
+    """Send the next waiting message of a running campaign. One per worker pass: the linked number can be banned for bulk sending.
+    Only Evolution sends free text; Meta needs an approved template. While the line is not linked, messages wait."""
+    if not evolution.enabled():
+        return False
+    rows = store._run("SELECT c.id, c.mobile, c.wa_text FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
+                      "WHERE p.status='running' AND c.wa_status='queued' ORDER BY c.id LIMIT 1", fetch=True)
+    if not rows:
+        return False
+    cid, mobile, text = rows[0]
+    mark = lambda status: store._run("UPDATE campaign_calls SET wa_status=? WHERE id=?", (status, cid))
+    if is_optout(mobile):
+        mark("opted_out")
+        return False
+    try:
+        if evolution.state() != "open":
+            return False
+        mark("failed")  # before sending, so a crash or a timeout never sends it twice
+        evolution.send_text(_to_number(mobile), whatsapp.chat_message(text))
+    except Exception as e:
+        log.warning("campaign WhatsApp not sent: %s", type(e).__name__)
+        return False
+    mark("sent")
+    return True
+
+
 def tick(now: datetime | None = None) -> int:
-    """One worker pass: expire stale calls, then place queued calls while under the concurrency cap. Returns calls placed.
+    """One worker pass: expire stale calls, send one WhatsApp message, then place queued calls while under the concurrency cap. Returns calls placed.
     ponytail: single process only (no row locking); run one worker, or add SELECT ... FOR UPDATE SKIP LOCKED for several."""
     now = now or datetime.now(timezone.utc)
     t = now.timestamp()
     store._run("UPDATE campaign_calls SET status='failed', outcome='no result received', updated_at=? WHERE status='calling' AND updated_at<?", (t, t - STALE_SECONDS))
     placed = 0
     if in_window(now):
+        send_whatsapp()
         busy = store._run("SELECT count(*) FROM campaign_calls WHERE status='calling'", fetch=True)[0][0]
         rows = store._run(
             "SELECT c.id, c.name, c.mobile, c.token, c.campaign_id, c.followup FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
@@ -362,9 +396,10 @@ def tick(now: datetime | None = None) -> int:
                     break  # the next number would be refused for the same reason
                 _finish(cid, "failed", str(e))
                 busy -= 1
-    # a running campaign with nothing queued or calling is done
+    # a running campaign with nothing queued or calling, and no message waiting, is done
+    waiting = "status IN ('queued','calling')" + (" OR wa_status='queued'" if evolution.enabled() else "")
     for c in store._run("SELECT id FROM campaigns WHERE status='running'", fetch=True):
-        n = store._run("SELECT count(*) FROM campaign_calls WHERE campaign_id=? AND status IN ('queued','calling')", (c[0],), fetch=True)[0][0]
+        n = store._run(f"SELECT count(*) FROM campaign_calls WHERE campaign_id=? AND ({waiting})", (c[0],), fetch=True)[0][0]
         if not n:
             set_status(c[0], "done")
     return placed

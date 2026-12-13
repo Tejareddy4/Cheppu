@@ -85,7 +85,7 @@ These are staff reply drafts for the existing chat channel, not approved Meta Bu
 
 ## Meeting invitation and reminder copy
 
-Meeting cards supply the user-initiated WhatsApp share flow: a *Cheppu* invitation, published date/time in IST, description, agenda and public deep link. Cheppu has no meeting venue field, so its generated share text does not invent one. The following operator-ready drafts allow a separately confirmed venue; they do not add automatic broadcasts or claim an invitation was delivered.
+Meeting cards supply the user-initiated WhatsApp share flow: a *Cheppu* invitation, published date/time in IST, description, agenda and public deep link. Cheppu has no meeting venue field, so its generated share text does not invent one. The following operator-ready drafts allow a separately confirmed venue; they do not add automatic broadcasts or claim an invitation was delivered. (The one message Cheppu sends to many people is "you can apply now" in an automatic campaign, after an admin starts it: `can_apply_*` in `i18n.json`.)
 
 ```text
 *Cheppu · Meeting invitation*

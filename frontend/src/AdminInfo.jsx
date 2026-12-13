@@ -48,7 +48,7 @@ function Detail({ s, saved, reload, onDirty }) {
       const { limits } = await api(`/services/${s.key}/limits`, json('PUT', { limits: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number(x)])) }));
       await reload(); // the plain-words summary above follows the new limits
       setV(Object.fromEntries(Object.entries(limits).map(([k, x]) => [k, String(x)])));
-      setSaid('Saved. The website, phone and WhatsApp use the new limits now.');
+      setSaid('Saved. The website, phone and WhatsApp use the new limits now. People who could not apply before and can now are put in a draft campaign under Campaigns.');
     });
   };
   // The server takes questions, office and documents together: send this tab's edits over the last saved version of the others.
