@@ -49,6 +49,7 @@ class Conv(BaseModel):
     members: list[dict] = Field(default_factory=list)  # people saved on this mobile number: [{"id", "name", "details"}]
     member_id: str | None = None  # the saved person this form is for; None = a new person
     intent_id: str | None = None  # this form's row in `intents` (services/intents.py)
+    case_keys: dict[str, str] = Field(default_factory=dict)  # service -> this form's submission, so a corrected letter updates it
     age_band: str | None = None  # "young" | "adult" | "senior", guessed from the voice; sets speaking pace
     # Identity verification gate (see services/verify.py): {"stage": "asked"|"done"|"skipped",
     # "eligible": bool, "reason", "required_doc", "doc": {verdict, doc_type, name, dob, age, id_last4, ...}}

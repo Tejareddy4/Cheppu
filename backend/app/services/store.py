@@ -254,6 +254,12 @@ def add_submission(sid: str, lang: str, rtype: str, mobile: str | None, fields: 
     return bool(rows)
 
 
+def update_submission(key: str, lang: str, mobile: str | None, fields: dict, letter: dict, office: str, pdf: bytes | None, eligibility: dict | None) -> None:
+    """The citizen corrected a finished letter: the same request, with what they say now."""
+    _run("UPDATE submissions SET lang=?, mobile=?, fields=?, letter=?, office=?, pdf=?, eligibility=? WHERE session_id=?",
+         (lang, _mobile(mobile), seal.dumps(fields), seal.dumps(letter), office, seal.seal_bytes(pdf), seal.dumps(eligibility) if eligibility else None, key))
+
+
 def set_submission_member(key: str, member_id: str) -> None:
     _run("UPDATE submissions SET member_id=? WHERE session_id=?", (member_id, key))
 
@@ -377,7 +383,7 @@ def _sub(r) -> dict:
 
 
 def get_submissions(sid: str) -> list[dict]:
-    rows = _run(f"SELECT session_id, {', '.join(_SUB_COLS[1:])} FROM submissions WHERE session_id LIKE ?", (sid + ":%",), fetch=True)
+    rows = _run(f"SELECT session_id, {', '.join(_SUB_COLS[1:])} FROM submissions WHERE session_id LIKE ? ORDER BY created_at", (sid + ":%",), fetch=True)
     return [_sub(r) for r in rows]
 
 

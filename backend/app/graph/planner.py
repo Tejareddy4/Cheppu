@@ -237,7 +237,7 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "back":
         if not c.history:
             return _ask([i18n.ui(c.lang, "first_question")], no_history=True)
-        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript, "intent_id": c.intent_id})
+        new = Conv(**{**c.history[-1], "history": c.history[:-1], "lang": c.lang, "transcript": c.transcript, "intent_id": c.intent_id, "case_keys": c.case_keys})
         return {"conv": new, **_ask([i18n.ui(c.lang, "go_back")], no_history=True)}
     if cmd == "print" and c.step == "DONE" and c.letter:
         return _ask([i18n.ui(c.lang, "print_ok")], say_only=True, no_history=True, action="print")
