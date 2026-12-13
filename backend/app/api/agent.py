@@ -235,7 +235,10 @@ def call_start(body: dict = Body(default_factory=dict), x_agent_token: str | Non
         store.save(c.id, c.model_dump_json())
     except Exception as e:
         log.warning("agent start session not saved: %s", type(e).__name__)
-    if _authed(_token(x_agent_token, authorization, key)):
+    if not authed:  # the caller hears no error, so this line is the only sign of it
+        log.warning("agent start without a valid token (%s): status by number is off for this call",
+                    "AGENT_TOKEN is not set" if not config.AGENT_TOKEN else "wrong token" if _token(x_agent_token, authorization, key) else "no token sent")
+    else:
         try:
             w = _who(_mobile(body))
         except Exception as e:
@@ -421,7 +424,8 @@ def _t_status(a: dict, lang: str) -> dict:
     if r["state"] == "CHOOSE":
         return _out(r["speech"], "CHOOSE", "Say this and wait. Then call application_status again with service, and with number when they chose one by its place or date.")
     if r["found"]:
-        return _out(r["speech"], "ANSWERED", "Say this. Read the reference one character at a time. Never read the phone number.",
+        return _out(r["speech"], "ANSWERED", "Say this. Read the reference one character at a time. Never read the phone number. "
+                    "If asked how long it will take, say the office has not given a date. Never guess a number of days.",
                     **{k: r[k] for k in ("ref", "status", "title", "office")})
     return _out(r["speech"], "NEED_REF", "Ask for the CH reference from their SMS or WhatsApp, then call application_status again with ref. "
                 "If they do not have it, offer an office callback (handoff).")
