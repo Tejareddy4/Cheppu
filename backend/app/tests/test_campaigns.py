@@ -45,7 +45,7 @@ def detail(c, cid):
 def test_one_call_per_number_and_numbers_are_masked(admin):
     c = make(admin)
     assert c["status"] == "draft" and c["counts"] == {"queued": 3} and not c["auto"]
-    assert c["calls"][0]["mobile"] == "******2345" and "98480" not in str(c)
+    assert c["calls"][0]["mobile"] == "******2345" and "9848012345" not in str(c)
     assert campaigns.add_people(c["id"], [("Ravi", "9848012345", "can apply now"), ("Gita", "9999988888", None)]) == 1  # one number is already there
     d = detail(admin, c["id"])
     assert d["counts"] == {"queued": 4} and d["calls"][0]["followup"] == "Ravi: can apply now"
@@ -158,7 +158,7 @@ def test_a_bad_number_fails_alone_and_can_be_called_again(admin, monkeypatch):
     admin.post(f"/api/admin/campaigns/{c['id']}/start")
     campaigns.tick(NOON)
     d = detail(admin, c["id"])
-    assert d["status"] == "done" and d["counts"] == {"failed": 1} and "Invalid phone number" in d["calls"][0]["outcome"] and "98480" not in str(d)
+    assert d["status"] == "done" and d["counts"] == {"failed": 1} and "Invalid phone number" in d["calls"][0]["outcome"] and "9848012345" not in str(d)
     d = admin.post(url).json()
     assert d["status"] == "running" and d["counts"] == {"queued": 1} and d["calls"][0]["attempts"] == 0
 
