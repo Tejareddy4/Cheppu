@@ -268,6 +268,30 @@ def test_status_by_the_calling_number_asks_which_of_several(client):
         assert ask(lang=lang)["state"] == "CHOOSE"
 
 
+@pytest.mark.parametrize("lang, sent, undecided", [("en-IN", "sent on 3 December", "No decision"), ("te-IN", "3 డిసెంబర్", "నిర్ణయం"), ("hi-IN", "3 दिसंबर", "फ़ैसला")])
+def test_status_says_the_day_sent_the_office_and_that_nothing_is_decided(lang, sent, undecided):
+    from app.services import phone_lookup
+
+    number, key = "9000066888", f"full-status-{lang}:income_certificate"
+    store.add_submission(key, "en-IN", "income_certificate", number, {}, {}, i18n.rtype("en-IN", "income_certificate")["office"], "phone")
+    store._run("UPDATE submissions SET created_at=? WHERE session_id=?", ("2026-12-02 20:00:00", key))
+    say = lambda: phone_lookup.status(number, store.ref(key), lang)["speech"]
+    office = phone_lookup._plain(i18n.rtype(lang, "income_certificate")["office"]).rstrip(" .।")
+    assert sent in say() and undecided in say() and office in say()  # the office in the caller's language, not the form's
+    store.set_status(key, "approved", None)
+    assert sent in say() and undecided not in say() and office in say()
+
+
+def test_a_start_without_a_valid_token_leaves_a_warning(client, caplog):
+    start = lambda **h: client.post("/api/agent/start", json={"caller_number": "9876543210"}, headers=h)
+    start(Authorization="Bearer secret")
+    assert "valid token" not in caplog.text
+    start()
+    assert "no token sent" in caplog.text
+    start(Authorization="Bearer not-the-one")
+    assert "wrong token" in caplog.text and "not-the-one" not in caplog.text and "9876543210" not in caplog.text
+
+
 def test_form_link_goes_to_whatsapp_at_most_three_times_a_day(client, monkeypatch):
     from app.services import evolution
 

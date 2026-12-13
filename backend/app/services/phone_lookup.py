@@ -41,9 +41,11 @@ _SAY = {
     "sample": {"te-IN": "ఇవి నమూనా వివరాలు. వెళ్లే ముందు కార్యాలయంలో నిర్ధారించుకోండి.",
                "hi-IN": "ये नमूना विवरण हैं। जाने से पहले कार्यालय से पुष्टि करें।",
                "en-IN": "These are sample details. Confirm with the office before visiting."},
-    "status": {"te-IN": "మీ దరఖాస్తు {title}, నంబరు {ref}. ప్రస్తుత స్థితి: {status}.{note}",
-               "hi-IN": "आपका आवेदन {title}, नंबर {ref}. अभी की स्थिति: {status}.{note}",
-               "en-IN": "Your request {title}, reference {ref}. Current status: {status}.{note}"},
+    "status": {"te-IN": "మీ దరఖాస్తు {title}, నంబరు {ref}, {day} నాడు పంపారు. ప్రస్తుత స్థితి: {status}.{note}",
+               "hi-IN": "आपका आवेदन {title}, नंबर {ref}, {day} को भेजा गया। अभी की स्थिति: {status}.{note}",
+               "en-IN": "Your request {title}, reference {ref}, sent on {day}. Current status: {status}.{note}"},
+    "undecided": {"te-IN": " ఇంకా నిర్ణయం నమోదు కాలేదు.", "hi-IN": " अभी तक कोई फ़ैसला दर्ज नहीं हुआ है।", "en-IN": " No decision is recorded yet."},
+    "status_office": {"te-IN": " వివరాలకు సంప్రదించండి: {office}.", "hi-IN": " जानकारी के लिए संपर्क करें: {office}।", "en-IN": " For details, contact: {office}."},
     "your_ref": {"te-IN": "మీ రిఫరెన్స్ నంబరు {ref}. మళ్ళీ {ref}. దరఖాస్తు స్థితి తెలుసుకోవడానికి ఈ నంబరు చెప్పండి.",
                  "hi-IN": "आपका रेफ़रेंस नंबर है {ref}. फिर से, {ref}. स्थिति जानने के लिए यह नंबर बताइए।",
                  "en-IN": "Your reference number is {ref}. Once more, {ref}. Say this number to check the status later."},
@@ -300,6 +302,22 @@ def _title(rtype: str, lang: str) -> str:
         return config.REQUEST_TYPES.get(rtype, {}).get("title_en", rtype)
 
 
+def _day(sub: dict, lang: str) -> str:
+    """The day it was sent, in India, as it is said aloud."""
+    at = datetime.fromisoformat(sub["created_at"])
+    at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)  # SQLite keeps UTC without saying so
+    return spoken_date(at.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d"), lang)
+
+
+def _office(sub: dict, lang: str) -> str:
+    """The office it went to, in the caller's language when it is the service's usual office."""
+    try:
+        usual = sub["office"] == i18n.rtype(sub["lang"], sub["request_type"])["office"]
+        return _plain(i18n.rtype(lang, sub["request_type"])["office"] if usual else sub["office"])
+    except KeyError:
+        return _plain(sub["office"])
+
+
 def _choose(subs: list[dict], service: str, number: int, lang: str) -> dict | str:
     """The one application meant, or the question to ask: first which service, then which date. subs: newest first."""
     if len(subs) < 2:
@@ -316,13 +334,8 @@ def _choose(subs: list[dict], service: str, number: int, lang: str) -> dict | st
             return say("which_service", lang, n=len(subs), items=", ".join(f"{count[k]} {_title(k, lang)}" for k in kinds_))
         subs = [s for s in subs if s["request_type"] == want[0]]
     if len(subs) > 1 and not 1 <= number <= len(subs):
-        def day(s: dict) -> str:
-            at = datetime.fromisoformat(s["created_at"])
-            at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)  # SQLite keeps UTC without saying so
-            return spoken_date(at.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d"), lang)
-
         return say("which_date", lang, n=len(subs), title=_title(subs[0]["request_type"], lang),
-                   items=", ".join(f"{i}. {day(s)}" for i, s in enumerate(subs[:4], 1)))
+                   items=", ".join(f"{i}. {_day(s, lang)}" for i, s in enumerate(subs[:4], 1)))
     return subs[number - 1] if len(subs) > 1 else subs[0]
 
 
@@ -349,6 +362,11 @@ def status(mobile: str, ref: str, lang: str, service: str = "", number: int = 0)
         note += " " + ", ".join(hit["missing_docs"]) + "."
     if office_ref := (hit.get("office_ref") or "").strip():  # the office's own number, only once the office gave one
         note += say("acknowledged", lang, office_ref=" ".join(re.sub(r"[^A-Za-z0-9]", "", office_ref)))
+    if st in ("received", "in_progress"):  # no number of days: the office has not given one
+        note += say("undecided", lang)
+    office = _office(hit, lang)
+    if office:
+        note += say("status_office", lang, office=office.rstrip(" .।"))
     spoken_ref = " ".join(hit["ref"].replace("-", ""))  # one character at a time
-    return {"state": "ANSWERED", "speech": say("status", lang, title=title, ref=spoken_ref, status=word, note=note), "found": True,
-            "ref": hit["ref"], "status": st, "title": title, "office": _plain(hit["office"])}
+    return {"state": "ANSWERED", "speech": say("status", lang, title=title, ref=spoken_ref, day=_day(hit, lang), status=word, note=note), "found": True,
+            "ref": hit["ref"], "status": st, "title": title, "office": office}
