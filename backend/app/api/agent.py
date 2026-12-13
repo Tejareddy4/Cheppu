@@ -316,6 +316,11 @@ def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_reques
     c = load_conv(sid)
     store.save_call(sid, lang=c.lang, request_type=c.request_type, submitted=r["done"])
     if r["done"]:
+        try:  # the caller has no screen: say the CH reference, which a status check on a later call needs
+            spoken = " ".join(store.ref(f"{sid}:{c.request_type}").replace("-", ""))
+            r = {**r, "say": f"{r['say']} {phone_lookup.say('your_ref', c.lang, ref=spoken)}"}
+        except Exception as e:
+            log.warning("agent: reference not added to the closing line: %s", type(e).__name__)
         return _out(r["say"], "DONE", "Request filed; the letter goes to their WhatsApp. Say this, thank them, and end the call.", **r)
     return _out(r["say"], "COLLECT", "Say `speech` word for word at `pace`, wait for the caller, then call continue_request with their exact words. Do not answer for them.", **r)
 

@@ -294,3 +294,23 @@ def test_guidance_says_when_someone_turned_away_can_apply():
     i["answers"] = {answers[0]["key"]: answers[0]["options"][0]["value"], "age": 40}
     assert intents.guidance(i).startswith("Not yet:") and "around 20" in intents.guidance(i)
     assert intents.guidance(i, time.time() + 40 * intents.YEAR).startswith("They can apply now.")
+
+
+def test_filing_on_a_call_ends_by_saying_the_reference(client, monkeypatch):
+    from app.api.session import load_conv
+    from app.services import pdf
+
+    monkeypatch.setattr(pdf, "make_pdf", lambda sid, letter: (pdf.PDF_DIR.mkdir(parents=True, exist_ok=True), (pdf.PDF_DIR / f"{sid}.pdf").write_bytes(b"%PDF-1.4"))[1])
+    answers = {"applicant_name": "రాము", "village": "రామాపురం", "mandal": "శంకర్‌పల్లి", "district": "రంగారెడ్డి",
+               "since_when": "రెండు నెలల నుంచి", "location_detail": "ప్రధాన వీధి", "description": "దీపం వెలగడం లేదు"}
+    tool(client, "start_request", {"call_id": "ref1", "lang": "te-IN", "caller_number": "+91 90000 31313"})
+    r = tool(client, "continue_request", {"call_id": "ref1", "text": "మా వీధిలో వీధి దీపం వెలగడం లేదు"}).json()
+    for _ in range(40):
+        if r["state"] == "DONE":
+            break
+        c = load_conv(cid("ref1"))
+        text = answers.get(c.current_field, "అవును") if c.step == "COLLECT" and c.current_field != "mobile" else ("బాగుంది" if c.step == "REVIEW" else "అవును")
+        r = tool(client, "continue_request", {"call_id": "ref1", "text": text}).json()
+    assert r["state"] == "DONE", r
+    spoken = " ".join(store.ref(f"{cid('ref1')}:{load_conv(cid('ref1')).request_type}").replace("-", ""))
+    assert f"మీ రిఫరెన్స్ నంబరు {spoken}." in r["speech"]
