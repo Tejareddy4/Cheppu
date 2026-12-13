@@ -15,7 +15,8 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.add_init_script("""window.SpeechRecognition = class {
+    page.add_init_script("""if (!localStorage.getItem('site_lang')) localStorage.setItem('site_lang', 'en-IN');
+    window.SpeechRecognition = class {
       start() { setTimeout(() => { this.onerror({error: 'not-allowed'}); this.onend(); }, 0); }
       abort() {} stop() {}
     };""")
@@ -98,7 +99,7 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Larger text", exact=True).click()
     page.get_by_role("button", name="Contrast", exact=True).click()
-    page.locator(".topbar .lang").click()
+    page.locator(".topbar .lang").select_option('te-IN')
     assert page.evaluate("document.documentElement.lang === 'te'")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert "???" not in page.locator("main").inner_text()
@@ -109,7 +110,7 @@ with sync_playwright() as p:
     page.locator(".chat-launch").click()
     page.screenshot(path=str(OUT / "chat-telugu-large.png"))
     page.keyboard.press("Escape")
-    page.locator(".topbar .lang").click()
+    page.locator(".topbar .lang").select_option('en-IN')
     page.get_by_role("button", name="Normal text", exact=True).click()
     page.get_by_role("button", name="Contrast", exact=True).click()
 

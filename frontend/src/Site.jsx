@@ -5,6 +5,9 @@ import { hush, SpeakButton } from './voice.jsx';
 import Home from './Home.jsx';
 import Guide from './Guide.jsx';
 import CitizenChat from './components/CitizenChat.jsx';
+import LanguageWelcome from './components/LanguageWelcome.jsx';
+import { LANGS, bcp } from './languages.js';
+import { preferredLanguage, supportedLanguage, translate } from './siteLanguage.js';
 import { Meetings, NotFound, Notices, Service, Services } from './pages.jsx';
 import './site.css';
 
@@ -12,7 +15,7 @@ const Forms = lazy(() => import('./Forms.jsx'));
 const Track = lazy(() => import('./Track.jsx'));
 
 const Ctx = createContext(null);
-/** { lang: 'te-IN' | 'en-IN', t(en, te) } for every public page. */
+/** Selected speech language and translated copy for every public page. */
 export const useSite = () => useContext(Ctx);
 
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -23,7 +26,7 @@ const NAV = [
   ['/services', 'Services', 'సేవలు'], ['/forms', 'Forms', 'ఫారాలు'], ['/meetings', 'Meetings', 'సమావేశాలు'],
   ['/notices', 'Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు'], ['/track', 'Track a request', 'అర్జీ స్థితి'],
 ];
-const SIZES = [['1', 'A−', 'Smaller text'], ['2', 'A', 'Normal text'], ['3', 'A+', 'Larger text']];
+const SIZES = [['1', 'A−', 'Smaller text', 'చిన్న అక్షరాలు'], ['2', 'A', 'Normal text', 'సాధారణ అక్షరాలు'], ['3', 'A+', 'Larger text', 'పెద్ద అక్షరాలు']];
 
 const Brand = () => (
   <a className="site-brand" href="/">
@@ -76,15 +79,22 @@ function Page({ path }) {
 
 export default function Site() {
   const path = usePath();
-  const [lang, setLang] = useState(() => saved('site_lang') || (navigator.language?.startsWith('te') ? 'te-IN' : 'en-IN'));
+  const [lang, setLang] = useState(() => preferredLanguage(saved('site_lang'), navigator.languages));
+  const [welcome, setWelcome] = useState(() => !supportedLanguage(saved('site_lang')));
+  const languageSelect = useRef(null);
   const [size, setSize] = useState(() => saved('site_size') || '2');
   const [hc, setHc] = useState(() => saved('site_hc') === '1');
   const [menu, setMenu] = useState(false);
   const main = useRef(null);
   const first = useRef(true);
-  const t = (en, te) => (lang === 'te-IN' ? te : en);
+  const t = (en, te) => translate(lang, en, te);
+  const closeWelcome = () => { setWelcome(false); requestAnimationFrame(() => languageSelect.current?.focus()); };
+  const chooseLanguage = (code) => {
+    if (!supportedLanguage(code)) return;
+    hush(); setLang(code); save('site_lang', code); closeWelcome();
+  };
 
-  useEffect(() => { document.documentElement.lang = lang.slice(0, 2); save('site_lang', lang); }, [lang]);
+  useEffect(() => { document.documentElement.lang = bcp(lang).slice(0, 2); }, [lang]);
   useEffect(() => { document.documentElement.dataset.size = size; save('site_size', size); }, [size]);
   useEffect(() => { document.documentElement.classList.toggle('hc', hc); save('site_hc', hc ? '1' : '0'); }, [hc]);
   useEffect(() => {
@@ -105,10 +115,12 @@ export default function Site() {
             <p>{t('Help with village office work, by voice', 'గ్రామ కార్యాలయ పనులకు మాటల్లో సహాయం')}</p>
             <div className="tools">
               <div className="sizes" role="group" aria-label={t('Text size', 'అక్షరాల పరిమాణం')}>
-                {SIZES.map(([v, sign, name]) => <button key={v} type="button" aria-pressed={size === v} aria-label={name} onClick={() => setSize(v)}>{sign}</button>)}
+                {SIZES.map(([v, sign, en, te]) => <button key={v} type="button" aria-pressed={size === v} aria-label={t(en, te)} onClick={() => setSize(v)}>{sign}</button>)}
               </div>
               <button type="button" aria-pressed={hc} onClick={() => setHc(!hc)}>{t('Contrast', 'కాంట్రాస్ట్')}</button>
-              <button type="button" className="lang" lang={lang === 'te-IN' ? 'en' : 'te'} onClick={() => setLang(lang === 'te-IN' ? 'en-IN' : 'te-IN')}>{lang === 'te-IN' ? 'English' : 'తెలుగు'}</button>
+              <select ref={languageSelect} className="lang" aria-label={t('Language', 'భాష')} value={lang} onChange={(e) => chooseLanguage(e.target.value)}>
+                {LANGS.map((language) => <option key={language.code} value={language.code} lang={bcp(language.code)}>{language.name}{language.en !== language.name ? ` · ${language.en}` : ''}</option>)}
+              </select>
             </div>
           </div>
         </div>
@@ -142,6 +154,7 @@ export default function Site() {
           </div>
         </footer>
         <CitizenChat />
+        {welcome && <LanguageWelcome onChoose={chooseLanguage} onClose={closeWelcome} />}
       </div>
     </Ctx.Provider>
   );

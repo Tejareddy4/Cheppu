@@ -67,9 +67,16 @@ function Fill({ id }) {
   const [failed, setFailed] = useState(false);
   const round = useRef(0);
   const mic = useMic(lang);
-  const load = () => { setFailed(false); openForm(id, lang).then((r) => setForm(r.form ? r : false)).catch((e) => (e.status === 404 ? setForm(false) : setFailed(true))); };
+  const loading = useRef(0);
+  const load = () => {
+    const mine = ++loading.current;
+    setFailed(false);
+    openForm(id, lang).then((r) => { if (mine === loading.current) setForm(r.form ? r : false); })
+      .catch((e) => { if (mine === loading.current) e.status === 404 ? setForm(false) : setFailed(true); });
+    return () => { loading.current++; };
+  };
   useEffect(load, [id, lang]);
-  useEffect(() => () => { round.current += 1; hush(); }, []);
+  useEffect(() => { setAsking(''); return () => { round.current += 1; hush(); }; }, [lang]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   if (form === false) return <NotFound />;

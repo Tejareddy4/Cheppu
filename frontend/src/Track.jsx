@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bcp } from './languages.js';
 import { SpeakButton, speak, VoiceField } from './voice.jsx';
 import { PageHead, useSite } from './Site.jsx';
 
@@ -18,7 +19,7 @@ export default function Track() {
   const [res, setRes] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const date = (d) => new Date(d).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = (d) => new Date(d).toLocaleDateString(bcp(lang), { day: 'numeric', month: 'long', year: 'numeric' });
   const say = (s) => t(...(STATUS[s] || [s, s]));
   const sentence = (r) => (r.requests ? r.requests.map((x) => `${date(x.submitted_at)}: ${say(x.status)}`).join('. ') : [r.title, say(r.status), r.note].filter(Boolean).join('. '));
   const check = async (e) => {

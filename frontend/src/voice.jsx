@@ -3,6 +3,7 @@ import { toast } from './components/Toasts.jsx';
 import { useRecorder } from './hooks/useRecorder.js';
 import { bcp, LANGS } from './languages.js';
 import Icon from './components/Icon.jsx';
+import { translate } from './siteLanguage.js';
 
 /* Voice for ordinary forms: hear any text, speak into any field. The server does both when its speech keys work;
    otherwise the browser's own speech takes over, as in the kiosk. */
@@ -54,8 +55,9 @@ const parts = (text) => { // sentences joined into pieces the server accepts
 const until = (start) => new Promise((done) => { release = done; start(done); });
 
 const browserSay = (text, lang, rate) => until((done) => {
+  const t = (en, te) => translate(lang, en, te);
   const ss = window.speechSynthesis;
-  if (!ss) { toast.push('Audio is unavailable in this browser. You can read the reply on screen.'); return done(); }
+  if (!ss) { toast.push(t('Audio is unavailable in this browser. You can read the reply on screen.', 'ఈ బ్రౌజర్‌లో ఆడియో అందుబాటులో లేదు. సమాధానాన్ని తెరపై చదవవచ్చు.')); return done(); }
   const u = new SpeechSynthesisUtterance(text);
   u.lang = bcp(lang);
   u.rate = rate;
@@ -134,15 +136,19 @@ const digits = (text) => { const d = text.replace(/\D/g, ''); return d || text; 
 
 /** { state, listen, stop }: listen() resolves to the words heard, or '' when nothing was understood. */
 export function useMic(lang, onError) {
+  const t = (en, te) => translate(lang, en, te);
   const rec = useRecorder();
   const sr = useRef(null);
   const alive = useRef(true), upload = useRef(null);
   const attempt = useRef(0), starting = useRef(false);
   const [state, setState] = useState('idle'); // idle | listening | thinking
-  useEffect(() => { alive.current = true; return () => { alive.current = false; attempt.current++; upload.current?.abort(); rec.cancel(); sr.current?.abort(); }; }, []);
+  useEffect(() => {
+    alive.current = true; starting.current = false; setState('idle');
+    return () => { alive.current = false; attempt.current++; upload.current?.abort(); rec.cancel(); sr.current?.abort(); };
+  }, [lang]);
 
   const browserListen = () => new Promise((resolve, reject) => {
-    if (!SR) { reject(new Error('This browser cannot listen. Type the answer instead.')); return; }
+    if (!SR) { reject(new Error(t('This browser cannot listen. Type the answer instead.', 'ఈ బ్రౌజర్‌లో మాట్లాడటం సాధ్యం కాదు. సమాధానం టైప్ చేయండి.'))); return; }
     const r = new SR();
     sr.current = r;
     r.lang = bcp(lang);
@@ -178,15 +184,15 @@ export function useMic(lang, onError) {
           try { r = await fetch('/api/voice/listen', { method: 'POST', body: fd, signal: controller.signal }); }
           catch (e) { browserListenUntil = Date.now() + 60000; throw e; }
           finally { clearTimeout(timer); }
-          if (!r.ok) { browserListenUntil = Date.now() + 60000; throw new Error('Voice recognition is unavailable. Tap the microphone to try browser speech, or type your answer.'); }
+          if (!r.ok) { browserListenUntil = Date.now() + 60000; throw new Error(t('Voice recognition is unavailable. Tap the microphone to try browser speech, or type your answer.', 'మాటలను గుర్తించడం అందుబాటులో లేదు. బ్రౌజర్‌లో ప్రయత్నించడానికి మైక్ నొక్కండి లేదా సమాధానం టైప్ చేయండి.')); }
           text = (await r.json()).text.trim();
         }
       } else text = await browserListen();
       return alive.current && mine === attempt.current ? (number ? digits(text) : text) : null;
     } catch (e) {
       if (!alive.current || mine !== attempt.current) return null;
-      const message = e.name === 'AbortError' ? 'Speech took too long. Try the microphone again, or type your answer.' : e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it in the browser, or type the answer.'
-        : e.name === 'NotFoundError' ? 'No microphone was found. Type the answer instead.' : e.message;
+      const message = e.name === 'AbortError' ? t('Speech took too long. Try the microphone again, or type your answer.', 'మాటలను గుర్తించడానికి ఎక్కువ సమయం పట్టింది. మళ్లీ మైక్ నొక్కండి లేదా సమాధానం టైప్ చేయండి.') : e.name === 'NotAllowedError' ? t('The microphone is blocked. Allow it in the browser, or type the answer.', 'మైక్ అనుమతి లేదు. బ్రౌజర్‌లో అనుమతించండి లేదా సమాధానం టైప్ చేయండి.')
+        : e.name === 'NotFoundError' ? t('No microphone was found. Type the answer instead.', 'మైక్ కనబడలేదు. సమాధానం టైప్ చేయండి.') : e.message;
       if (onError) onError(message);
       else toast.push(message);
       return null; // a fault, not silence: callers that loop must stop
@@ -200,6 +206,7 @@ export function useMic(lang, onError) {
 }
 
 export function MicButton({ lang, question, number, onText, label, disabled = false, onStateChange, onError }) {
+  const t = (en, te) => translate(lang, en, te);
   const mic = useMic(lang, onError);
   useEffect(() => { onStateChange?.(mic.state); }, [mic.state, onStateChange]);
   const on = mic.state !== 'idle';
@@ -209,7 +216,7 @@ export function MicButton({ lang, question, number, onText, label, disabled = fa
     if (text) onText(text);
   };
   return (
-    <button type="button" className={`mic mic-${mic.state}`} onClick={tap} disabled={disabled || mic.state === 'thinking'} aria-pressed={on} aria-label={mic.state === 'listening' ? 'Listening. Tap to finish.' : mic.state === 'thinking' ? 'Turning speech into text…' : label} title={label}>
+    <button type="button" className={`mic mic-${mic.state}`} onClick={tap} disabled={disabled || mic.state === 'thinking'} aria-pressed={on} aria-label={mic.state === 'listening' ? t('Listening. Tap to finish.', 'వింటున్నాం. ముగించడానికి నొక్కండి.') : mic.state === 'thinking' ? t('Turning speech into text…', 'మీ మాటలను రాస్తున్నాం…') : label} title={label}>
       <Icon name="mic" size={22} />
     </button>
   );

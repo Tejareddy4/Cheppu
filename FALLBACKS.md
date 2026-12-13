@@ -49,3 +49,11 @@ python frontend/tests/portal-browser.py http://127.0.0.1:5742
 The browser script uses the existing Python Playwright dependency. It checks desktop/mobile navigation, chat history, cancellation, microphone denial, focus, Telugu, enlarged text, contrast, loading/empty/error/partial states and saves review screenshots under the ignored `docs/portal-review/` directory.
 
 Microphone cancellation also covers pending permission and capability checks: a late permission grant releases its tracks without starting capture after chat closes. Regression tests preserve normal manual-stop audio and ensure an older request cannot interrupt a newer recording.
+
+## Portal languages
+
+The first visit offers all 11 supported languages with native and English names. The header dropdown can change the choice later. A valid saved choice wins over browser language; invalid/missing preferences use the first supported browser language, then English. Only an explicit choice is saved. Storage errors do not block selection. Escape/Close dismisses the popup without saving a choice.
+
+The nine new portal locales contain 241 translated strings each, alongside existing English/Telugu copy. Missing translations and office-published content retain English/source text. Dates and browser speech use `or-IN` for Odia while the backend retains its `od-IN` code. Language changes stop existing speech/recording and ignore stale form/service responses. The separate shared-device kiosk still asks each visitor to choose a language.
+
+Translations were generated from public UI copy and structurally checked, with no citizen data sent. Native-speaker review and real-device speech checks in every language remain necessary. To check onboarding, persistence, blocked storage, mobile layout and chat language payloads against the isolated preview, run `python frontend/tests/language-browser.py http://127.0.0.1:5742`.

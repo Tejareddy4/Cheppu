@@ -43,7 +43,9 @@ Open <http://localhost:8741> for the public homepage: an intro, the office's gov
 
 ### Shared demo device
 
-The app opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
+The `/kiosk` voice flow opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
+
+The public website has a first-visit language popup and a header dropdown for Telugu, Tamil, Kannada, Malayalam, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia and English. An explicit choice is remembered on that browser; dismissing the popup does not save a preference. Public navigation, help, chat and speech controls use the chosen language. Office-published content without a translation retains its original wording. Portal translations are bundled locally in `frontend/src/siteTranslations.json`; displaying them needs no AI request.
 
 ### Local development without Docker
 

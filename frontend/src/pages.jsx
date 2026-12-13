@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { askMeeting, checkEligibility, listMeetings, listNotices, listServices } from './api.js';
 import { hush, MicButton, speak, SpeakButton, VoiceField } from './voice.jsx';
 import { PageHead, useSite } from './Site.jsx';
 import { toast } from './components/Toasts.jsx';
 import Icon from './components/Icon.jsx';
+import { bcp } from './languages.js';
 
 const day = (d, lang, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => {
   const x = new Date(`${d}T00:00:00`);
-  return Number.isNaN(+x) ? d : x.toLocaleDateString(lang, opts);
+  return Number.isNaN(+x) ? d : x.toLocaleDateString(bcp(lang), opts);
 };
 const clock = (hm, lang) => {
   const x = new Date(`2000-01-01T${hm}`);
-  return Number.isNaN(+x) ? hm : x.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+  return Number.isNaN(+x) ? hm : x.toLocaleTimeString(bcp(lang), { hour: 'numeric', minute: '2-digit' });
 };
 // The tag is for the office to act on; citizens see one plain line instead (see Service).
 const plain = (s) => s.replace(/\s*\(SAMPLE[^)]*\)/g, '');
@@ -162,7 +163,11 @@ export function Notices() {
 function useServices() {
   const { lang } = useSite();
   const [list, setList] = useState(null);
-  useEffect(() => { listServices(lang).then((r) => setList(r.services)).catch((e) => { setList([]); toast.push(e.message); }); }, [lang]);
+  useEffect(() => {
+    let active = true;
+    listServices(lang).then((r) => { if (active) setList(r.services); }).catch((e) => { if (active) { setList([]); toast.push(e.message); } });
+    return () => { active = false; };
+  }, [lang]);
   return list;
 }
 
@@ -194,24 +199,33 @@ function EligibilityCheck({ service }) {
   const [s, setS] = useState(null); // the server's last answer: {answers, status, question, reason, unclear, total}
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
+  const request = useRef(0);
   useEffect(() => { // language changed midway: the same question again, in the new language
-    if (s) checkEligibility(service.key, { answers: s.answers, lang }).then(setS).catch(() => {});
+    const mine = ++request.current;
+    setBusy(!!s);
+    if (s) checkEligibility(service.key, { answers: s.answers, lang })
+      .then((value) => { if (mine === request.current) setS(value); })
+      .catch(() => {})
+      .finally(() => { if (mine === request.current) setBusy(false); });
+    return () => { request.current++; hush(); };
   }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = () => {
     try { sessionStorage.setItem('cheppu_from', JSON.stringify({ service: service.key, answers: s?.answers || {} })); } catch { /* private mode: the kiosk asks again */ }
   };
   const send = async (text, answers = s?.answers || {}) => {
+    const mine = ++request.current;
     setBusy(true);
     try {
       const r = await checkEligibility(service.key, { answers, text, lang });
+      if (mine !== request.current) return;
       setS(r); setTyped('');
       const sorry = t('I did not understand. ', 'అర్థం కాలేదు. ');
       speak(r.status === 'ask' ? (r.unclear ? sorry : '') + r.question.question + (r.question.options.length ? ` ${r.question.options.map((o) => o.label).join(', ')}` : '')
         : r.status === 'eligible' ? t('You look eligible. You can apply now.', 'మీరు అర్హులు. ఇప్పుడు దరఖాస్తు చేయవచ్చు.') : r.reason, lang);
-    } catch (e) { toast.push(e.message); } finally { setBusy(false); }
+    } catch (e) { if (mine === request.current) toast.push(e.message); } finally { if (mine === request.current) setBusy(false); }
   };
-  const restart = () => { hush(); setS(null); };
+  const restart = () => { request.current++; hush(); setBusy(false); setS(null); };
 
   if (!s) return (
     <section className="check">

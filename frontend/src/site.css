@@ -13,11 +13,12 @@ html[data-size='3'] { font-size: 118.75%; }
 html.hc { --ink: #fff; --ink-2: #fff; --muted: #fff; --lime: #000; --paper: #000; --field: #000; --line: #fff; --laterite: #ff0; --laterite-dk: #ff0; --turmeric: #ff0; --turmeric-lt: #ff0; --backwater: #ff0; }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; min-width: 20rem; line-height: 1.6; }
+body { margin: 0; min-width: 320px; line-height: 1.6; }
 img, svg { display: block; flex: none; }
 button, input, textarea { font: inherit; color: inherit; }
 button, summary { cursor: pointer; touch-action: manipulation; }
 .site a { color: inherit; }
+.site { overflow-wrap: anywhere; }
 .site h1, .site h2, .site h3 { margin: 0; font-family: var(--display); font-stretch: 85%; line-height: 1.15; font-weight: 700; text-wrap: balance; }
 .site p, .site dl, .site dd { margin: 0; }
 :where(.site) ul, :where(.site) ol { margin-block: 0; padding: 0; list-style: none; }
@@ -64,10 +65,35 @@ main:focus { outline: none; box-shadow: none; }
 .topbar { background: #1d1612; color: #f3ece0; font-size: .8125rem; }
 .topbar > .wrap { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; min-height: 2.75rem; }
 .tools, .sizes { display: flex; align-items: center; }
+.tools { flex-wrap: wrap; justify-content: flex-end; }
 .topbar button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.5rem; padding: .3rem .6rem; border: 0; background: none; font-weight: 600; }
 .topbar button:hover { text-decoration: underline; }
 .topbar button[aria-pressed='true'] { color: #e8a317; }
-.topbar .lang { background: #e8a317; color: #1d1612; padding-inline: 1rem; margin-left: .25rem; }
+.topbar .lang { background: #e8a317; color: #1d1612; padding: .5rem; margin-left: .25rem; min-height: 2.75rem; max-width: 100%; width: 13rem; border: 0; font: inherit; font-size: 1rem; font-weight: 600; }
+.language-welcome { width: min(42rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; overflow: auto; padding: 1.5rem; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); }
+.language-welcome::backdrop { background: #1d1612b8; }
+.language-welcome header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.language-welcome h2 { font-size: 1.5rem; line-height: 1.5; }
+.language-welcome header button { flex: none; font-size: 1.5rem; }
+.language-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
+.language-choices button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 5.5rem; padding: .75rem .35rem; background: var(--paper); color: var(--ink); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.language-choices button:hover { background: var(--lime); border-color: var(--ink); }
+.language-choices strong { font-size: 1.1rem; line-height: 1.6; }
+.language-choices span { font-size: .875rem; }
+:lang(hi), :lang(mr) { --body: 'Noto Sans Devanagari', sans-serif; --display: var(--body); }
+:lang(ta) { --body: 'Noto Sans Tamil', sans-serif; --display: var(--body); }
+:lang(kn) { --body: 'Noto Sans Kannada', sans-serif; --display: var(--body); }
+:lang(ml) { --body: 'Noto Sans Malayalam', sans-serif; --display: var(--body); }
+:lang(gu) { --body: 'Noto Sans Gujarati', sans-serif; --display: var(--body); }
+:lang(bn) { --body: 'Noto Sans Bengali', sans-serif; --display: var(--body); }
+:lang(or) { --body: 'Noto Sans Oriya', sans-serif; --display: var(--body); }
+:lang(pa) { --body: 'Noto Sans Gurmukhi', sans-serif; --display: var(--body); }
+.language-choices strong, .topbar option { font-family: var(--body); }
+.site-brand strong { --display: 'Anek Telugu', 'Noto Sans Telugu', sans-serif; }
+@media (max-width: 540px) {
+  .language-welcome { padding: 1rem; }
+  .language-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .masthead > .wrap { display: flex; align-items: center; gap: 1rem; padding-block: 1rem; }
 .masthead .btn { margin-left: auto; }
 .site-brand { display: inline-flex; align-items: center; gap: .75rem; text-decoration: none; }

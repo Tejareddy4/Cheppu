@@ -16,7 +16,7 @@ function harness(fetch, play) {
     window: { speechSynthesis: { cancel() {}, getVoices: () => [], speak: (u) => { spoken.push(u); queueMicrotask(() => u.onend()); } } },
     Audio: class { pause() {} play() { if (this.src.startsWith('data:audio/wav;base64,') && !this.src.includes('UklGRiQ')) { if (play) play(this); else queueMicrotask(() => this.onended()); } return Promise.resolve(); } },
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
-    bcp: (lang) => lang, toast: { push: (message) => notices.push(message) },
+    bcp: (lang) => lang, translate: (_lang, en) => en, toast: { push: (message) => notices.push(message) },
   });
   vm.runInContext(source, ctx);
   return { ctx, spoken, notices, advance: () => { now += 31000; } };
