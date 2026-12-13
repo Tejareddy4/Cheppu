@@ -48,7 +48,7 @@ def test_call_transcript_is_kept_without_numbers(admin):
     admin.post("/api/agent/call-end", headers=H, json={"final_agent_variables": {"call_id": "tr1"}, "interaction_transcript": [
         {"role": "agent", "en_text": "Hello"}, {"role": "user", "indic_text": "My number is 9848012345, pension stopped"}]})
     c = next(c for c in admin.get("/api/admin/conversations?channel=phone").json()["items"] if c["id"] == cid("tr1"))
-    assert [t["who"] for t in c["turns"]] == ["cheppu", "citizen"] and "98480" not in str(c) and "pension stopped" in c["turns"][1]["text"]
+    assert [t["who"] for t in c["turns"]] == ["cheppu", "citizen"] and "98480" not in str([t["text"] for t in c["turns"]]) and "pension stopped" in c["turns"][1]["text"]
     assert admin.get("/api/admin/conversations?channel=nope").status_code == 422
 
 

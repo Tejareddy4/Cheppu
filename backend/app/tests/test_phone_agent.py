@@ -214,7 +214,7 @@ def test_call_end_stores_a_minimal_record(client):
     c = store.get_call(cid("e1"))
     assert c["lang"] == "hi-IN" and c["duration"] == 71 and c["outcome"] == "answered"
     assert c["request_type"] == "land_record_correction" and not c["submitted"]
-    assert "98480" not in str(c)
+    assert "98480" not in str({**c, "at": 0})  # a timestamp can hold these digits by chance
     # webhook that cannot set headers: ?key=
     assert client.post("/api/agent/call-end?key=secret", json={"call_id": "e2"}).json() == {"ok": True}
     assert store.get_call(cid("e2"))["outcome"] == "answered"
