@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Temporary Cheppu demo with a single persistent server, automated HTTPS on an AWS Elastic IP, and GitHub OIDC deployments.
+Description: Temporary Cheppu demo with a single persistent server, automated HTTPS on an Elastic IP or custom domain, and GitHub OIDC deployments.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -8,6 +8,12 @@ Metadata:
     must: [Do not replace the demo instance without backing up its Docker volumes.]
 
 Parameters:
+  CustomDomain:
+    Type: String
+    Default: ''
+    MaxLength: 253
+    AllowedPattern: '^$|^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'
+    Description: Optional DNS hostname without scheme or path; its A record must point to this stack's Elastic IP.
   AmiId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
@@ -28,6 +34,9 @@ Parameters:
     Type: String
     AllowedPattern: '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'
     Description: Required automatic stop time in Asia/Kolkata, for example 2026-12-14T23:00:00.
+
+Conditions:
+  HasCustomDomain: !Not [!Equals [!Ref CustomDomain, '']]
 
 Resources:
   Vpc:
@@ -176,6 +185,10 @@ Resources:
           Value: !Sub ${AWS::StackName}-https
   DeployDocument:
     Type: AWS::SSM::Document
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: The stack owns the public origin so image releases cannot reset a custom domain to the IP address.
+        must: [Keep the selected public origin consistent with the proxy, app callbacks, GitHub health checks, and Neon Auth trusted domains.]
     Properties:
       DocumentType: Command
       UpdateMethod: NewVersion
@@ -199,6 +212,7 @@ Resources:
                     export AWS_REGION='${AWS::Region}'
                     export APP_ENV_PARAMETER='${AppEnvParameter}'
                     export APP_URL='https://${ElasticIp}'
+                    if [[ -n '${CustomDomain}' ]]; then export APP_URL='https://${CustomDomain}'; fi
                     export APP_IMAGE='${Repository.RepositoryUri}'@$SSM_ImageDigest
                     aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin '${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}'
                     docker pull "$APP_IMAGE"
@@ -283,7 +297,7 @@ Resources:
 
 Outputs:
   AppUrl:
-    Value: !Sub https://${ElasticIp}
+    Value: !If [HasCustomDomain, !Sub 'https://${CustomDomain}', !Sub 'https://${ElasticIp}']
   InstanceId:
     Value: !Ref Instance
   RepositoryUri:
