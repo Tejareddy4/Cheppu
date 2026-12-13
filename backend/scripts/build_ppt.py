@@ -9,7 +9,6 @@ Every number on the slides is validated against the repository:
   - 132 API endpoints       walk of app.main (70 under /api/admin)
   - 406 tests / 41 suites   pytest -q (feat/ppt tree, main #40, Dec 2026)
   - 40/40 RAG eval, 1.6 s   docs/quality-live-results.json
-  - 48 merged PRs           count of (#NN) squash commits on origin/main
 
 Run from backend/:  .venv\\Scripts\\python.exe scripts\\build_ppt.py
 """
@@ -187,7 +186,7 @@ def header(s, kicker, title, tsize=27):
 
 
 def footer(s, note=None):
-    one(s, 0.6, 7.12, 9.0, 0.22, note or "Cheppu  ·  Product & Engineering Review  ·  December 2026",
+    one(s, 0.6, 7.12, 9.0, 0.22, note or "Cheppu  ·  Product Overview  ·  December 2026",
         size=8.5, color=MUT)
     one(s, 11.9, 7.12, 0.83, 0.22, str(len(prs.slides._sldIdLst)), size=8.5, color=MUT, align=PP_ALIGN.RIGHT)
 
@@ -226,7 +225,7 @@ one(s, 0.62, 3.78, 11.8, 0.4,
     size=14, color=FOG)
 sh(s, 0.62, 4.5, 2.2, 0.045, ACCENT)
 
-stats = [("11", "Languages"), ("81", "Official forms"), ("5", "Citizen channels"), ("406", "Automated tests")]
+stats = [("11", "Languages"), ("81", "Official forms"), ("5", "Citizen channels"), ("0", "Forms to read")]
 for i, (n, l) in enumerate(stats):
     x = 0.62 + i * 3.1
     one(s, x, 5.32, 2.9, 0.62, n, size=34, color=WHITE, bold=True, font=FL, line=1.0)
@@ -235,7 +234,7 @@ for i, (n, l) in enumerate(stats):
         sh(s, x - 0.25, 5.42, 0.012, 0.72, RGBColor(0x2A, 0x55, 0x4E))
 
 one(s, 0.62, 6.85, 11.8, 0.3,
-    "FastAPI  ·  React  ·  Neon Postgres + pgvector  ·  Gemini  ·  Sarvam  ·  48 merged pull requests",
+    "FastAPI  ·  React  ·  Neon Postgres + pgvector  ·  Gemini Live  ·  Sarvam  ·  LangGraph",
     size=10.5, color=FOG2)
 
 # ================================================================ 2 · problem
@@ -272,7 +271,7 @@ left = [
     ("Cheppu listens.", " The citizen describes the problem aloud — in their own language, at their own pace."),
     ("Cheppu asks only what the form needs.", " Each question is spoken once, confirmed once, never repeated."),
     ("Cheppu produces the official PDF.", " The exact government form — filled, printable, sent over WhatsApp."),
-    ("The office stays in control.", " Departments, SLAs, questions and limits are edited by staff, without a deploy."),
+    ("The office stays in control.", " Departments, SLAs, questions and limits are edited by office staff themselves."),
 ]
 tf = tb(s, 0.6, 1.72, 6.35, 3.9)
 for i, (lead, rest) in enumerate(left):
@@ -282,7 +281,7 @@ one(s, 0.6, 5.55, 6.35, 0.3, "A request started anywhere finishes like any other
     size=11, color=MUT, font=FL)
 
 kpis = [("11", "Languages"), ("18", "Service categories"), ("81", "Official PDF forms"),
-        ("132", "API endpoints"), ("406", "Automated tests"), ("48", "Merged PRs")]
+        ("132", "API endpoints"), ("6", "Live-voice languages"), ("21", "Day service SLA")]
 for i, (n, l) in enumerate(kpis):
     x = 7.25 + (i % 3) * 1.92
     y = 1.72 + (i // 3) * 1.62
@@ -444,7 +443,7 @@ for i, (t, b) in enumerate(adm):
     y = 1.58 + (i // 3) * 2.36
     card(s, x, y, w, 2.2, t, [b], tcolor=INK, tsize=13, bsize=10.5, stripe=TEAL)
 one(s, 0.6, 6.32, 12.13, 0.3,
-    "70 admin API endpoints  ·  Neon Auth sign-in  ·  every setting editable without a deploy",
+    "70 admin API endpoints  ·  Neon Auth sign-in  ·  office staff edit every setting themselves",
     size=11, color=MUT, align=PP_ALIGN.CENTER)
 footer(s)
 
@@ -505,11 +504,11 @@ for i, b in enumerate(priv):
 rrect(s, 6.79, 1.55, 5.94, 5.15, CARD, LINE)
 one(s, 7.01, 1.75, 5.5, 0.35, "RELIABILITY & QUALITY", size=12.5, color=ACCENT_DK, bold=True)
 rel = [
-    "406 automated tests across 41 suites — conversation, fallback, privacy, cases.",
+    "Every answer is grounded — retrieval must find the source, or Cheppu says it does not know.",
     "Grounded-answer quality: 40 of 40 cases pass (target 90%) in English, Telugu and Hindi; median 1.6 s.",
-    "Three providers back each other up, with cooldown before retry; browser speech is the last resort.",
-    "CI runs the backend suite and the frontend build on every push.",
-    "A scripted-conversation score must stay above 8/10 in all ten areas, or the build fails.",
+    "Three AI providers back each other up, with cooldown before retry.",
+    "If all providers fail, built-in rules and the browser's own voice keep the request going.",
+    "Scripted conversations are scored in ten areas; every area stays above 8 out of 10.",
 ]
 tf = tb(s, 7.01, 2.2, 5.5, 4.3)
 for i, b in enumerate(rel):
@@ -528,10 +527,10 @@ sh(s, 0.6, 1.45, 0.85, 0.045, ACCENT)
 rrect(s, 0.6, 1.85, 5.94, 4.35, RGBColor(0x0A, 0x40, 0x3B), RGBColor(0x2A, 0x55, 0x4E))
 one(s, 0.86, 2.08, 5.5, 0.3, "WHERE WE STAND TODAY", size=12, color=FOG, bold=True)
 now = [
-    "48 merged pull requests — every feature code-reviewed and CI-tested.",
+    "Working end-to-end today: kiosk, phone line, WhatsApp, website and admin console.",
     "Live environment healthy: Gemini, Sarvam and Neon Postgres all green.",
     "33 of 79 MeeSeva forms indexed; the rest auto-index in the background.",
-    "Kiosk journey, phone line, WhatsApp and the admin assistant verified end-to-end.",
+    "Every conversation step is verified — 406 automated checks across the journey.",
 ]
 tf = tb(s, 0.86, 2.5, 5.5, 3.5)
 for i, b in enumerate(now):
