@@ -81,6 +81,26 @@ separate; this worker serves citizen application voice, not telephone SIP calls.
 
 ## Deployment and rollback
 
+### Custom domain
+
+Point the hostname's A record to the stack's Elastic IP and remove conflicting
+ALIAS/CNAME/AAAA records for that hostname. Set the stack's `CustomDomain`
+parameter to the hostname only (for example, `cheppu.tejareddy.fun`), preserving
+all other parameters. Review the change set: only the deployment document and
+public URL output should change; the instance and persistent volumes stay intact.
+An empty `CustomDomain` keeps the original IP-based URL.
+
+Add the new HTTPS origin to the existing Neon Auth branch's trusted domains and
+set the GitHub repository variable `AWS_DEMO_URL` to the updated `AppUrl` output.
+Invoke the deployment document with the currently deployed image digest, or run
+the normal GitHub deployment. Caddy obtains and renews the hostname certificate;
+the same public URL is passed to the app for callbacks. No new AWS resource is
+needed. The configured domain becomes the app's public address; the IP-only URL
+is no longer the configured site. Verify HTTPS, admin auth redirects, and voice
+on the new origin. Existing browser sessions may require signing in again.
+
+### Release updates
+
 Each deploy reads the current SecureString onto the encrypted server disk with
 owner-only permissions. Generated Evolution, webhook and PostgreSQL credentials
 remain on that disk across releases. Docker volumes hold pairing state, PDFs and
