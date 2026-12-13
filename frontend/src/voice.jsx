@@ -91,21 +91,21 @@ export async function speak(text, lang, rate = 1) {
     const timer = setTimeout(() => controller.abort(), 28000);
     try {
       const r = await fetch('/api/voice/speak', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: part, lang }) });
-      return r.ok ? (await r.json()).audio : null;
+      return r.ok ? await r.json() : null;
     } catch { return null; } finally { clearTimeout(timer); }
   };
   let next = getAudio(chunks[0]);
   for (let i = 0; i < chunks.length; i++) {
-    const part = chunks[i], audio = await next;
+    const part = chunks[i], voice = await next;
     if (mine !== turn) return;
     next = getAudio(chunks[i + 1]); // prepare one piece while the current piece is playing
-    if (!audio) await browserSay(part, lang, rate);
+    if (!voice?.audio) await browserSay(part, lang, rate);
     else {
       let failed = false;
       await until((done) => {
         player.onended = done;
         player.onerror = () => { failed = true; done(); };
-        player.src = `data:audio/wav;base64,${audio}`;
+        player.src = `data:${voice.audio_mime || 'audio/wav'};base64,${voice.audio}`;
         player.playbackRate = rate;
         player.play().catch(() => { failed = true; done(); });
       });

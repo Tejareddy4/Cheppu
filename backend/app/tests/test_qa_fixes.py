@@ -96,7 +96,8 @@ def test_unlisted_summary_village_clears_old_implied_places():
     c = Conv(id="summary-village", request_type="water_or_streetlight_complaint", current_field="village", fields={"mobile": "9000000000", "applicant_name": "Ramu", "village": "Old", "mandal": "OldMandal", "district": "OldDistrict"})
     _after_extract({"conv": c, "extraction": {"fields": {"village": "Unlisted"}, "extras": {}}, "extract_mode": "field"})
     assert "mandal" not in c.fields and "district" not in c.fields
-    assert c.fields["village"] == "Unlisted"
+    assert c.candidates["village"] == "Unlisted" and c.step == "COLLECT"  # read back with its mandal and district
+    c.fields["village"] = c.candidates.pop("village")
     c.fields.update(location_detail="temple", since_when="two months", description="x")
     advance(c)
     assert c.current_field == "mandal"
