@@ -38,6 +38,21 @@ _RELATIONS = {
     "అమ్మమ్మకు": "అమ్మమ్మ", "అవ్వ": "అవ్వ", "అవ్వకు": "అవ్వ",
 }
 _LIGHT_WORDS = ("లైట్", "light", "దీప", "బత్తి", "batti", "స్తంభం", "बत्ती", "लाइट", "बिजली का खंभा", "விளக்கு", "ದೀಪ", "വിളക്ക", "দীপ", "বাতি", "ਬੱਤੀ", "ଆଲୋକ", "લાઇટ", "दिवा")
+# Sewage, drains and manholes are not a drinking water problem; their letters use the plain "problem" wording.
+_DRAIN_WORDS = ("manhole", "sewage", "sewer", "drain", "gutter", "మ్యాన్‌హోల్", "మ్యాన్ హోల్", "మురుగు", "డ్రైనేజ", "కాలువ", "నాలా",
+                "नाली", "सीवर", "गटर", "मैनहोल", "நாலா", "சாக்கடை", "ಚರಂಡಿ", "ഓട", "নর্দমা", "ਨਾਲੀ", "ଡ୍ରେନ", "ગટર")
+
+
+def issue_kind(text: str, hint: str | None = None) -> str:
+    """light, water or other for a water/streetlight complaint; a drain or manhole is never "water"."""
+    low = (text or "").lower()
+    if hint == "streetlight" or any(w in low for w in _LIGHT_WORDS):
+        return "light"
+    if any(w in low for w in _DRAIN_WORDS):
+        return "other"
+    return "water"
+
+
 _VILLAGE_PAT = re.compile(r"(?:మా\s+)?(?:ఊరు|గ్రామం)\s+(\S+)|(\S+)\s+(?:గ్రామంలో|ఊరిలో|ఊర్లో|ఊళ్ళో|గ్రామం)")
 _VILLAGE_EN = re.compile(r"\b(?:in|from) ([A-Z][a-z]{3,})")  # taken only when it is a village we know
 _NOTHING_MORE = {"ఏమీ లేదు", "లేదు", "అంతే", "ఏం లేదు", "ఏమి లేదు", "no", "nothing", "అంతే అండి", "లేదండి"}
@@ -135,8 +150,7 @@ def _description_extras(text: str, rtype: str) -> dict:
     ):
         extras["self"] = "1"
     if rtype == "water_or_streetlight_complaint":
-        light = any(w in text.lower() for w in _LIGHT_WORDS)
-        extras["issue_kind"] = "light" if light else "water"
+        extras["issue_kind"] = issue_kind(text)
     return extras
 
 
@@ -289,7 +303,7 @@ def _extract_llm(text: str, rtype: str, keys: list[str], lang: str = "te-IN", co
     if r.is_self and out["extras"].get("relation") is None:
         out["extras"]["self"] = "1"
     if r.issue_kind:
-        out["extras"]["issue_kind"] = "light" if r.issue_kind == "streetlight" else "water"
+        out["extras"]["issue_kind"] = issue_kind(text, r.issue_kind)
     return out
 
 

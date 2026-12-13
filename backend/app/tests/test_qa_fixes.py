@@ -117,3 +117,11 @@ def test_live_prompt_and_silence_window(monkeypatch):
     prompt = result["setup"]["setup"]["systemInstruction"]["parts"][0]["text"]
     assert "Use only the Telugu script" in prompt
     assert result["setup"]["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["silenceDurationMs"] == 1234
+
+
+def test_manhole_letter_is_not_a_drinking_water_complaint(client):
+    from app.graph.extractor import issue_kind
+    assert issue_kind("The manhole near my house is overflowing with sewage water") == "other"
+    assert issue_kind("మా వీధిలో మురుగు నీరు పొంగుతోంది", "water") == "other"
+    assert issue_kind("No drinking water for a week") == "water"
+    assert issue_kind("Streetlight near the drain is off") == "light"

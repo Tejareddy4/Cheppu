@@ -551,8 +551,8 @@ def _after_confirm(s: TurnState) -> dict:
             c.extras = {"original": orig}
             _prefill(c)
             if nxt == "water_or_streetlight_complaint":
-                light = any(w in orig.lower() for w in ("లైట్", "light", "దీప", "బత్తి", "बत्ती", "लाइट"))
-                c.extras["issue_kind"] = "light" if light else "water"
+                from app.graph.extractor import issue_kind
+                c.extras["issue_kind"] = issue_kind(orig)
             advance(c)
             return _ask([i18n.ui(c.lang, "lets_write", title=i18n.rtype(c.lang, nxt)["title"])])
         if c.pending_types and it == "no":
