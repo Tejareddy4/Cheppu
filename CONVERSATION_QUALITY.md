@@ -22,7 +22,7 @@ Citizen chat records typed and voice-transcribed questions under one random conv
 
 Open a missing/incorrect turn, inspect its evidence and research leads, and check the issuing office's current circular or service checklist. Mark it correct or resolved only with a source and excerpt. Save expected facts, one per line, as a regression case. Publish any approved knowledge correction in Knowledge base, then run up to 20 selected cases. These cases replay the website's knowledge-answer path, including its existing published-record fallback. Eligibility/application workflow turns use their existing workflow tests rather than being replayed as knowledge questions.
 
-The merge from current `main` preserves published-record answers, form descriptions, department routing, case stages and danger-first messages. Quality records include the final fallback answer and any safety prefix actually returned, rather than only the earlier RAG or planner output.
+The merges from current `main` preserve published-record answers, form descriptions, department routing, case stages, danger-first messages, smarter questions and provider backups. Quality records include the final fallback answer and any safety prefix actually returned, rather than only the earlier RAG or planner output. Provider worker threads carry the conversation context so their model timings remain associated with the right turn.
 
 ## Privacy and operational limits
 
@@ -37,10 +37,10 @@ The merge from current `main` preserves published-record answers, form descripti
 
 | Check | Result | Meaning |
 | --- | --- | --- |
-| Live synthetic English/Telugu/Hindi RAG benchmark | **40/40 passed (100%)**, target ≥90% | Configured Gemini answer model and judge, real embeddings, fixture-only cosine search; not a production pgvector/load test. |
+| Live synthetic English/Telugu/Hindi RAG benchmark | **40/40 passed (100%)**, target ≥90% | Configured answer providers and judge, real embeddings, fixture-only cosine search; rerun after the provider-backup merge. Not a production pgvector/load test. |
 | Held-out subset | **10/10 passed** | Added after the development prompt/rubric fixes; no further answer/rubric tuning for these cases. |
 | Offline keyword-only diagnostic | **20/40 passed (50%)** | Fails the target; semantic retrieval is important for these multilingual/paraphrase cases. This is a retrieval diagnostic, not an answer-quality score. |
-| Backend regression suite after merging current main | **392 passed, 4 skipped** | Optional disposable-PostgreSQL checks skipped locally. |
+| Backend regression suite after merging current main | **406 passed, 4 skipped** | Optional disposable-PostgreSQL checks skipped locally. |
 | Frontend unit tests and production build | **34 passed; build passed** | Existing build warnings remain. |
 | Browser workflow | **Passed at desktop and mobile widths** | Actual built frontend with synthetic intercepted APIs: review, evidence, case creation, run display, chat continuity and deletion. |
 
