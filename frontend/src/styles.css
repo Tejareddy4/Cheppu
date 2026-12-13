@@ -370,9 +370,13 @@ button:not(:disabled):active, .done-action:active, .letter-preview:active { tran
 .verify-result.warn { background: rgb(255 149 0 / 12%); }
 .verify-result.bad { background: rgb(215 0 21 / 10%); }
 .verify-result b { font-size: 16px; }
+/* the outcome speaks in colour: eligible green, not eligible red, needs-a-look amber */
+.verify-result.ok b { color: var(--green); }
+.verify-result.warn b { color: var(--blue); }
+.verify-result.bad b { color: var(--red); }
 .verify-result small { color: var(--label-2); font-size: 13px; }
 .verify-err { color: var(--red); font-size: 13px; margin: 0; }
-.verify-later { border: 0; background: none; color: var(--tint); font: inherit; font-weight: 600; padding: 8px; cursor: pointer; text-decoration: underline; }
+.verify-btn.verify-skip { background: none; border: 1.5px solid var(--sep); color: var(--label-2); }
 .verify-note { color: var(--label-3); font-size: 11px; text-align: center; }
 .verify-chip { position: fixed; top: calc(env(safe-area-inset-top) + 14px); right: 14px; z-index: 4; display: inline-flex; align-items: center; gap: 6px;
   border: 0; border-radius: 999px; padding: 10px 16px; min-height: 40px; font: inherit; font-size: 14px; font-weight: 600;
