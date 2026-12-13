@@ -4,6 +4,7 @@ import Toasts from './components/Toasts.jsx';
 import { hush, SpeakButton } from './voice.jsx';
 import Home from './Home.jsx';
 import Guide from './Guide.jsx';
+import Contact from './Contact.jsx';
 import CitizenChat from './components/CitizenChat.jsx';
 import LanguageWelcome from './components/LanguageWelcome.jsx';
 import { LANGS, bcp } from './languages.js';
@@ -25,6 +26,7 @@ const NAV = [
   ['/', 'Home', 'హోమ్'], ['/guide', 'How it works', 'ఎలా ఉపయోగించాలి'],
   ['/services', 'Services', 'సేవలు'], ['/forms', 'Forms', 'ఫారాలు'], ['/meetings', 'Meetings', 'సమావేశాలు'],
   ['/notices', 'Notices and orders', 'ప్రకటనలు, ఉత్తర్వులు'], ['/track', 'Track a request', 'అర్జీ స్థితి'],
+  ['/contact', 'Call & support', 'ఫోన్ మరియు సహాయం'],
 ];
 const SIZES = [['1', 'A−', 'Smaller text', 'చిన్న అక్షరాలు'], ['2', 'A', 'Normal text', 'సాధారణ అక్షరాలు'], ['3', 'A+', 'Larger text', 'పెద్ద అక్షరాలు']];
 
@@ -74,6 +76,7 @@ function Page({ path }) {
   if (a === 'notices') return <Notices />;
   if (a === 'track') return <Track />;
   if (a === 'guide') return <Guide />;
+  if (a === 'contact') return <Contact />;
   return <NotFound />;
 }
 

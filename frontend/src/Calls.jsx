@@ -127,10 +127,57 @@ export default function Calls() {
   const [tab, setTab] = useState('numbers');
   return (
     <>
-      <Tabs label="Calls" items={[['numbers', 'Calls and questions'], ['said', 'Conversations']]} value={tab} onChange={setTab} />
-      {tab === 'said' ? <Conversations /> : <Numbers />}
+      <Tabs label="Calls" items={[['numbers', 'Calls and questions'], ['callbacks', 'Callback requests'], ['said', 'Conversations']]} value={tab} onChange={setTab} />
+      {tab === 'said' ? <Conversations /> : tab === 'callbacks' ? <Callbacks /> : <Numbers />}
     </>
   );
+}
+
+const CALLBACK_STATUS = [['pending', 'Waiting for a call'], ['in_progress', 'In progress'], ['unreachable', 'Could not reach'], ['resolved', 'Resolved'], ['cancelled', 'Cancelled']];
+
+function Callback({ item, onSaved }) {
+  const [status, setStatus] = useState(item.status), [note, setNote] = useState(item.note);
+  const task = useTask();
+  const save = (event) => {
+    event.preventDefault();
+    task.run('Saving…', async () => {
+      await api(`/callbacks/${item.id}`, json('PUT', { status, note }));
+      onSaved();
+    });
+  };
+  return <article className="adm-card">
+    <div className="adm-row"><h3>{item.name || 'Citizen'} · {item.reference}</h3><a href={`tel:+91${item.mobile}`}>Call +91 {item.mobile}</a></div>
+    <p>{LANG_EN[item.lang] || item.lang} · Requested {new Date(item.created * 1000).toLocaleString()} · Consent to this callback recorded</p>
+    <p style={{ whiteSpace: 'pre-wrap' }}>{item.issue}</p>
+    <form onSubmit={save}>
+      <div className="adm-row"><label className="adm-field">Status<select value={status} onChange={(event) => setStatus(event.target.value)}>{CALLBACK_STATUS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="adm-field adm-grow">Follow-up or resolution note<textarea rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label></div>
+      <div className="adm-row"><button className="adm-primary" disabled={!!task.busy}>Save callback update</button><Status {...task} /></div>
+    </form>
+    {item.by_email && <small>Last updated by {item.by_email}</small>}
+  </article>;
+}
+
+function Callbacks() {
+  const [status, setStatus] = useState('pending'), [page, setPage] = useState(1), [data, setData] = useState(null);
+  const [version, setVersion] = useState(0);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setData(null); setError('');
+    api(`/callbacks?${new URLSearchParams({ ...(status ? { status } : {}), page, size: 20 })}`)
+      .then((result) => { if (active) setData(result); })
+      .catch((failure) => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [status, page, version]);
+  return <>
+    <div className="adm-toolbar"><h2>Callback requests</h2><label>Status <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All</option>{CALLBACK_STATUS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button onClick={() => setVersion((value) => value + 1)}>Refresh</button></div>
+    <p className="adm-msg">Citizens asked the support team to call about these issues. Use the phone link to call, then record what happened. Saving a request or changing its status does not place an automated call.</p>
+    <Status busy={!data && !error ? 'Loading callback requests…' : ''} err={error} />
+    {data?.items.map((item) => <Callback key={`${item.id}-${item.updated}`} item={item} onSaved={() => setVersion((value) => value + 1)} />)}
+    {data && !data.items.length && <Empty title="No callback requests here">New website requests appear under Waiting for a call.</Empty>}
+    {data && <Pager page={page} size={data.size} total={data.total} onPage={setPage} />}
+  </>;
 }
 
 function Numbers() {

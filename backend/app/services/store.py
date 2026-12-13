@@ -36,6 +36,10 @@ _SCHEMA = [
     "CREATE INDEX IF NOT EXISTS desk_tokens_day ON desk_tokens (day)",
     # Inbound phone calls: no number; id is a hash of the agent's call id. What was said is in `conversations` under the same id.
     "CREATE TABLE IF NOT EXISTS phone_calls (id TEXT PRIMARY KEY, at {real} NOT NULL, lang TEXT, duration INTEGER, outcome TEXT, request_type TEXT, submitted INTEGER)",
+    "CREATE TABLE IF NOT EXISTS callbacks (id TEXT PRIMARY KEY, created {real} NOT NULL, updated {real} NOT NULL, "
+    "mobile TEXT NOT NULL, lang TEXT NOT NULL, detail TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL, by_email TEXT)",
+    "CREATE INDEX IF NOT EXISTS callbacks_created ON callbacks (created)",
+    "CREATE INDEX IF NOT EXISTS callbacks_mobile ON callbacks (mobile, created)",
     # Outbound call campaigns (services/campaigns.py). call_optout is the do-not-call list.
     "CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, name TEXT NOT NULL, purpose TEXT NOT NULL, lang TEXT NOT NULL, "
     "status TEXT NOT NULL, created_at {real} NOT NULL, created_by TEXT)",

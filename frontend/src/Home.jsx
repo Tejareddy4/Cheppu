@@ -4,6 +4,7 @@ import { Journey } from './Guide.jsx';
 import { MeetingCard, NoticeRow } from './pages.jsx';
 import { useSite } from './Site.jsx';
 import Icon from './components/Icon.jsx';
+import { CallHelp } from './Contact.jsx';
 
 export default function Home() {
   const { lang, t } = useSite();
@@ -67,6 +68,10 @@ export default function Home() {
           <p>{t('You do not need to know the name of a form. Tell Cheppu what you need, in your own words. We will take it one question at a time.', 'మీకు ఫారం పేరు తెలియనవసరం లేదు. మీ అవసరం మీ మాటల్లో చెప్పుకు చెప్పండి. ఒక్కో ప్రశ్నతో ముందుకు వెళ్దాం.')}</p>
           <div className="row"><a className="btn" href="/kiosk">{t('Talk to Cheppu', 'చెప్పుతో మాట్లాడండి')}</a><a className="more" href="/guide">{t('See how it works', 'ఎలా ఉపయోగించాలో చూడండి')}</a></div>
         </div>
+      </section>
+
+      <section className="section">
+        <CallHelp compact />
       </section>
 
       <section className="section">

@@ -1,0 +1,110 @@
+from uuid import uuid4
+
+import pytest
+from cryptography.fernet import Fernet
+
+from app import config
+from app.main import app
+from app.services import auth, callbacks, office, seal, store
+
+
+@pytest.fixture(autouse=True)
+def isolated_callbacks(monkeypatch):
+    store._run('DELETE FROM callbacks')
+    monkeypatch.setattr(config, 'DATA_KEY', Fernet.generate_key().decode())
+
+
+@pytest.fixture
+def admin(client):
+    app.dependency_overrides[auth.require_admin] = lambda: {'email': 'staff@example.com'}
+    yield client
+    app.dependency_overrides.pop(auth.require_admin, None)
+
+
+def payload(**changes):
+    return {'request_id': str(uuid4()), 'name': 'Example Citizen', 'mobile': '+91 90000 12345',
+            'issue': 'Help with a water supply request', 'lang': 'ta-IN', 'consent': True, **changes}
+
+
+def test_public_contact_exposes_only_explicit_support_number(client, monkeypatch):
+    monkeypatch.setattr(config, 'PUBLIC_SUPPORT_PHONE', '+91 79658 63004')
+    monkeypatch.setattr(config, 'PUBLIC_SUPPORT_HOURS', 'Monday to Friday')
+    monkeypatch.setattr(config, 'LIVE_AGENT_NUMBER', '+919999999999')
+    assert client.get('/api/contact').json() == {'phone': '+917965863004', 'hours': 'Monday to Friday'}
+    monkeypatch.setattr(config, 'PUBLIC_SUPPORT_PHONE', '')
+    assert client.get('/api/contact').json() == {'phone': '', 'hours': ''}
+    monkeypatch.setattr(config, 'PUBLIC_SUPPORT_PHONE', 'javascript:alert(1)')
+    assert client.get('/api/contact').json()['phone'] == ''
+
+
+def test_request_is_durable_private_idempotent_and_does_not_dial(admin, monkeypatch):
+    from app.services import campaigns
+    monkeypatch.setattr(campaigns, 'start_worker', lambda: pytest.fail('A callback request must not dial'))
+    body = payload()
+    first = admin.post('/api/callbacks', json=body)
+    assert first.status_code == 201
+    assert first.json() == {'received': True, 'reference': 'CB-' + body['request_id'][:8].upper()}
+    assert admin.post('/api/callbacks', json=body).json() == first.json()
+    result = admin.get('/api/admin/callbacks?status=pending').json()
+    assert result['total'] == 1
+    saved = result['items'][0]
+    assert saved['mobile'] == '9000012345' and saved['lang'] == 'ta-IN' and saved['consent'] is True
+    assert saved['issue'] == body['issue'] and saved['name'] == body['name']
+    raw = store._run('SELECT detail FROM callbacks', fetch=True)[0][0]
+    assert 'water supply' not in raw and 'Example Citizen' not in raw
+    assert store._run('SELECT COUNT(*) FROM campaign_calls', fetch=True)[0][0] == 0
+
+
+@pytest.mark.parametrize('changes', [
+    {'consent': False}, {'consent': 'true'}, {'consent': 1}, {'mobile': '12345'},
+    {'mobile': 'call 9000012345'}, {'mobile': '+449000012345'}, {'issue': '     '},
+    {'issue': 'x' * 601}, {'lang': 'unknown'}, {'request_id': 'bad'},
+])
+def test_rejects_invalid_or_unconsented_requests(client, changes):
+    assert client.post('/api/callbacks', json=payload(**changes)).status_code in (400, 422)
+    assert callbacks.list_requests('', 1, 20)['total'] == 0
+
+
+def test_normalizes_native_digits_and_limits_repeated_requests(client):
+    body = payload(mobile='౯౦౦౦౦౧౨౩౪౫')
+    assert client.post('/api/callbacks', json=body).status_code == 201
+    for _ in range(2):
+        assert client.post('/api/callbacks', json=payload()).status_code == 201
+    assert client.post('/api/callbacks', json=payload()).status_code == 429
+    assert client.post('/api/callbacks', json=body).status_code == 201  # retries still work at the limit
+
+
+def test_queue_and_updates_require_admin(client):
+    assert client.get('/api/admin/callbacks').status_code in (401, 503)
+    assert client.put(f'/api/admin/callbacks/{uuid4()}', json={'status': 'resolved'}).status_code in (401, 503)
+    assert client.get('/api/callbacks').status_code in (404, 405)
+
+
+def test_admin_updates_resolution_and_filters_queue(admin):
+    body = payload()
+    admin.post('/api/callbacks', json=body)
+    path = '/api/admin/callbacks/' + body['request_id']
+    assert admin.put(path, json={'status': 'in_progress', 'note': 'Called, checking the document list'}).status_code == 200
+    assert admin.get('/api/admin/callbacks?status=pending').json()['total'] == 0
+    assert admin.put(path, json={'status': 'resolved', 'note': 'Explained the next step'}).status_code == 200
+    row = admin.get('/api/admin/callbacks?status=resolved').json()['items'][0]
+    assert row['note'] == 'Explained the next step' and row['by_email'] == 'staff@example.com'
+    assert admin.put(path, json={'status': 'bogus'}).status_code == 422
+    assert admin.put(f'/api/admin/callbacks/{uuid4()}', json={'status': 'resolved'}).status_code == 404
+    assert admin.get('/api/admin/callbacks?size=101').status_code == 422
+
+
+def test_database_failure_never_confirms_receipt(client, monkeypatch):
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(callbacks, 'request', lambda *args: (_ for _ in ()).throw(RuntimeError('database unavailable')))
+    with TestClient(app, raise_server_exceptions=False) as unavailable:
+        response = unavailable.post('/api/callbacks', json=payload())
+    assert response.status_code == 500 and 'received' not in response.text
+
+
+def test_admin_contact_settings_validate_and_update_immediately(admin, monkeypatch):
+    for attr in office.ATTRS:
+        monkeypatch.setattr(config, attr, getattr(config, attr))
+    assert admin.put('/api/admin/settings', json={'values': {'PUBLIC_SUPPORT_PHONE': 'javascript:alert(1)'}}).status_code == 400
+    assert admin.put('/api/admin/settings', json={'values': {'PUBLIC_SUPPORT_PHONE': '+91 79658 63004', 'PUBLIC_SUPPORT_HOURS': 'Weekdays, 10 am to 5 pm IST'}}).status_code == 200
+    assert admin.get('/api/contact').json() == {'phone': '+917965863004', 'hours': 'Weekdays, 10 am to 5 pm IST'}

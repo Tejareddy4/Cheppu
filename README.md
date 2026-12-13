@@ -5,6 +5,8 @@ It confirms important details before drafting and provides the suggested office 
 
 The public portal includes an illustrated start page, a step-by-step guide and a text/voice chat assistant. See [provider fallback and troubleshooting](FALLBACKS.md) for the current provider order, setup and validation limits.
 
+Visitors can call **+91 79658 63004** from the homepage or `/contact`, or request a callback with their number, issue, chosen language and consent. Staff handle requests in **Admin → Calls → Callback requests**, where they can dial the citizen and record progress or a resolution. Requests do not automatically trigger outbound campaigns. Change the public phone and optional calling hours in **Admin → Settings**, or with `PUBLIC_SUPPORT_PHONE` and `PUBLIC_SUPPORT_HOURS`.
+
 ## How it works
 
 Gemini Live (`gemini-3.8-live`) can act as the ear and mouth for a live conversation. It has one tool, `cheppu_turn`, and sends what it hears to the app.

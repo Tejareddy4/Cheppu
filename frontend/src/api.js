@@ -73,6 +73,8 @@ export const matchForm = (problem, lang) => req('/forms/match', json('POST', { p
 export const openForm = (form_id, lang) => req('/forms/prepare', json('POST', { form_id, lang })); // {form, labels}
 // Public portal API, no sign-in needed.
 export const listServices = (lang) => req(`/services?lang=${lang}`);
+export const getContact = () => req('/contact', { signal: AbortSignal.timeout(10000) });
+export const requestCallback = (body, signal) => req('/callbacks', { ...json('POST', body), signal });
 export const checkEligibility = (key, body) => req(`/services/${key}/eligibility`, json('POST', body)); // {answers, text, lang}
 export const listNotices = () => req('/notices');
 export const askOffice = (question, lang, signal, history = []) => once('/ask', { ...json('POST', { question, lang, history }), signal });

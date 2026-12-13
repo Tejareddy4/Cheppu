@@ -3,6 +3,7 @@
 Saved in the `settings` table under "office"; they override .env on startup and on save, like services/ai.py.
 """
 import logging
+import re
 import secrets
 from urllib.parse import urlsplit
 
@@ -11,7 +12,7 @@ from app.services import store
 from app.services.ai import _mask
 
 log = logging.getLogger("cheppu.office")
-PLAIN = ("EVOLUTION_API_URL", "EVOLUTION_INSTANCE", "WHATSAPP_WEBHOOK_URL", "WHATSAPP_OFFICE_TO", "OFFICE_HELPLINE")
+PLAIN = ("EVOLUTION_API_URL", "EVOLUTION_INSTANCE", "WHATSAPP_WEBHOOK_URL", "WHATSAPP_OFFICE_TO", "OFFICE_HELPLINE", "PUBLIC_SUPPORT_PHONE", "PUBLIC_SUPPORT_HOURS")
 SECRET = "EVOLUTION_API_KEY"
 ATTRS = (*PLAIN, SECRET, "WHATSAPP_WEBHOOK_SECRET")
 WEBHOOK_PATH = "/api/whatsapp/webhook"
@@ -51,6 +52,10 @@ def update(values: dict[str, str], key: str = "") -> None:
     """values: "" goes back to .env. key "" keeps the saved one."""
     s = _saved()
     new = {a: str(values[a]).strip() for a in PLAIN if a in values}
+    if new.get("PUBLIC_SUPPORT_PHONE") and not public_phone(new["PUBLIC_SUPPORT_PHONE"]):
+        raise ValueError("Public support phone must be an Indian mobile or a number with country code (for example +91 followed by 10 digits)")
+    if len(new.get("PUBLIC_SUPPORT_HOURS", "")) > 160:
+        raise ValueError("Calling hours must be 160 characters or fewer")
     for a, name in (("EVOLUTION_API_URL", "The Evolution API address"), ("WHATSAPP_WEBHOOK_URL", "The webhook address")):
         if a in new:
             new[a] = _url(new[a], name)
@@ -69,3 +74,16 @@ def update(values: dict[str, str], key: str = "") -> None:
         s["WHATSAPP_WEBHOOK_SECRET"] = secrets.token_urlsafe(32)  # Evolution sends it back with every message; nobody types it
     store.set_setting("office", {k: v for k, v in s.items() if v})
     _apply(s)
+
+
+def public_phone(value: str) -> str:
+    """Only explicit public configuration becomes a telephone link; never expose transfer/private numbers."""
+    number = re.sub(r"[\s().-]", "", value)
+    if re.fullmatch(r"[6-9][0-9]{9}", number):
+        return "+91" + number
+    return number if re.fullmatch(r"\+[1-9][0-9]{7,14}", number) else ""
+
+
+def public_contact() -> dict:
+    number = public_phone(config.PUBLIC_SUPPORT_PHONE)
+    return {"phone": number, "hours": config.PUBLIC_SUPPORT_HOURS if number else ""}

@@ -151,6 +151,8 @@ VOICE_CALL_TO_OVERRIDE = os.getenv("VOICE_CALL_TO_OVERRIDE", "")  # test mode: e
 APP_URL = os.getenv("APP_URL", "").rstrip("/")  # public base URL; Sarvam posts each call result to <APP_URL>/api/campaigns/webhook/<token>
 # Optional spoken text for callers who ask for a person, e.g. "040 1234 5678, Monday to Friday 10 to 5". Empty = promise a callback.
 OFFICE_HELPLINE = os.getenv("OFFICE_HELPLINE", "")
+PUBLIC_SUPPORT_PHONE = os.getenv("PUBLIC_SUPPORT_PHONE", "+917965863004").strip()
+PUBLIC_SUPPORT_HOURS = os.getenv("PUBLIC_SUPPORT_HOURS", "").strip()
 LIVE_AGENT_NUMBER = os.getenv("LIVE_AGENT_NUMBER", "").strip()  # a person the phone agent transfers the call to; empty = only the help line is read out
 # LiveKit Cloud project (wss://<project>.livekit.cloud) for the desk's talking avatar. Empty = avatar off.
 LIVEKIT_URL = os.getenv("LIVEKIT_URL", "")

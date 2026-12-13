@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.api import admin, agent, avatar, campaigns, desk, forms, letter, live, public, session, voice, whatsapp_chat, whatsapp_history
+from app.api import admin, agent, avatar, callbacks, campaigns, desk, forms, letter, live, public, session, voice, whatsapp_chat, whatsapp_history
 from app.services import admin_chat, ai, auth, evolution, form_agent, intents, notices, office, rag, service_forms, store, templates
 from app.services import campaigns as campaign_jobs
 
@@ -29,6 +29,7 @@ app.include_router(desk.router)
 app.include_router(whatsapp_chat.router)
 app.include_router(whatsapp_history.router)
 app.include_router(campaigns.router)
+app.include_router(callbacks.router)
 ai.load()  # admin model/key overrides from the DB
 office.load()  # WhatsApp server and help line from /admin Settings
 service_forms.load_all()  # questions, offices and documents changed in /admin Services
