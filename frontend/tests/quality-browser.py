@@ -95,7 +95,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Quality page overflows mobile viewport"
     page.goto(base + "/")
-    page.get_by_role("button", name="Chat or speak", exact=True).click()
+    page.get_by_role("button", name="Ask Cheppu", exact=True).click()
     expect(page.get_by_text("Text conversations are saved", exact=False)).to_be_visible()
     page.get_by_label("Your question", exact=True).fill("Where is the office?")
     page.get_by_role("button", name="Send", exact=True).click()

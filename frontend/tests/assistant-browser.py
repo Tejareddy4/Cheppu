@@ -169,7 +169,7 @@ with sync_playwright() as p:
     """)
     page.goto(BASE + "/services/income_certificate")
     def citizen(question):
-        page.get_by_role("button", name="Chat or speak", exact=True).click()
+        page.get_by_role("button", name="Ask Cheppu", exact=True).click()
         page.locator("#citizen-question").fill(question)
         with page.expect_response(lambda r: r.url.endswith("/api/ask")) as response:
             page.get_by_role("button", name="Send", exact=True).click()

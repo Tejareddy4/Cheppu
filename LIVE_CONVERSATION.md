@@ -1,6 +1,6 @@
 # Continuous assistant conversation
 
-Choose **Live conversation**, above the citizen Chat or speak button or inside the staff assistant. After one start action, Cheppu recognizes a question, sends it to the appropriate assistant, reads the answer, then automatically listens for the next question. There is no Send step between live turns. The normal microphone-and-text workflow remains available after Stop.
+Choose **Live conversation**, above the citizen Ask Cheppu button or inside the staff assistant. After one start action, Cheppu recognizes a question, sends it to the appropriate assistant, reads the answer, then automatically listens for the next question. There is no Send step between live turns. The normal microphone-and-text workflow remains available after Stop.
 
 The three parts are coordinated by one cancellable session: **speech recognition → citizen or staff assistant/RAG → speech playback**. They share recent conversation context through the existing bounded API contract. Public transcripts retain their existing quality-review behavior and mark live questions as voice input. Private staff answers still require admin authentication. Raw audio is not added to conversation history.
 
