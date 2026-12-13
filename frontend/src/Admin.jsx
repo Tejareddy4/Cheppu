@@ -18,6 +18,8 @@ import WhatsAppHistory from './AdminWhatsAppHistory.jsx';
 import { navigate, usePath } from './router.js';
 import { Dictate } from './voice.jsx';
 import AdminChat from './components/AdminChat.jsx';
+import Icon from './components/Icon.jsx';
+import useAssistantFocus from './hooks/useAssistantFocus.js';
 
 export const LANG_EN = Object.fromEntries(LANGS.map((l) => [l.code, l.en]));
 export const WA_STATUS = { sent: 'good', delivered: 'good', read: 'good', failed: 'critical', error: 'critical', pending: 'neutral', skipped: 'neutral' };
@@ -590,6 +592,8 @@ const PAGES = { overview: Overview, desk: Desk, services: Services, notices: Not
 const OLD = { subs: 'submissions', house: 'citizens', kb: 'knowledge' }; // bookmarks from when pages were /admin#subs
 
 export default function Admin() {
+  useAssistantFocus();
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [state, setState] = useState('loading');
   const [me, setMe] = useState(null);
   const [err, setErr] = useState('');
@@ -637,6 +641,7 @@ export default function Admin() {
       <Confirm />
       <nav className="adm-side" aria-label="Admin">
         <a className="adm-brand" href="/">Cheppu <small>admin</small></a>
+        <button type="button" className="adm-assistant-launch" aria-haspopup="dialog" aria-expanded={assistantOpen} onClick={() => setAssistantOpen(true)}><Icon name="chat" size={22} />Cheppu · Assistant</button>
         {NAV.map(([group, ...items]) => (
           <div key={group} className="adm-group"><small>{group}</small>
             {items.map(([id, name]) => <a key={id} href={`/admin/${id}`} aria-current={tab === id ? 'page' : undefined}>{name}</a>)}
@@ -645,7 +650,7 @@ export default function Admin() {
         <div className="adm-me"><small title={me?.email}>{me?.email}</small><button onClick={out}>Sign out</button></div>
       </nav>
       <main className="adm-main" key={tab}><Page go={go} /><Dictate /></main>
-      <AdminChat />
+      <AdminChat key={me?.email} open={assistantOpen} onClose={() => setAssistantOpen(false)} />
     </div>
   );
 }

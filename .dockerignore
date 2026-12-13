@@ -10,3 +10,8 @@
 .git
 **/.env.*
 !**/.env.example
+**/app.env
+**/runtime.env
+docs
+.agents
+.neon

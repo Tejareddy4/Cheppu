@@ -1,0 +1,14 @@
+.assistant-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.assistant-actions a{display:block;padding:9px 12px;border:1px solid #1f4e45;border-radius:8px;color:#174137;background:#f4fbf7;text-decoration:none;font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.assistant-actions a:hover{background:#e3f0e8}
+.assistant-focus{outline:3px solid #b77900!important;outline-offset:7px;background-color:#fff4cc!important;scroll-margin-top:100px}
+@media(prefers-reduced-motion:reduce){.assistant-focus{scroll-behavior:auto}}
+.live-conversation{padding:8px 0;display:grid;gap:6px;white-space:normal}
+.live-conversation-buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.live-conversation-buttons>span{font-size:13px}.live-conversation small{line-height:1.4}
+.live-conversation .live-toggle[aria-pressed=true],.adm .live-conversation .live-toggle[aria-pressed=true]{background:#922d24;color:white}
+.chat-compose[data-live=true]>label,.chat-compose[data-live=true]>textarea,.chat-compose[data-live=true]>.row,
+.office-assistant-compose[data-live=true]>label,.office-assistant-compose[data-live=true]>textarea,.office-assistant-compose[data-live=true]>.office-assistant-controls,.office-assistant-compose[data-live=true]>small{display:none}
+.chat-launch-group{position:fixed;right:1.25rem;bottom:max(1rem,env(safe-area-inset-bottom));z-index:35;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:calc(100vw - 2rem)}
+.chat-launch-group .chat-launch{position:static}.chat-launch-group .live-launch{border-radius:2rem;box-shadow:0 3px 18px #0003;border:2px solid var(--paper)}
+@media print{.chat-launch-group{display:none!important}}

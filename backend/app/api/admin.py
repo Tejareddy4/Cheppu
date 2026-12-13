@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field
 from app import config
 from app.api import quality as quality_api
 from app.services import admin_chat, ai, auth, cases, eligibility, intents, notices, office, rag, service_forms, store, templates
+from app.services import assistant_navigation
+from app.services.assistant_contract import AssistantIn
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
@@ -156,16 +158,21 @@ def submissions(mobile: str | None = None, _: dict = Depends(auth.require_admin)
     return rows
 
 
-class ChatIn(BaseModel):
-    question: str = Field(min_length=2, max_length=600)
+ChatIn = AssistantIn
+
+
+@router.get("/assistant")
+def assistant_capabilities(_: dict = Depends(auth.require_admin)):
+    return {"audience": "admin", "version": 1, "actions": assistant_navigation.catalog(audience="admin")}
 
 
 @router.post("/chat")
+@router.post("/assistant/chat")
 def chat(body: ChatIn, _: dict = Depends(auth.require_admin)):
     """The assistant in the admin panel: RAG over this office's own records (submissions, WhatsApp
-    chats, calls) plus the knowledge base, with exact counts from SQL. See services/admin_chat.py."""
+    chats, calls) plus published service facts, with counts from SQL. See services/admin_chat.py."""
     try:
-        return admin_chat.ask(body.question.strip())
+        return admin_chat.ask(body.question.strip(), body.lang, [t.model_dump() for t in body.history], body.page)
     except Exception as e:
         log.warning("admin chat failed: %s", e)
         raise HTTPException(502, "the assistant could not answer just now; try again") from e

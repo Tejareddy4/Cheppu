@@ -20,7 +20,7 @@ def _font_b64(file: str) -> str:
 def render_html(letter: Letter) -> str:
     labels = i18n.pack(letter.lang)["letter"]
     # Embed only the fonts for scripts that appear (names may be in another script than the letter).
-    text = letter.model_dump_json() + " ".join(str(v) for v in labels.values())
+    text = letter.model_dump_json(exclude={"readback"}) + " ".join(str(v) for v in labels.values())
     fonts = [_font_b64(i18n.FONT_FILES[c]) for c in sorted(i18n.script_langs(text)) if c in i18n.FONT_FILES]
     return _env.get_template("letter.html").render(letter=letter, t=labels, fonts=fonts)
 
@@ -31,7 +31,8 @@ _rendered: dict[str, str] = {}  # session -> letter JSON last rendered. ponytail
 def ensure_pdf(session_id: str, letter: Letter) -> bool:
     """Render only when the letter changed. Every reply at DONE lands here, and a Chromium render takes seconds.
     True when it rendered (a new or changed letter)."""
-    key = letter.model_dump_json()
+    # Spoken review language can change without changing the printed letter.
+    key = letter.model_dump_json(exclude={"readback"})
     if _rendered.get(session_id) == key and (PDF_DIR / f"{session_id}.pdf").exists():
         return False
     make_pdf(session_id, letter)

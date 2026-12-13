@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app import config
 from app.services import eligibility, form_agent, i18n, meetings, phone_lookup, quality, store
 from app.services.privacy import redact
+from app.services import assistant_navigation
 
 router = APIRouter(prefix="/api")
 
@@ -109,18 +110,26 @@ class AskIn(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list, max_length=4)
     conversation_id: UUID | None = None
     input_mode: Literal["text", "voice"] = "text"
+    page: str = Field(default="", max_length=240)
+
+
+@router.get("/assistant")
+def assistant_capabilities():
+    return {"audience": "citizen", "version": 1, "actions": assistant_navigation.catalog()}
 
 
 @router.post("/ask")
+@router.post("/assistant/chat")
 def ask(body: AskIn) -> dict:
     """A free question from the homepage, typed or spoken, answered from the knowledge base."""
     lang = _lang(body.lang)
     history = "\n".join(f"Citizen: {redact(turn.question)}\nAssistant: {redact(turn.answer)}" for turn in body.history)
     cid = body.conversation_id or uuid4()
+    route = assistant_navigation.resolve(body.question, lang, history=[t.model_dump() for t in body.history], page=body.page)
     with quality.capture(body.question, lang, conversation_id=f"portal_{cid.hex}", surface="citizen_chat", input_mode=body.input_mode, history=history) as trace:
-        answer = phone_lookup.answer(redact(body.question), lang, "web", history=history)
+        answer = route.get("answer") or (route["actions"][0]["label"] if route.get("navigation") else phone_lookup.answer(redact(body.question), lang, "web", history=history))
         quality.mark(answer=answer)
-    return {"answer": answer, "conversation_id": str(cid), "turn_id": trace["id"], "recorded": trace.get("saved", False)}
+    return {"answer": answer, "lang": lang, "actions": route["actions"], "navigation": route["navigation"], "conversation_id": str(cid), "turn_id": trace["id"], "recorded": trace.get("saved", False)}
 
 
 @router.delete("/ask/{conversation_id}")

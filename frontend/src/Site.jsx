@@ -1,5 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { usePath } from './router.js';
+import useAssistantFocus from './hooks/useAssistantFocus.js';
 import Toasts from './components/Toasts.jsx';
 import { hush, SpeakButton } from './voice.jsx';
 import Home from './Home.jsx';
@@ -81,6 +82,7 @@ function Page({ path }) {
 }
 
 export default function Site() {
+  useAssistantFocus();
   const path = usePath();
   const [lang, setLang] = useState(() => preferredLanguage(saved('site_lang'), navigator.languages));
   const [welcome, setWelcome] = useState(() => !supportedLanguage(saved('site_lang')));

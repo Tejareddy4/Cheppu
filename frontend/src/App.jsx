@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl, warm } from './api';
-import { LANGS, STATUS, NEW_LABEL, guideFor } from './languages';
+import { LANGS, STATUS, NEW_LABEL, guideFor, bcp, iso2 } from './languages';
+import { translate } from './siteLanguage';
 import Avatar from './components/Avatar';
 import LiveOfficer from './components/LiveOfficer';
 import { ensureOfficer } from './avatar/liveOfficer';
@@ -117,6 +118,7 @@ export default function App() {
   const fieldIcon = confirmedField?.key;
   const labels = STATUS[s.lang] || STATUS['en-IN'];
   const guide = guideFor(s.lang);
+  const t = (en, te) => translate(s.lang, en, te);
   const micLabel = guide[status] || guide.idle;
   const micAction = status === 'listening' ? guide.stop : status === 'speaking' ? guide.skip : status === 'paused' ? guide.continue : status === 'thinking' ? guide.thinking : guide.tap;
   const submitTyped = (e) => { e.preventDefault(); const answer = typedAnswer.trim(); if (!answer) return; setTypedAnswer(''); setTyping(false); s.sendText(answer); };
@@ -126,15 +128,20 @@ export default function App() {
     <section className={`stage${!sessionId ? ' stage-start' : ''}${done ? ' stage-done' : ''}`}>
       {sessionId && <header className="topbar">
         <button type="button" className="new-conversation" onClick={newConversation} aria-label={NEW_LABEL[s.lang] || 'New'}><Icon name="plus" size={18} weight={2.6} /><span>{NEW_LABEL[s.lang] || 'New'}</span></button>
-        <div className="step-dots" role="img" aria-label={`Step ${stepNumber(step)} of 4`}>{[1,2,3,4].map((n) => <i key={n} className={n < stepNumber(step) ? 'active' : n === stepNumber(step) ? 'active current' : ''} />)}</div>
-        <button ref={languageTriggerRef} type="button" className="icon-btn globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label="Change language" aria-expanded={languagePickerOpen}><Icon name="globe" size={22} /></button>
+        <div className="step-dots" role="img" aria-label={t('Step {step} of 4', '4 దశల్లో {step}వ దశ').replace('{step}', stepNumber(step))}>{[1,2,3,4].map((n) => <i key={n} className={n < stepNumber(step) ? 'active' : n === stepNumber(step) ? 'active current' : ''} />)}</div>
+        <button ref={languageTriggerRef} type="button" className="icon-btn globe" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen((open) => !open); }} aria-label={t('Change language', 'భాష మార్చండి')} aria-expanded={languagePickerOpen}><Icon name="globe" size={22} /></button>
+        {!verifyOpen && !done && data?.verification?.stage === 'asked' && step !== 'SUMMARY' && (
+          <button type="button" className="verify-chip" onClick={() => setVerifyOpen(true)}>
+            <span aria-hidden="true">🪪</span>{t('Verify ID', 'గుర్తింపు ధృవీకరణ')}
+          </button>
+        )}
       </header>}
       {sessionId && languagePickerOpen && <div className="sheet-backdrop" onClick={() => setLanguagePickerOpen(false)}>
-        <div ref={languagePickerRef} className="sheet language-switcher" role="dialog" aria-modal="true" aria-label="Choose language" onClick={(e) => e.stopPropagation()}>
+        <div ref={languagePickerRef} className="sheet language-switcher" role="dialog" aria-modal="true" aria-label={t('Choose language', 'భాషను ఎంచుకోండి')} onClick={(e) => e.stopPropagation()}>
           <span className="grabber" aria-hidden="true" />
-          <div className="sheet-head"><h2>{guide.choose}</h2><button type="button" className="sheet-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label="Close language menu"><Icon name="xmark" size={16} weight={2.8} /></button></div>
+          <div className="sheet-head"><h2>{guide.choose}</h2><button type="button" className="sheet-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label={t('Close language menu', 'భాషల జాబితాను మూసివేయండి')}><Icon name="xmark" size={16} weight={2.8} /></button></div>
           <div className="lang-grid lang-grid-switch">
-            {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}{s.lang === l.code && <Icon name="check" size={18} weight={2.8} className="lang-check" />}</button>)}
+            {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={iso2(l.code)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}{s.lang === l.code && <Icon name="check" size={18} weight={2.8} className="lang-check" />}</button>)}
           </div>
         </div>
       </div>}
@@ -143,17 +150,17 @@ export default function App() {
         <div className="brand"><span lang="te">చెప్పు</span><small lang="en">Cheppu</small></div>
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
         <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
-        <div className="lang-grid" role="group" aria-label="Choose language">
-          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={l.code.slice(0,2)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); officerTap(); s.startSession(l.code); }} aria-label={l.en}>{l.name}</button>)}
+        <div className="lang-grid" role="group" aria-label={t('Choose language', 'భాషను ఎంచుకోండి')}>
+          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={iso2(l.code)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); officerTap(); s.startSession(l.code); }} aria-label={l.name}>{l.name}</button>)}
         </div>
       </> : <>
         {done ? <>
           <LiveOfficer status={status} gesture={s.gesture} speech={s.speech} happy />
-          <p className="caption" aria-live="polite" lang={s.lang}>{labels.letterReady}</p>
-          {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open letter PDF"><span className="doc-tile" aria-hidden="true"><Icon name="doc" size={30} weight={1.8} /></span><span className="letter-meta"><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></span><Icon name="chevron" size={20} className="chev" /></a> : <div className="document-icon" aria-hidden="true"><Icon name="doc" size={56} weight={1.5} /></div>}
+          <p className="caption" aria-live="polite" lang={bcp(s.lang)}>{labels.letterReady}</p>
+          {url ? <a className="letter-preview" href={url} target="_blank" rel="noopener noreferrer" aria-label={t('Open letter PDF', 'లేఖ PDF తెరవండి')}><span className="doc-tile" aria-hidden="true"><Icon name="doc" size={30} weight={1.8} /></span><span className="letter-meta"><strong>{data?.request_title || labels.letterReady}</strong><small>PDF</small></span><Icon name="chevron" size={20} className="chev" /></a> : <div className="document-icon" aria-hidden="true"><Icon name="doc" size={56} weight={1.5} /></div>}
           <DoneActions url={url} sessionId={sessionId} lang={s.lang} />
           <div className="done-tools">
-            <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = s.lang; window.speechSynthesis?.speak(utterance); } }} aria-label="Replay last reply"><Icon name="speaker" /></button>
+            <button className="corner replay" onClick={(e) => { e.stopPropagation(); if (data?.reply) { window.speechSynthesis?.cancel(); const utterance = new SpeechSynthesisUtterance(data.reply); utterance.lang = bcp(s.lang); window.speechSynthesis?.speak(utterance); } }} aria-label={t('Replay last reply', 'చివరి సమాధానం మళ్లీ వినండి')}><Icon name="speaker" /></button>
             <button className="corner restart" onClick={newConversation} aria-label={labels.startOver}><Icon name="restart" /></button>
             <button className={`corner delete ${deleteArmed ? 'armed' : ''}`} onClick={(e) => { e.stopPropagation(); if (deleteArmed) { s.deleteData(); setDeleteArmed(false); } else { setDeleteArmed(true); setTimeout(() => setDeleteArmed(false), 4000); } }} aria-label={labels.deleteData}><Icon name="trash" />{deleteArmed && <span>{labels.deleteData}</span>}</button>
           </div>
@@ -161,17 +168,17 @@ export default function App() {
         </> : <>
           <LiveOfficer status={status} gesture={s.gesture} speech={s.speech} />
           {step === 'DRAFT' ? (
-            <p className="caption caption-drafting" aria-live="polite" lang={s.lang}>
+            <p className="caption caption-drafting" aria-live="polite" lang={bcp(s.lang)}>
               <span className="pen" aria-hidden="true">✍️</span>
               {guide.drafting || 'Writing your letter, one moment…'}
             </p>
           ) : (
-            <>{notice && <p className="notice" role="status" lang={s.lang}>{notice}</p>}
-            <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={s.lang}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p></>
+            <>{notice && <p className="notice" role="status" lang={bcp(s.lang)}>{notice}</p>}
+            <p className={`caption${step === 'CONFIRM_VALUE' ? ' caption-confirm-value' : ''}`} aria-live="polite" lang={bcp(s.lang)}>{s.heard ? '' : step === 'REVIEW' ? labels.letterReady : step === 'SUMMARY' ? '' : data?.display_prompt || data?.reply || ''}</p></>
           )}
           {s.micError && <div className="mic-error" role="alert">{guide.micError}</div>}
           {step === 'COLLECT' && <div className="collect-icon" aria-hidden="true">{FIELD_ICONS[data?.current_field || data?.fields?.find((f) => !f.value)?.key] || '📝'}</div>}
-          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{data?.confirming || confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={isYesNo ? (i ? 'No' : 'Yes') : c.label}><span aria-hidden="true">{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={40} weight={3} /> : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={`Change ${f.label}`}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label="Confirm and make my letter"><Icon name="check" size={40} weight={3} /></button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? tone(c, i) : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={tone(c, i) ? (i ? 'No' : 'Yes') : c.label}><span>{tone(c, i) ? <Icon name={i ? 'xmark' : 'check'} size={42} weight={3} /> : c.value === 'unsure' ? '?' : step === 'REVIEW' ? <Icon name={i ? 'pencil' : 'check'} size={40} weight={i ? 2.2 : 3} /> : step === 'ELIGIBILITY' ? '•' : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
+          {step === 'CONFIRM_VALUE' ? <div className="confirm-value"><span>{FIELD_ICONS[fieldIcon] || '📝'}</span><strong>{data?.confirming || confirmedField?.value}</strong><div>{currentChoices.map((c, i) => <button key={c.value} disabled={status === 'thinking'} className={`answer ${i ? 'no' : 'yes'}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={c.label}><span aria-hidden="true">{isYesNo ? <Icon name={i ? 'xmark' : 'check'} size={40} weight={3} /> : c.label}</span>{isYesNo && <small>{c.label}</small>}</button>)}</div></div> : step === 'SUMMARY' ? <div className="summary-grid">{fields.map((f) => <button key={f.key} className="summary-chip" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(`change:${f.key}`); }} aria-label={t('Change {field}', '{field} మార్చండి').replace('{field}', f.label)}><span>{FIELD_ICONS[f.key] || '📝'}</span><b>{f.value}</b></button>)}{currentChoices.filter((c) => !String(c.value).startsWith('change:')).slice(0, 1).map((c) => <button key={c.value} className="summary-ok" disabled={status === 'thinking'} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={t('Confirm and make my letter', 'ధృవీకరించి నా లేఖ తయారు చేయండి')}><Icon name="check" size={40} weight={3} /></button>)}</div> : currentChoices.length > 0 ? <div className="choices">{currentChoices.map((c, i) => <button key={`${c.value}-${i}`} disabled={status === 'thinking'} className={`choice-card ${isYesNo ? tone(c, i) : step === 'REVIEW' ? (i ? 'review-change' : 'review-fine') : ''}`} onClick={(e) => { e.stopPropagation(); choose(c.value); }} aria-label={c.label}><span>{tone(c, i) ? <Icon name={i ? 'xmark' : 'check'} size={42} weight={3} /> : c.value === 'unsure' ? '?' : step === 'REVIEW' ? <Icon name={i ? 'pencil' : 'check'} size={40} weight={i ? 2.2 : 3} /> : step === 'ELIGIBILITY' ? '•' : iconForType(c.value)}</span><small>{isYesNo ? c.label : step === 'REVIEW' ? (i ? labels.reviewChange : labels.reviewFine) : c.label}</small></button>)}</div> : null}
           <div className="voice-controls">
             <p className="status-guide" role="status" aria-live="polite">{micLabel}</p>
             <Orb status={status} level={level} onClick={action} disabled={status === 'thinking' || status === 'connecting'} label={micAction} />
@@ -180,22 +187,15 @@ export default function App() {
           </div>
           {typing && <form className="type-panel sheet" onSubmit={submitTyped}>
             <span className="grabber" aria-hidden="true" />
-            <button type="button" className="sheet-close type-panel-close" onClick={() => setTyping(false)} aria-label="Close typed answer"><Icon name="xmark" size={16} weight={2.8} /></button>
+            <button type="button" className="sheet-close type-panel-close" onClick={() => setTyping(false)} aria-label={t('Close typed answer', 'టైప్ చేసిన సమాధానాన్ని మూసివేయండి')}><Icon name="xmark" size={16} weight={2.8} /></button>
             <label htmlFor="typed-answer">{guide.type}</label>
             <textarea id="typed-answer" value={typedAnswer} onChange={(e) => setTypedAnswer(e.target.value)} placeholder={guide.placeholder} rows="3" autoFocus />
             <button type="submit" disabled={!typedAnswer.trim() || status === 'thinking'}>{guide.send}</button>
           </form>}
-          {s.banner && <button className="retry" onClick={(e) => { e.stopPropagation(); s.retry(); }}><Icon name="restart" size={18} />Retry</button>}
+          {s.banner && <button className="retry" onClick={(e) => { e.stopPropagation(); s.retry(); }}><Icon name="restart" size={18} />{t('Retry', 'మళ్లీ ప్రయత్నించండి')}</button>}
         </>}
       </>}
     </section>
-    {/* Mid-conversation: a small, non-blocking button while the photo check is pending.
-        At the summary the sheet opens by itself; the chip disappears once verification is done. */}
-    {!verifyOpen && !done && data?.verification?.stage === 'asked' && step !== 'SUMMARY' && (
-      <button type="button" className="verify-chip" onClick={() => setVerifyOpen(true)}>
-        <span aria-hidden="true">🪪</span>{s.lang === 'te-IN' ? 'ధృవీకరణ' : 'Verify ID'}
-      </button>
-    )}
     {verifyOpen && (
       <VerifySheet
         verification={data?.verification}

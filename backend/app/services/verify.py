@@ -37,50 +37,28 @@ def min_age_for(request_type: str, title: str = "") -> int | None:
             return age
     return None
 
-# Spoken lines for the gate. English is the fallback; Telugu gets full phrasing (most common kiosk).
-PHRASES = {
-    "en-IN": {
-        "eligible": "Good news — you appear eligible for this.",
-        "not_eligible": "You may not be eligible for this.",
-        "skipped": "The document check is skipped; you can still complete the form — the office will confirm.",
-        "age_bar": "This service needs {age}+ years of age.",
-        "verify_intro": "Now let's verify your identity.",
-        "ask_doc": "The verification screen is open: take a photo of your {doc}, or upload it. You can also say later to skip it.",
-        "ask_any": "The verification screen is open: take a photo of a photo ID, or upload it. You can also say later to skip it.",
-        "not_eligible_continue": "You can still continue if you want — say yes, or no to change your details.",
-        "use_screen": "Please use the screen in front of you to take a photo of your {doc}, or say later.",
-    },
-    "te-IN": {
-        "eligible": "మీరు ఇందుకు అర్హులుగా అనిపిస్తోంది.",
-        "not_eligible": "మీరు ఇందుకు అర్హులు కాకపోవచ్చు.",
-        "skipped": "పత్ర తనిఖీ వదిలేస్తున్నాను; మీరు ఫారం పూర్తి చేయవచ్చు — కార్యాలయం ధృవీకరిస్తుంది.",
-        "age_bar": "ఈ సేవకు {age} ఏళ్లు పైబడి వయస్సు అవసరం.",
-        "verify_intro": "ఇప్పుడు మీ గుర్తింపు ధృవీకరిద్దాం.",
-        "ask_doc": "ధృవీకరణ స్క్రీన్ తెరిచి ఉంది: మీ {doc} ఫోటో తీయండి లేదా అప్‌లోడ్ చేయండి. వదిలేయాలంటే 'తర్వాత' అనండి.",
-        "ask_any": "ధృవీకరణ స్క్రీన్ తెరిచి ఉంది: ఏదైనా గుర్తింపు కార్డు ఫోటో తీయండి లేదా అప్‌లోడ్ చేయండి. వదిలేయాలంటే 'తర్వాత' అనండి.",
-        "not_eligible_continue": "కానీ మీరు కోరుకుంటే కొనసాగవచ్చు — అవును అనండి, లేదా వివరాలు మార్చడానికి కాదు అనండి.",
-        "use_screen": "మీ {doc} ఫోటో తీయడానికి ముందు స్క్రీన్ వాడండి, లేదా 'తర్వాత' అనండి.",
-    },
-}
 
 
 def _p(c, key, **kw) -> str:
-    pack = PHRASES.get(c.lang, PHRASES["en-IN"])
-    return pack[key].format(**kw)
+    from app.services import i18n
+
+    return i18n.ui(c.lang, f"verify_{key}", **kw)
 
 
-def _doc_display(doc: str) -> str:
-    return DOCS.get(doc, doc or DOCS["any"])
+def _doc_display(doc: str, lang: str = "en-IN") -> str:
+    from app.services import i18n
+
+    return i18n.ui(lang, f"verify_doc_{doc if doc in DOCS else 'any'}")
 
 
 def later_label(c) -> str:
-    """The 'I'll do it later' button label (i18n.json has no such key; English is the fallback)."""
-    return {"te-IN": "తర్వాత చేస్తా"}.get(c.lang, "I'll do it later")
+    return _p(c, "later")
 
 
 class Eligibility(BaseModel):
     eligible: bool | None = None
     criteria_en: str = ""  # the rules the AI states for this service (age bar, category, residence)
+    criteria_local: str = ""  # the same criteria in the selected UI language
     reason_local: str = ""  # short, in the citizen's language
     required_doc: str = "any"  # aadhaar | voter | pan | any
     min_age: int | None = None  # the AI's minimum age for this service
@@ -186,16 +164,17 @@ def eligibility(c) -> dict:
         f"Documents the office asks for: {', '.join(rt.get('documents', []) or ['none listed'])}.\n"
         f"Collected details: {json.dumps(details, ensure_ascii=False)}.\n"
         "criteria_en: the eligibility rules in 1-2 short sentences (include the minimum age when the service has one). "
+        f"criteria_local: the same rules in {i18n.pack(c.lang)['name_en']} ({c.lang}). "
         "min_age: the minimum age in whole years for this service, null when there is none. "
         "eligible: true/false/null (null when the details are not enough to tell). reason_local: the eligibility "
-        "decision for the citizen in 1-2 short sentences, in the language of the details (same script). "
+        f"decision for the citizen in 1-2 short sentences, in {i18n.pack(c.lang)['name_en']} ({c.lang}), regardless of the script of their name or details. "
         "required_doc: the single best document to verify the person's identity from the list above — "
         "'aadhaar', 'voter' or 'pan'; 'any' if none of those apply.")
     if e is None:  # mock mode or the model failed: unknown eligibility, any photo ID
         return {"eligible": None, "reason": "", "criteria": "", "required_doc": "any", "min_age": min_age, "checked_at": time.time()}
     model_min = e.min_age if e.min_age and e.min_age > 0 else None
     return {"eligible": e.eligible, "reason": (e.reason_local or e.criteria_en).strip(),
-            "criteria": e.criteria_en.strip(),
+            "criteria": (e.criteria_local or e.criteria_en).strip(),
             "required_doc": e.required_doc if e.required_doc in DOCS else "any",
             "min_age": model_min or min_age,  # the AI's bar; the local table is only the fallback
             "checked_at": time.time()}
@@ -211,7 +190,7 @@ def gate(c) -> dict:
 
 def ask_reply(c) -> str:
     v = c.verification
-    doc = _doc_display(v.get("required_doc", "any"))
+    doc = _doc_display(v.get("required_doc", "any"), c.lang)
     if v.get("eligible") is False:  # shown, and the document step is skipped
         line = _p(c, "not_eligible") + (f" {v.get('reason', '')}" if v.get("reason") else "")
         return f"{line} {_p(c, 'skipped')}"
@@ -310,7 +289,7 @@ def check_document(c, image: bytes) -> dict:
         "minimum age for this service? null when the card shows no date of birth.\n"
         "verdict: your decision — 'pass' when the document is readable, the person matches and the criteria are "
         "met; 'fail' when the age bar is clearly not met or the person clearly differs; 'concern' when unsure.\n"
-        "reason_en: one short sentence. reason_local: the same verdict sentence in the language of the details."
+        f"reason_en: one short sentence. reason_local: the same verdict sentence in {i18n.pack(c.lang)['name_en']} ({c.lang}), regardless of the script of their name or details."
     )}, {"inlineData": {"mimeType": "image/jpeg", "data": _b64(small)}}], DocCheck, timeout=60)
     if x is None:  # model unavailable (mock mode or failure): the deterministic fallback decides
         return _verdict_from({"doc_type": "other", "name": "", "dob": "", "id_last4": "", "readable": False}, c)

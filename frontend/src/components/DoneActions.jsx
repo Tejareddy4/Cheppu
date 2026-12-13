@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { letterDownloadUrl } from '../api';
 import { STATUS } from '../languages';
+import { translate } from '../siteLanguage';
 import Icon from './Icon';
 
 const FILE = 'cheppu-letter.pdf';
@@ -21,6 +22,7 @@ function download(blob) {
 
 export default function DoneActions({ url, sessionId, lang }) {
   const [message, setMessage] = useState('');
+  const t = (en, te) => translate(lang, en, te);
   const labels = STATUS[lang] || STATUS['en-IN'];
   const [ref, setRef] = useState('');
   useEffect(() => { // the CH- reference to track this request at /track
@@ -40,7 +42,7 @@ export default function DoneActions({ url, sessionId, lang }) {
       <button className="done-action" onClick={share} aria-label={labels.share}><Icon name="share" size={24} /><span>{labels.share}</span></button>
       <button className="done-action" onClick={() => printPdf(url)} aria-label={labels.print}><Icon name="print" size={24} /><span>{labels.print}</span></button>
     </>}
-    {ref && <p className="done-note">Reference <b>{ref}</b> · <a href={`/track?ref=${ref}`}>Track status</a></p>}
-    {message && <p className="done-note" role="alert">{message}</p>}
+    {ref && <p className="done-note">{t('Reference', 'రిఫరెన్స్ నంబర్')} <b>{ref}</b> · <a href={`/track?ref=${ref}`}>{t('Track status', 'స్థితి తెలుసుకోండి')}</a></p>}
+    {message && <p className="done-note" role="alert">{t('Sharing is unavailable', 'షేర్ చేయడం అందుబాటులో లేదు')}</p>}
   </div>;
 }

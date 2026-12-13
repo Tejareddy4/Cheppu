@@ -111,6 +111,7 @@ export function useVoiceSession() {
   const liveAllowed = new URLSearchParams(window.location.search).get('live') !== '0';
   const liveToolWait = useRef(null);
   const liveTurnQueue = useRef(Promise.resolve());
+  const liveEpochRef = useRef(0);
   const live = useLiveVoice({
     speech,
     onStatus: setStatus,
@@ -122,7 +123,8 @@ export function useVoiceSession() {
     onTool: async (call, respond, current = () => true) => {
       clearTimeout(liveToolWait.current);
       const sid = sidRef.current;
-      const valid = () => current() && sid === sidRef.current;
+      const epoch = liveEpochRef.current;
+      const valid = () => current() && sid === sidRef.current && epoch === liveEpochRef.current;
       const failed = () => {
         if (!valid()) return;
         setBanner(true);
@@ -236,6 +238,7 @@ export function useVoiceSession() {
   // ---- listening ---------------------------------------------------------
   function interrupt() {
     runRef.current++;
+    liveEpochRef.current++;
     stopPlayRef.current?.();
     srRef.current?.abort();
     rec.cancel();
@@ -318,7 +321,11 @@ export function useVoiceSession() {
     setBanner(false);
     let resp;
     try {
-      resp = await make();
+      // A language change must follow any in-flight form write. Otherwise that
+      // older request can save its old language over the new selection.
+      const pending = liveTurnQueue.current.catch(() => {}).then(() => run === runRef.current ? make() : null);
+      liveTurnQueue.current = pending.then(() => {}, () => {});
+      resp = await pending;
     } catch (e) {
       if (run !== runRef.current) return;
       if (e.status === 404) { // session gone server-side
@@ -456,9 +463,10 @@ export function useVoiceSession() {
   }
 
   function switchLang(l) {
-    if (!sidRef.current || l === langRef.current) return;
+    if (!sidRef.current) return;
     interrupt();
-    changeLang(l);
+    // Commit language and translated choices together in applyData. On failure
+    // the previous screen stays coherent and Retry repeats this selection.
     quietRef.current = true;
     const id = sidRef.current;
     send(() => api.sendText(id, '', 'lang', l));

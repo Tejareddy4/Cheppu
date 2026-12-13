@@ -200,6 +200,19 @@ def _ask_which(c: Conv) -> dict:
 def _switch_lang(c: Conv, lang: str | None) -> list[str]:
     if lang and lang in i18n.LANGS and lang != c.lang:
         c.lang = lang
+        if c.verification:
+            from app.services import verify
+
+            # Rule-based explanations are UI copy, not citizen-entered answers.
+            # Rebuild them from the same recorded facts without re-running a check.
+            official = verify._official(c)
+            if official:
+                c.verification.update({key: official[key] for key in ("reason", "criteria")})
+        if c.letter:
+            # Refresh the spoken review, preserving the chosen PDF language and facts.
+            from app.graph.drafter import _readback
+
+            c.letter.readback = _readback(c)
         return [i18n.ui(lang, "language_switched", language=i18n.name(lang))]
     return []
 

@@ -284,15 +284,15 @@ export function Service({ id }) {
   const start = () => { try { sessionStorage.setItem('cheppu_from', JSON.stringify({ service: s.key, answers: {} })); } catch { /* the kiosk asks which service */ } };
   return (
     <>
-      <PageHead title={s.title} lede={s.about} crumbs={[['/services', t('Services', 'సేవలు')]]} />
+      <section id="service-eligibility" tabIndex={-1}><PageHead title={s.title} lede={s.about} crumbs={[['/services', t('Services', 'సేవలు')]]} /></section>
       <div className="wrap section article">
         <div>
           {s.has_check && <EligibilityCheck service={s} />}
-          <h2>{t('Papers to carry', 'తీసుకెళ్లాల్సిన పత్రాలు')}</h2>
+          <section id="service-documents" tabIndex={-1}><h2>{t('Papers to carry', 'తీసుకెళ్లాల్సిన పత్రాలు')}</h2>
           <ul className="papers">{docs.map((d) => <li key={d}><Icon name="check" size={20} />{d}</li>)}</ul>
           {sample && <p className="note">{t('This list is not confirmed by the office yet. Ask the office before you go.', 'ఈ జాబితాను కార్యాలయం ఇంకా నిర్ధారించలేదు. వెళ్లే ముందు కార్యాలయంలో అడగండి.')}</p>}
           <SpeakButton text={`${t('Papers to carry', 'తీసుకెళ్లాల్సిన పత్రాలు')}. ${docs.join('. ')}`} lang={lang} label={t('Hear the list', 'జాబితా వినండి')} />
-          <h2>{t('What Cheppu will ask', 'చెప్పు అడిగేవి')}</h2>
+          </section><h2>{t('What Cheppu will ask', 'చెప్పు అడిగేవి')}</h2>
           <p>{s.asks.join(', ')}.</p>
         </div>
         <aside className="facts">
@@ -300,11 +300,11 @@ export function Service({ id }) {
           <a className="btn" href="/kiosk" onClick={start}><Icon name="mic" size={20} />{t('Apply by speaking', 'మాట్లాడి దరఖాస్తు చేయండి')}</a>
           {s.forms.map((f) => <a key={f.id} className="btn ghost" href={`/forms/${f.id}`}><Icon name="doc" size={20} />{t('Fill the official form', 'ప్రభుత్వ ఫారం నింపండి')}</a>)}
           <dl><div><dt>{t('Submit at', 'ఎక్కడ ఇవ్వాలి')}</dt><dd>{plain(s.office)}</dd></div></dl>
-          {!!s.sources.length && (
+          <section id="service-sources" tabIndex={-1}>{!!s.sources.length && (
             <><h3>{t('Where the rules come from', 'నియమాల మూలం')}</h3>
               <ul>{s.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}</ul>
               {s.verified_on && <p className="when">{t('Checked on', 'పరిశీలించిన తేదీ')} {day(s.verified_on, lang)}</p>}</>
-          )}
+          )}</section>
         </aside>
       </div>
     </>
