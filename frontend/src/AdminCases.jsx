@@ -32,6 +32,7 @@ function Decision({ r, task, onSaved }) {
         </fieldset>
       )}
       <label className="adm-field">{v.status === 'closed' ? 'What was done (the citizen sees this)' : 'Note for the citizen'}<textarea rows={2} maxLength={300} required={v.status === 'closed'} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></label>
+      {rejected && <p className="adm-msg">When calling and WhatsApp are set up, the citizen gets a phone call and a message with the reason, the documents to bring, whom to contact and the form link.</p>}
       <div className="adm-row"><button className="adm-primary" disabled={!!task.busy}>Save decision</button></div>
     </form>
   );
@@ -62,12 +63,14 @@ function Handling({ r, deps, task, onSaved }) {
   );
 }
 
+const CALL = { queued: 'Cheppu will phone the citizen', completed: 'the citizen answered', no_answer: 'no answer', failed: 'not placed', opted_out: 'the citizen asked not to be called' };
 const told = (e) => {
   const d = e.detail;
   if (e.kind === 'received' && d.danger) return `Received by ${d.channel}, sent to ${d.department}. The citizen reported immediate danger and was told to call 112`;
   if (e.kind === 'corrected') return 'The citizen corrected the letter: details and PDF were replaced';
   if (e.kind === 'received') return `Received by ${d.channel}, sent to ${d.department}`;
   if (e.kind === 'acknowledged') return `Acknowledged, number ${d.office_ref}${d.note ? `. ${d.note}` : ''}`;
+  if (e.kind === 'call') return `Call about "${d.about}": ${CALL[d.status] || d.status}`;
   if (e.kind === 'citizen') return d.fixed ? 'The citizen says it is fixed' : 'The citizen says it is NOT fixed';
   if (e.kind === 'status') return [`Status: ${label(d.status)}`, d.reason && REASONS[d.reason], d.note].filter(Boolean).join('. ');
   return [d.department && `Forwarded to ${d.department}`, d.office_ref && `Acknowledgement number ${d.office_ref}`, d.assignee != null && `Officer: ${d.assignee || 'none'}`, d.priority && `Priority: ${d.priority}`, d.due_at && `Due ${day(d.due_at)}`, d.note].filter(Boolean).join('. ');
