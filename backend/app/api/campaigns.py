@@ -3,7 +3,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from pydantic import BaseModel, Field
 
 from app import config
-from app.services import audience, auth, campaigns, i18n, intents
+from app.services import audience, auth, campaigns, evolution, i18n, intents
 
 router = APIRouter(prefix="/api")
 
@@ -32,7 +32,8 @@ def _get(cid: str) -> dict:
 
 
 def _status() -> dict:
-    return {"ready": campaigns.configured(), "test_mode": bool(config.VOICE_CALL_TO_OVERRIDE), "max_calls": config.SARVAM_MAX_CONCURRENT}
+    return {"ready": campaigns.configured(), "test_mode": bool(config.VOICE_CALL_TO_OVERRIDE), "max_calls": config.SARVAM_MAX_CONCURRENT,
+            "whatsapp": evolution.enabled()}
 
 
 @router.get("/admin/campaigns")
@@ -151,7 +152,7 @@ def start(cid: str, _: dict = Depends(auth.require_admin)):
     c = _get(cid)
     if c["status"] not in ("draft", "paused"):
         raise HTTPException(409, f"campaign is {c['status']}")
-    if not c["counts"].get("queued"):
+    if not c["counts"].get("queued") and not (evolution.enabled() and any(x["whatsapp"] == "queued" for x in c["calls"])):
         raise HTTPException(400, "no numbers waiting to be called")
     campaigns.set_status(cid, "running")
     return _get(cid)

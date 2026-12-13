@@ -164,7 +164,7 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - URL: `{APP_URL}/api/agent/call-end` with header `X-Agent-Token`. If the deployment cannot set headers: `{APP_URL}/api/agent/call-end?key=<AGENT_TOKEN>` (the token then shows in access logs; rotate it if they leak).
 - Sarvam posts `final_agent_variables`, `interaction_transcript`, `duration`. Make sure `call_id` (and, if you set it, `language` and `disposition`) are final variables.
 - Cheppu keeps one row in `phone_calls`: hashed call id, time, language, duration, outcome (`disposition` if sent, else `submitted`, `incomplete` or `answered`; `handoff` is never overwritten), request type, submitted yes/no. No phone number is stored in it. The transcript is kept separately, with phone and ID numbers taken out, and admins read it under Calls, Conversations.
-- Outbound campaign calls work the same way. The agent variable `followup` holds what to tell this one person: the answer to a question they asked earlier, or that they can apply now and what is still missing. The outbound prompt must say it when it is not `None.`, and set `disposition` at the end, for example `interested`, `not_interested` or `opted_out`. The campaign page counts them.
+- Outbound campaign calls work the same way. The agent variable `followup` holds what to tell this one person: the answer to a question they asked earlier, or that they can apply now, which government rule changed, what is still missing and the portal link. The outbound prompt must say it when it is not `None.`, and set `disposition` at the end, for example `interested`, `not_interested` or `opted_out`. The campaign page counts them.
 
 ## 4b. Outbound agent (Cheppu Outreach)
 

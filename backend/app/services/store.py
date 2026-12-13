@@ -99,6 +99,7 @@ _PG_SCHEMA = [  # knowledge base: pgvector, Neon only
 _NEW_COLUMNS = [("submissions", "member_id", "TEXT"), ("submissions", "pdf", "{blob}"),
                 ("whatsapp_activity", "actor", "TEXT DEFAULT ''"), ("whatsapp_activity", "request_hash", "TEXT"),
                 ("campaigns", "details", "TEXT"), ("campaigns", "faq", "TEXT"), ("campaign_calls", "followup", "TEXT"),
+                ("campaign_calls", "wa_text", "TEXT"), ("campaign_calls", "wa_status", "TEXT"),
                 ("questions", "campaign_id", "TEXT"), ("questions", "call_id", "TEXT"), ("questions", "answer", "TEXT"),
                 ("questions", "conversation_id", "TEXT"),
                 ("submissions", "status", "TEXT"), ("submissions", "status_note", "TEXT"), ("submissions", "status_at", "{real}"),
