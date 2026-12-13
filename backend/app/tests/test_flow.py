@@ -30,7 +30,7 @@ def fill_to_summary(client, sid, first_name="రాము", village="రామ�
         if r["step"] == "MEMBER":
             r = say(client, sid, "కొత్త వ్యక్తి")
             continue
-        key = next((f["key"] for f in r["fields"] if not f["confirmed"]), None)
+        key = r["current_field"]
         assert key, r
         answers = {
             "applicant_name": first_name,
@@ -58,8 +58,8 @@ def test_pension_flow_correction_edit_and_pdf(client):
     assert r["step"] == "CONFIRM_TYPE"
     assert r["request_type"] == "pension_stopped"
     r = say(client, sid, "అవును")
-    # Mobile comes first; it is read back digit by digit.
-    assert r["step"] == "COLLECT" and r["fields"][0]["key"] == "mobile", r
+    # The problem was already described, so the mobile is next; it is read back digit by digit.
+    assert r["step"] == "COLLECT" and r["current_field"] == "mobile", r
     r = say(client, sid, "98480 12345")
     assert r["step"] == "CONFIRM_VALUE" and "9 8 4 8 0, 1 2 3 4 5" in r["reply"]
     r = say(client, sid, "అవును")
@@ -76,12 +76,8 @@ def test_pension_flow_correction_edit_and_pdf(client):
     assert r["step"] == "CONFIRM_VALUE"
     r = say(client, sid, "కాదు, సీతారాంపురం")
     assert r["step"] == "CONFIRM_VALUE"
-    assert value(r, "village") == "సీతారాంపురం"
+    assert value(r, "village") == "సీతారాంపురం" and r["confirming"].count(",") == 2  # with its mandal and district, as one question
     r = say(client, sid, "అవును")
-    # A village match supplies mandal and district; confirm both readbacks.
-    for _ in range(2):
-        if r["step"] == "CONFIRM_VALUE":
-            r = say(client, sid, "అవును")
     assert r["step"] == "SUMMARY", r
     r = say(client, sid, "ఊరు పేరు మార్చాలి")
     assert r["step"] == "COLLECT"
@@ -161,15 +157,10 @@ def test_unsupported_empty_and_place_retry(client):
     assert "సరిగ్గా వినపడలేదు" in r["reply"] and r["step"] == "DESCRIBE"
 
     r = say(client, sid, "మా వీధిలో నీళ్లు రావడం లేదు")
-    r = say(client, sid, "అవును")
-    r = say(client, sid, new_mobile())
-    r = say(client, sid, "అవును")
-    r = say(client, sid, "రాము")
-    r = say(client, sid, "అవును")
-    r = say(client, sid, "తెలియని ఊరు")
-    assert r["step"] == "CONFIRM_VALUE"
-    r = say(client, sid, "కాదు")
-    # Mandal is now the active place field; two failed answers offer choices.
+    for t in ("అవును", "గుడి దగ్గర", "రెండు నెలల నుంచి", new_mobile(), "అవును", "రాము", "తెలియని ఊరు"):
+        r = say(client, sid, t)
+    # A village we do not know is taken as said; mandal is asked next, and two failed answers offer choices.
+    assert r["step"] == "COLLECT" and r["current_field"] == "mandal"
     r = say(client, sid, "?")
     r = say(client, sid, "?")
     assert r["choices"]
@@ -213,11 +204,8 @@ def test_delete_command_and_delete_endpoint(client):
 def test_self_correction_and_privacy(client):
     r = start(client)
     sid = r["session_id"]
-    r = say(client, sid, "మా అమ్మకు పెన్షన్ రావడం లేదు")
-    r = say(client, sid, "అవును")
-    r = say(client, sid, new_mobile())
-    r = say(client, sid, "అవును")
-    r = say(client, sid, "రాము కాదు సోము")
+    for t in ("మా అమ్మకు పెన్షన్ రావడం లేదు", "అవును", "రెండు నెలల నుంచి", new_mobile(), "అవును", "రాము కాదు సోము"):
+        r = say(client, sid, t)
     assert value(r, "applicant_name") == "సోము"
 
     sid = start(client)["session_id"]
@@ -229,11 +217,10 @@ def test_self_correction_and_privacy(client):
 
 def test_village_change_refreshes_mandal_and_district(client):
     sid = start(client)["session_id"]
-    for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", new_mobile(), "అవును", "రాములు", "అవును", "లక్ష్మమ్మ", "అవును",
-              "రామాపురం", "అవును", "అవును", "అవును", "ఊరు పేరు మార్చాలి", "గూడూరు", "అవును"]:
+    for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", new_mobile(), "అవును", "రాములు", "లక్ష్మమ్మ",
+              "రామాపురం", "అవును", "ఊరు పేరు మార్చాలి", "గూడూరు"]:
         r = say(client, sid, t)
     assert r["step"] == "CONFIRM_VALUE" and "గూడూరు" in r["reply"]  # new mandal proposed
-    r = say(client, sid, "అవును")
     r = say(client, sid, "అవును")
     assert r["step"] == "SUMMARY"
     vals = {f["key"]: f["value"] for f in r["fields"]}
@@ -242,8 +229,8 @@ def test_village_change_refreshes_mandal_and_district(client):
 
 def test_letter_is_in_chosen_language(client):
     sid = start(client)["session_id"]
-    for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", new_mobile(), "అవును", "రాములు", "అవును", "లక్ష్మమ్మ", "అవును",
-              "రామాపురం", "అవును", "అవును", "అవును", "అవును"]:
+    for t in ["మా అమ్మకు రెండు నెలల నుంచి పెన్షన్ వస్తలేదు", "అవును", new_mobile(), "అవును", "రాములు", "లక్ష్మమ్మ",
+              "రామాపురం", "అవును", "అవును"]:
         r = say(client, sid, t)
     assert r["step"] == "REVIEW" and r["letter_lang"] == "te-IN"
 
@@ -265,13 +252,12 @@ def test_precision_rules_from_real_session(client):
     sid = client.post("/api/session", json={"lang": "en-IN"}).json()["session_id"]
     r = say(client, sid, "Hello hello")
     assert r["step"] == "DESCRIBE" and "Sorry" not in r["reply"]  # a greeting is not an "unsupported request"
-    say(client, sid, "my mother has not got her pension")
-    say(client, sid, "yes")
-    say(client, sid, new_mobile())
-    say(client, sid, "yes")
-    r = say(client, sid, "Teja Swaroop Reddy")
+    for t in ("my mother has not got her pension", "yes", "for two months", "9000011111"):
+        r = say(client, sid, t)
     assert r["step"] == "CONFIRM_VALUE"
-    r = say(client, sid, "the weather is nice today")  # unclear: re-ask, never store it as the name
-    assert r["step"] == "CONFIRM_VALUE" and "Teja Swaroop Reddy" in r["reply"]
+    r = say(client, sid, "the weather is nice today")  # unclear: re-ask, never store it
+    assert r["step"] == "CONFIRM_VALUE" and r["confirming"] == "9000011111"
     r = say(client, sid, "అవునండి కరెక్టే")  # Telugu yes inside an English session
-    assert r["step"] == "COLLECT" and value(r, "applicant_name") == "Teja Swaroop Reddy"
+    assert r["step"] == "COLLECT" and value(r, "mobile") == "9000011111"
+    r = say(client, sid, "Teja Swaroop Reddy")
+    assert r["current_field"] == "beneficiary_name" and value(r, "applicant_name") == "Teja Swaroop Reddy"

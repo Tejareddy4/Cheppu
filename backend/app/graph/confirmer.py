@@ -68,6 +68,10 @@ def interpret(text: str, conv: Conv) -> dict:
             if x in nums and nums[x] <= len(choices):
                 return {"intent": "choice", "choice": nums[x], "value": choices[nums[x] - 1]["value"]}
 
+    from app.services import eligibility
+
+    if conv.step in ("CONFIRM_TYPE", "CONFIRM_VALUE", "NOT_ELIGIBLE", "NOTIFY") and eligibility.is_unsure(t, L):
+        return {"intent": "unclear", "rest": t}  # "I don't know" is not a no
     yes, no = yes_words(L) | fine_words(L), no_words(L)
     first_no = next((i for i, x in enumerate(toks) if x in no), None)
     first_yes = next((i for i, x in enumerate(toks) if x in yes), None)

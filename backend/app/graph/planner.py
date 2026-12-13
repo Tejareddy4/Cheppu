@@ -1,4 +1,5 @@
 """Planner: the only coordinator. Routes each turn through the agents; agents never call each other."""
+import difflib
 import re
 
 from langgraph.graph import END, START, StateGraph
@@ -55,7 +56,7 @@ def advance(c: Conv) -> None:
     for key in _notify_missing(c) if notify else c.missing():
         kind = field_def(c.request_type, key)["kind"]
         if key in c.candidates:
-            if kind in CONFIRM_KINDS:
+            if kind in CONFIRM_KINDS or (kind == "place" and len(c.heard_places()) > 1):
                 c.current_field, c.step = key, "CONFIRM_VALUE"
                 return
             c.fields[key] = c.candidates.pop(key)
@@ -82,9 +83,10 @@ def _leave_form(c: Conv, notify: bool) -> None:
 
 
 def _load_household(c: Conv) -> bool:
-    """After the mobile number is confirmed: if people are saved on it, ask which one this form is for."""
+    """After the mobile number is confirmed: if people are saved on it, ask which one this form is for.
+    Only on a call or chat from that number: anyone can type a number at a kiosk, and must not be shown who is saved on it."""
     mobile = c.fields.get("mobile", "-")
-    if mobile == "-":
+    if mobile == "-" or mobile != c.own_mobile:
         return False
     try:
         c.members = store.members(mobile)
@@ -94,6 +96,30 @@ def _load_household(c: Conv) -> bool:
         return False
     c.current_field, c.step, c.fails = None, "MEMBER", 0
     return True
+
+
+def _known_person(c: Conv) -> list[str]:
+    """Kiosk and website: someone who gives both a number and a name saved on it is that person. Nothing is said when it does not match."""
+    mobile, name = c.fields.get("mobile", "-"), c.fields.get("applicant_name", "").casefold()
+    if c.members or c.member_id or mobile == "-" or not name or c.extras.get("notify"):
+        return []
+    try:
+        found = store.members(mobile)
+    except Exception:  # the form must still work if the profile store is down
+        return []
+    m = next((m for m in found if difflib.SequenceMatcher(None, m["name"].casefold(), name).ratio() >= .85), None)
+    if not m:
+        return []
+    c.members, c.member_id = [m], m["id"]
+    _prefill(c)
+    return _loaded(c, m)
+
+
+def _loaded(c: Conv, m: dict) -> list[str]:
+    from app.services.profiles import reapply_note  # applied before and was rejected: say what to fix this time
+
+    again = reapply_note(c.lang, c.member_id, c.request_type)
+    return [i18n.ui(c.lang, "member_loaded", name=m["name"])] + ([again] if again else [])
 
 
 def _prefill(c: Conv) -> None:
@@ -111,7 +137,40 @@ def _ask(notes: list[str] | None = None, **kw) -> dict:
 
 def _not_heard(c: Conv) -> dict:
     c.fails += 1
-    return _ask([i18n.ui(c.lang, "not_heard")])
+    notes = [i18n.ui(c.lang, "not_heard")]
+    if c.fails % 3 == 0:  # the same question three times over: a person can help better
+        notes.append(i18n.ui(c.lang, "need_person"))
+        if config.OFFICE_HELPLINE.strip():
+            notes.append(i18n.ui(c.lang, "call_office", h=config.OFFICE_HELPLINE.strip()))
+    return _ask(notes)
+
+
+def _eligible_note(c: Conv) -> list[str]:
+    """Said once, when the last eligibility question is answered."""
+    if c.step in ("ELIGIBILITY", "NOT_ELIGIBLE") or not c.eligibility.get("answers"):
+        return []
+    return [i18n.ui(c.lang, "office_checks" if eligibility.has_unsure(c) else "eligible_ok")]
+
+
+def _forget_request(c: Conv) -> None:
+    """Not this service: drop what was heard for it. A reported danger stays urgent, and the number they call from stays known."""
+    c.request_type, c.pending_types, c.eligibility, c.step = None, [], {}, "DESCRIBE"
+    c.candidates = {k: v for k, v in c.candidates.items() if k == "mobile"}
+    c.extras = {k: v for k, v in c.extras.items() if k == "danger"}
+
+
+def _start_form(c: Conv) -> dict:
+    """The person agreed to the service and to what was read back with it: use those facts and ask only what is missing."""
+    c.fails = 0
+    eligibility.use_heard(c)
+    for f in c.field_defs():
+        if f["key"] in c.candidates and f["kind"] not in CONFIRM_KINDS:
+            c.fields[f["key"]] = c.candidates.pop(f["key"])
+    if c.eligibility.get("answers") and eligibility.failure(c):
+        c.step = "NOT_ELIGIBLE"
+        return _ask()
+    advance(c)
+    return _ask(_eligible_note(c))
 
 
 def _set_type(c: Conv, rtype: str, pending: list[str] | None = None) -> None:
@@ -167,7 +226,7 @@ def _on_start(s: TurnState) -> dict:
     if cmd == "delete":
         return _ask([i18n.ui(c.lang, "deleted")], say_only=True, deleted=True, no_history=True)
     if cmd == "restart" or text == "__restart__":
-        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript)
+        new = Conv(id=c.id, step="DESCRIBE", lang=c.lang, transcript=c.transcript, channel=c.channel, own_mobile=c.own_mobile)
         return {"conv": new, **_ask(greet=True, no_history=True)}
     if cmd == "stop":
         c.paused = True
@@ -205,6 +264,8 @@ def _on_start(s: TurnState) -> dict:
         return {"next": "confirmer" if c.last_choices else "classifier", "notes": notes}
     if c.step == "ELIGIBILITY":
         outcome = eligibility.answer(c, text)
+        if outcome is None and c.fails >= 2:  # third time: leave it to the office instead of asking for ever
+            outcome = eligibility.answer(c, eligibility.UNSURE)
         if outcome is None:
             return _not_heard(c)
         c.fails = 0
@@ -212,7 +273,7 @@ def _on_start(s: TurnState) -> dict:
             c.step = "NOT_ELIGIBLE"
             return _ask(notes)
         advance(c)
-        return _ask(notes + ([i18n.ui(c.lang, "eligible_ok")] if c.step != "ELIGIBILITY" else []))
+        return _ask(notes + _eligible_note(c))
     if c.step == "COLLECT":
         # The verification gate is waiting: 'later' skips it and the pending question follows.
         if config.VERIFY_DOCS and c.verification.get("stage") == "asked":
@@ -243,8 +304,9 @@ def _after_classify(s: TurnState) -> dict:
     c, cl = s["conv"], s["classification"]
     if not cl["types"]:
         c.fails += 1
-        if len([t for t in _SPLIT.split(s.get("text", "")) if t]) < 3:  # "hello", "ha": just ask again with an example
+        if cl.get("vague") or len([t for t in _SPLIT.split(s.get("text", "")) if t]) < 3:  # "hello", "I have a problem": just ask again with an example
             return _ask(ask_example=True)
+        c.fails = max(c.fails, 2)  # show what Cheppu can do, numbered
         return _ask([i18n.ui(c.lang, "unsupported")])
     _set_type(c, cl["types"][0], cl["types"][1:])
     c.step = "CONFIRM_TYPE"
@@ -268,8 +330,8 @@ def _merge(c: Conv, ext: dict, refresh_implied: bool = False) -> None:
 def _after_extract(s: TurnState) -> dict:
     c, ext = s["conv"], s["extraction"]
     if s.get("extract_mode") == "all":
-        ext["fields"] = {k: v for k, v in ext.get("fields", {}).items() if k in ("since_when", "description")}
-        _merge(c, ext)
+        _merge(c, ext)  # all of it is read back with the service (question.py), and used only after a yes
+        c.eligibility["heard"] = {**eligibility.said(c.request_type, s.get("text", "")), **ext.get("answers", {})}
         return _ask()
     key = c.current_field
     if not ext.get("fields", {}).get(key):
@@ -282,12 +344,16 @@ def _after_extract(s: TurnState) -> dict:
             c.candidates.pop(dependent, None)
     _merge(c, ext, refresh_implied=True)
     c.fails = 0
-    if field_def(c.request_type, key)["kind"] in CONFIRM_KINDS:
-        c.step = "CONFIRM_VALUE"
-    else:
-        c.fields[key] = c.candidates.pop(key)
+    kind = field_def(c.request_type, key)["kind"]
+    if kind not in CONFIRM_KINDS and not (kind == "place" and len(c.heard_places()) > 1):
+        c.fields[key] = c.candidates.pop(key)  # taken as said; the summary reads it back
         advance(c)
-    return _ask()
+    else:
+        c.step = "CONFIRM_VALUE"
+    notes = []
+    if key == "applicant_name" and key in c.fields and (notes := _known_person(c)):
+        advance(c)
+    return _after_who(c, key, _ask(notes)) if key in c.fields else _ask(notes)
 
 
 def _intent(d: dict, lang: str) -> dict:
@@ -320,7 +386,7 @@ def _after_who(c: Conv, key: str, out: dict) -> dict:
     from app.services import verify
 
     line = verify.gate(c)
-    return _ask([line], say_only=True, action="verify", choices=[{"label": verify.later_label(c), "value": "__later__"}])
+    return _ask([*out["notes"], line], say_only=True, action="verify", choices=[{"label": verify.later_label(c), "value": "__later__"}])
 
 
 def _after_confirm(s: TurnState) -> dict:
@@ -342,16 +408,16 @@ def _after_confirm(s: TurnState) -> dict:
             advance(c)
             return _ask()
         if it == "yes":
-            c.fails = 0
-            advance(c)
-            return _ask()
+            return _start_form(c)
         if it == "no":
+            before, more = c.extras.get("original", ""), d.get("rest") or ""
             c.fails += 1
-            keep = {k: v for k, v in c.extras.items() if k == "danger"}  # a reported danger stays urgent whatever the request turns out to be
-            c.request_type, c.candidates, c.extras, c.pending_types, c.step = None, {}, keep, [], "DESCRIBE"
+            _forget_request(c)
+            if len(more.split()) >= 3:  # "no, she is 63 years old": hear it again with the correction
+                return {"next": "classifier", "text": f"{before}. {more}" if before else more}
             return _ask([i18n.ui(c.lang, "ok")])
         if len([t for t in _SPLIT.split(text) if t]) > 3:  # user re-described the problem
-            c.request_type, c.candidates, c.extras, c.step = None, {}, {}, "DESCRIBE"
+            _forget_request(c)
             return {"next": "classifier"}
         return _not_heard(c)
 
@@ -378,17 +444,21 @@ def _after_confirm(s: TurnState) -> dict:
     if step == "CONFIRM_VALUE":
         key = c.current_field
         if it == "yes":
-            c.fields[key] = c.candidates.pop(key)
+            for k in (c.heard_places() if field_def(c.request_type, key)["kind"] == "place" else [key]):
+                c.fields[k] = c.candidates.pop(k)
             c.fails = 0
             if key == "mobile" and not c.extras.get("notify") and _load_household(c):
                 return _ask()
+            notes = _known_person(c) if key == "mobile" else []
             advance(c)
-            return _after_who(c, key, _ask())
+            return _after_who(c, key, _ask(notes))
         rejected = c.candidates.get(key, "")  # remember a rejected place so the same wrong match is never offered again
         if it == "no" and not d.get("rest"):
             c.candidates.pop(key, None)
             if field_def(c.request_type, key)["kind"] == "place":
                 c.extras[f"raw_{key}"] = rejected
+                for k in c.heard_places():  # they came with the place that was wrong
+                    c.candidates.pop(k)
             c.step = "COLLECT"
             return _ask([i18n.ui(c.lang, "say_correct")])
         if it == "no":  # "no, Seetharampuram": the rest is the corrected value
@@ -410,10 +480,7 @@ def _after_confirm(s: TurnState) -> dict:
             if which != "new" and which.isdigit() and int(which) < len(c.members):
                 c.member_id = c.members[int(which)]["id"]
                 _prefill(c)
-                notes = [i18n.ui(c.lang, "member_loaded", name=c.members[int(which)]["name"])]
-                from app.services.profiles import reapply_note  # applied before and was rejected: say what to fix this time
-                if again := reapply_note(c.lang, c.member_id, c.request_type):
-                    notes.append(again)
+                notes = _loaded(c, c.members[int(which)])
             else:
                 c.member_id = None
             c.fails = 0

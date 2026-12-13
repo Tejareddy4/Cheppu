@@ -15,6 +15,7 @@ from app.services import i18n, store
 
 log = logging.getLogger("cheppu.eligibility")
 _HAVE = {"ఉంది", "ఉన్నది", "ఉన్నారు", "ఉన్నాను", "ఉన్నాం", "ఉన్నాయి", "undi", "unnayi", "है", "हैं", "hai", "have", "do"}
+UNSURE = "unsure"  # the person does not know: never counted against them, the office checks it
 _limits: dict[str, dict] = {}  # rtype -> limits with the admin's changes, read once per process
 
 
@@ -122,7 +123,8 @@ def pending(service: str, answers: dict) -> dict | None:
 
 def view(service: str, q: dict, lang: str) -> dict:
     return {"key": q["key"], "kind": q["kind"], "label": _text(q["label"], lang, service), "question": _text(q["question"], lang, service),
-            "options": [{"value": o["value"], "label": o["label"].get(lang) or o["label"]["en-IN"]} for o in q.get("options", [])]}
+            "options": [{"value": o["value"], "label": o["label"].get(lang) or o["label"]["en-IN"]} for o in q.get("options", [])],
+            "unsure": {"value": UNSURE, "label": i18n.ui(lang, "not_sure")}}
 
 
 def rule(service: str, q: dict, lang: str) -> str:
@@ -134,7 +136,7 @@ def failed(service: str, answers: dict, lang: str) -> str | None:
     """Why the answers so far do not meet the rules, as one spoken sentence; None while they do."""
     for q in (_rules(service) or {}).get("questions", []):
         a = answers.get(q["key"])
-        if a is None:
+        if a is None or a == UNSURE:
             continue
         low = _min(q, answers, service)
         if (q["kind"] == "yes_no" and a != q["expect"]) or (q["kind"] == "number" and low is not None and a < low):
@@ -144,6 +146,30 @@ def failed(service: str, answers: dict, lang: str) -> str | None:
 
 # ---- understanding the spoken answer -------------------------------------
 
+def is_unsure(text: str, lang: str) -> bool:
+    """"I don't know" in the person's language. Checked before yes/no: "don't" and "नहीं" are also words for no."""
+    low = text.lower().replace("\u2019", "'")
+    return any(w in low for w in i18n.words(lang, "unsure"))
+
+
+_AGE = re.compile(r"\b(\d{2,3})[\s-]*(?:years?|yrs?)[\s-]*(?:old|of age)\b|\b(?:age|aged|వయసు|వయస్సు|उम्र|आयु)\D{0,6}(\d{2,3})\b|\b(\d{2,3})\s*(?:ఏళ్ల|ఏళ్ళ|ఏండ్ల|సంవత్సరాల|साल की|साल के|साल का|वर्ष की|वर्ष के)(?!\s*(?:నుంచి|నుండి|से))", re.I)
+
+
+def said(rtype: str | None, text: str) -> dict:
+    """Answers the person already gave while describing the problem, found by words alone: the kind of pension and one age.
+    They are read back before they are used (question.py CONFIRM_TYPE). Two ages in one sentence: ask, do not guess whose is whose."""
+    out, ages = {}, {next(g for g in m.groups() if g) for m in _AGE.finditer(text)}
+    low = _AGE.sub(" ", text).lower()  # "62 years old" is an age, not an old age pension
+    for q in (rules(rtype) or {}).get("questions", []):
+        if q["kind"] == "choice":
+            hits = [(len(w), o["value"]) for o in q["options"] for w in (*o["words"], *o["label"].values()) if w.lower() in low]
+            if hits:
+                out[q["key"]] = max(hits)[1]
+        elif q["key"] == "age" and len(ages) == 1 and (age := clean(q, next(iter(ages)))):
+            out["age"] = age
+    return out
+
+
 class _Heard(BaseModel):
     value: str | None  # an option value, a whole number, "yes" or "no"; null when the answer is unclear
 
@@ -151,6 +177,8 @@ class _Heard(BaseModel):
 def parse(q: dict, text: str, lang: str):
     """The answer as a value (option key, number, 'yes'/'no'), or None when it was not understood."""
     val = _parse_rules(q, text, lang)
+    if (val is None or q["kind"] != "number") and is_unsure(text, lang):  # "I don't know, about 60" is still an age
+        return UNSURE
     if val is None and config.USE_LLM and len(text.split()) <= 60:
         from app.services import llm
 
@@ -169,6 +197,8 @@ def parse(q: dict, text: str, lang: str):
 def clean(q: dict, value):
     """A stored or client-sent value, checked against the question; None when it is not a valid answer."""
     v = str(value).strip().lower()
+    if v == UNSURE:
+        return UNSURE
     if q["kind"] == "choice":
         return v if v in {o["value"] for o in q["options"]} else None
     if q["kind"] == "yes_no":
@@ -236,7 +266,25 @@ def failure(c: Conv) -> str | None:
     return failed(service_of(c.request_type), c.eligibility.get("answers", {}), c.lang)
 
 
+def use_heard(c: Conv) -> None:
+    """The person agreed to what was read back: those questions are answered."""
+    for k, v in c.eligibility.pop("heard", {}).items():
+        c.eligibility.setdefault("answers", {}).setdefault(k, v)
+
+
+def heard_text(c: Conv) -> list[str]:
+    heard = c.eligibility.get("heard", {})
+    return [f"{_text(q['label'], c.lang, service_of(c.request_type))}: {_shown(q, heard[q['key']], c.lang)}"
+            for q in (rules(c.request_type) or {}).get("questions", []) if q["key"] in heard]
+
+
+def has_unsure(c: Conv) -> bool:
+    return UNSURE in c.eligibility.get("answers", {}).values()
+
+
 def _shown(q: dict, a, lang: str) -> str:
+    if a == UNSURE:
+        return i18n.ui(lang, "not_sure")
     if q["kind"] == "choice":
         o = next(o for o in q["options"] if o["value"] == a)
         return o["label"].get(lang) or o["label"]["en-IN"]
@@ -247,7 +295,7 @@ def facts(c: Conv, lang: str) -> dict[str, str]:
     """The choices made (e.g. the pension type) as words for the letter. Yes/no and number answers stay out of it."""
     answers = c.eligibility.get("answers", {})
     return {q["key"]: _shown(q, answers[q["key"]], lang) for q in (rules(c.request_type) or {}).get("questions", [])
-            if q["kind"] == "choice" and q["key"] in answers}
+            if q["kind"] == "choice" and answers.get(q["key"]) not in (None, UNSURE)}
 
 
 def record(c: Conv) -> dict | None:

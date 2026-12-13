@@ -50,11 +50,9 @@ def test_reapplying_after_rejection_says_what_to_bring(client):
     assert te_doc == i18n.rtype("te-IN", "pension_stopped")["documents"][0]
 
     sid = start(client)["session_id"]
-    say(client, sid, "మా అమ్మకు పెన్షన్ రావడం లేదు")
-    say(client, sid, "అవును")
-    say(client, sid, mobile)
-    r = say(client, sid, "అవును")
-    assert r["step"] == "MEMBER"
+    for t in ("మా అమ్మకు పెన్షన్ రావడం లేదు", "అవును", "రెండు నెలల నుంచి", mobile, "అవును"):
+        r = say(client, sid, t)
+    assert "గతసారి" not in r["reply"]  # not told to someone who only knows the number
     r = say(client, sid, "రాము")
     assert "గతసారి" in r["reply"] and te_doc in r["reply"]
 
