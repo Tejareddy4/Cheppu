@@ -13,7 +13,7 @@ from app import config
 from app.services.voice_instructions import voice_instructions
 from google.genai import types
 from livekit import agents, rtc
-from livekit.agents import Agent, AgentServer, AgentSession, RunContext, function_tool, room_io
+from livekit.agents import Agent, AgentServer, AgentSession, RunContext, TurnHandlingOptions, function_tool, room_io
 from livekit.agents.llm import ToolError
 from livekit.plugins import google
 
@@ -78,7 +78,7 @@ async def entry(ctx: agents.JobContext):
                 silence_duration_ms=config.LIVEKIT_VOICE_SILENCE_MS,
                 end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW),
             activity_handling=types.ActivityHandling.START_OF_ACTIVITY_INTERRUPTS)),
-        turn_detection="realtime_llm")
+        turn_handling=TurnHandlingOptions(turn_detection="realtime_llm"))
 
     @ctx.room.local_participant.register_rpc_method("cheppu.control")
     async def control(data: rtc.RpcInvocationData) -> str:
@@ -89,11 +89,9 @@ async def entry(ctx: agents.JobContext):
         if action in ("pause", "hold"):
             agent.paused = True
             session.input.set_audio_enabled(False)
-            session.clear_user_turn()
             if action == "pause":
                 await session.interrupt(force=True)
         elif action == "resume":
-            session.clear_user_turn()
             agent.paused = False
             session.input.set_audio_enabled(True)
         elif action == "interrupt":
