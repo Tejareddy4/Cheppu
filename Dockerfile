@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
 
 COPY backend/ /app/
 COPY deploy/aws/ /opt/cheppu-deploy/
+COPY frontend/tests/quality-browser.py /opt/cheppu-deploy/test_quality.py
 COPY --from=frontend /src/dist /frontend-dist
 
 ENV FRONTEND_DIST=/frontend-dist \

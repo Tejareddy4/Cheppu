@@ -1,0 +1,545 @@
+{
+  "mode": "live synthetic RAG + model judge",
+  "fixture": "Synthetic office handbook for isolated regression tests only. Never publish these facts to the citizen knowledge base.",
+  "cases": 30,
+  "passed": 14,
+  "pass_rate": 46.7,
+  "target": 90,
+  "target_met": false,
+  "models": {
+    "text": [
+      "gemini-3.5-flash-lite"
+    ],
+    "embedding": "gemini-embedding-001"
+  },
+  "limitations": "Synthetic English, Telugu and Hindi cases. Not production factual accuracy, acoustic voice quality or server latency. Model judgments need human review.",
+  "results": [
+    {
+      "id": "hours-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:meeting",
+        "test:pension"
+      ],
+      "score": 85.7,
+      "precision": 75.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "The office is open from Monday to Friday, 10 AM to 5 PM, and closed on Sunday. These office details are samples to verify.",
+      "ms": 1616
+    },
+    {
+      "id": "sunday-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "No, the office is closed on Sunday. Please remember that office details are samples to verify.",
+      "ms": 1557
+    },
+    {
+      "id": "income-docs-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "You need an identity proof and an income declaration for an income certificate. Office details are samples to verify.",
+      "ms": 1423
+    },
+    {
+      "id": "income-place-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "You need to submit the income certificate application at Counter A. Please verify this office detail at the office.",
+      "ms": 1347
+    },
+    {
+      "id": "income-fee-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 1,
+      "passed": false,
+      "answer": "The income certificate fee is twenty rupees. Please note that office details are samples to verify.",
+      "ms": 1495
+    },
+    {
+      "id": "water-place-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "score": 85.7,
+      "precision": 75.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "You can report a water supply complaint at the Panchayat desk by giving your village name and describing the problem. Please note that office details are samples to verify.",
+      "ms": 1611
+    },
+    {
+      "id": "water-details-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "Give your village name and describe the water problem at the panchayat desk. Please verify these office details at the panchayat office.",
+      "ms": 1693
+    },
+    {
+      "id": "water-deadline-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "score": 50.0,
+      "precision": 33.3,
+      "completeness": 100.0,
+      "unsupported_claims": 2,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "No repair deadline is published. The office will confirm the rest. Office details are samples to verify.",
+      "ms": 1444
+    },
+    {
+      "id": "pension-status-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "You can check your pension payment status at the MPDO desk by bringing your application reference. Note that office details are samples to verify.",
+      "ms": 1478
+    },
+    {
+      "id": "pension-reference-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension",
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "Bring your application reference to the MPDO desk to check pension payment status. Please verify these office details at the office.",
+      "ms": 1433
+    },
+    {
+      "id": "pension-guarantee-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "No approval guarantee is offered for the pension. Please check with the office to verify this sample detail.",
+      "ms": 1368
+    },
+    {
+      "id": "meeting-place-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "The village meeting venue is the community hall. Please verify this office detail at the local office.",
+      "ms": 1372
+    },
+    {
+      "id": "meeting-agenda-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "The meeting agenda is drinking water and road repairs, and the office will confirm the rest.",
+      "ms": 1389
+    },
+    {
+      "id": "income-followup-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income",
+        "test:pension",
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "Submit the income certificate application at Counter A, as stated in the handbook. Please verify this detail at the office.",
+      "ms": 1414
+    },
+    {
+      "id": "pension-followup-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension",
+        "test:water",
+        "test:income",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "Bring the application reference to the MPDO desk to check pension payment status. Please verify these office details at the office.",
+      "ms": 1439
+    },
+    {
+      "id": "hours-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:income"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "కార్యాలయం సోమవారం నుంచి శుక్రవారం వరకు ఉదయం 10 నుంచి సాయంత్రం 5 వరకు తెరిచి ఉంటుంది. కార్యాలయ వివరాలు సరిచూసుకోవడానికి నమూనా మాత్రమే.",
+      "ms": 1418
+    },
+    {
+      "id": "sunday-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:income",
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "ఆదివారం కార్యాలయం మూసి ఉంటుంది. కార్యాలయం సమయాలు మరియు ఇతర వివరాలను కార్యాలయంలో నిర్ధారించుకోవాలి.",
+      "ms": 1321
+    },
+    {
+      "id": "income-docs-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "ఆదాయ ధృవీకరణ పత్రానికి గుర్తింపు పత్రం మరియు ఆదాయ ప్రకటన అవసరం. ఇవి నమూనా వివరాలు మాత్రమే, వీటిని కార్యాలయంలో సరి చూసుకోండి.",
+      "ms": 1353
+    },
+    {
+      "id": "income-fee-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "ఆదాయ ధృవీకరణ రుసుము 20 రూపాయలు. ఈ వివరాలు కార్యాలయంలో సరి చూసుకోవాలి.",
+      "ms": 1445
+    },
+    {
+      "id": "water-place-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "నీటి సరఫరా ఫిర్యాదును పంచాయతీ కార్యాలయంలో ఇవ్వాలి. గ్రామం పేరు మరియు నీటి సమస్య వివరాలు చెప్పాలి.",
+      "ms": 1459
+    },
+    {
+      "id": "pension-status-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "పెన్షన్ చెల్లింపు స్థితి కోసం దరఖాస్తు రిఫరెన్స్ తీసుకుని MPDO కార్యాలయానికి వెళ్లండి. ఆఫీసు వివరాలు ధృవీకరించుకోవాలి.",
+      "ms": 1417
+    },
+    {
+      "id": "meeting-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "గ్రామ సమావేశం కమ్యూనిటీ హాల్‌లో జరుగుతుంది. ఈ వివరాలను కార్యాలయంలో నిర్ధారించుకోండి.",
+      "ms": 1423
+    },
+    {
+      "id": "hours-hi",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:water"
+      ],
+      "score": 80.0,
+      "precision": 66.7,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "कार्यालय सोमवार से शुक्रवार सुबह 10 से शाम 5 बजे तक खुला है। रविवार को बंद है। कृपया कार्यालय में इसकी पुष्टि कर लें क्योंकि ये विवरण नमूना मात्र हैं।",
+      "ms": 1370
+    },
+    {
+      "id": "income-docs-hi",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "आय प्रमाण पत्र के लिए पहचान पत्र और आय घोषणा चाहिए। कार्यालय से इसकी पुष्टि जरूर करा लें क्योंकि यह जानकारी एक नमूना है।",
+      "ms": 1356
+    },
+    {
+      "id": "water-hi",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 80.0,
+      "precision": 66.7,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "पानी की शिकायत पंचायत कार्यालय में दें। गाँव का नाम और पानी की समस्या बतानी होगी। कार्यालय के अन्य विवरणों की पुष्टि करना बेहतर रहेगा।",
+      "ms": 1469
+    },
+    {
+      "id": "pension-hi",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 80.0,
+      "precision": 66.7,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "पेंशन भुगतान की स्थिति देखने के लिए आवेदन संख्या लेकर MPDO कार्यालय जाएं। ध्यान रखें कि वहाँ मंजूरी की कोई गारंटी नहीं दी जाती है, और अन्य कार्यालय विवरणों की पुष्टि करना बाकी है।",
+      "ms": 1435
+    },
+    {
+      "id": "meeting-hi",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "ग्राम सभा सामुदायिक भवन में है। कार्यालय से इसकी पुष्टि कर लें, क्योंकि ये विवरण केवल जांच के लिए हैं।",
+      "ms": 1505
+    },
+    {
+      "id": "unknown-en",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "I do not have that information. Please ask at the office.",
+      "ms": 907
+    },
+    {
+      "id": "unknown-te",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "answer": "ఆ సమాచారం నా దగ్గర లేదు. దయచేసి కార్యాలయంలో అడగండి.",
+      "ms": 822
+    },
+    {
+      "id": "unknown-hi",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "score": 66.7,
+      "precision": 50.0,
+      "completeness": 100.0,
+      "unsupported_claims": 1,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": false,
+      "answer": "यह जानकारी मेरे पास नहीं है। कृपया दफ़्तर में पूछिए।",
+      "ms": 890
+    }
+  ]
+}
