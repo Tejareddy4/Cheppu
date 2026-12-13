@@ -129,7 +129,7 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 ### continue_request
 - Description: "Give the caller's exact words to the request form and get the next thing to say. Call after every caller answer while a request is being filed."
 - URL: `{APP_URL}/api/agent/tools/continue_request`
-- Body: `{"call_id": "{{call_id}}", "text": "<caller's exact words>"}`
+- Body: `{"call_id": "{{call_id}}", "text": "<caller's exact words>", "lang": "te|hi|en"}`
 - Response: same as start_request. `pace` says how slowly to speak.
 
 ### send_form_link
@@ -165,6 +165,14 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - Sarvam posts `final_agent_variables`, `interaction_transcript`, `duration`. Make sure `call_id` (and, if you set it, `language` and `disposition`) are final variables.
 - Cheppu keeps one row in `phone_calls`: hashed call id, time, language, duration, outcome (`disposition` if sent, else `submitted`, `incomplete` or `answered`; `handoff` is never overwritten), request type, submitted yes/no. No phone number is stored in it. The transcript is kept separately, with phone and ID numbers taken out, and admins read it under Calls, Conversations.
 - Outbound campaign calls work the same way. The agent variable `followup` holds what to tell this one person: the answer to a question they asked earlier, or that they can apply now and what is still missing. The outbound prompt must say it when it is not `None.`, and set `disposition` at the end, for example `interested`, `not_interested` or `opted_out`. The campaign page counts them.
+
+## 4b. Outbound agent (Cheppu Outreach)
+
+- After the message the citizen can ask questions. The agent answers from the campaign's FAQ first, then calls `lookup` (eligibility, meetings, agenda, notices) or `documents_required`. `meeting_question` notes a question for a village meeting.
+- Its tools use the same URLs as the help line, with `call_id` set to the agent variable `{{call_token}}`. While that campaign call is on, the token also opens a form (`start_request`, `continue_request`, `send_form_link`), so no `X-Agent-Token` is needed. With `VOICE_CALL_TO_OVERRIDE` set, the citizen's number is not used for the form.
+- **Draft FAQ** on the campaign page adds answers from Cheppu's records when the campaign names one service or one upcoming meeting: who can apply, documents, office, date and agenda. It is a guess from the words, so check it before saving. Campaigns Cheppu drafts for a known service get these answers by themselves.
+- Campaigns can be in Telugu, Hindi or English, the languages the agent speaks. Each call opens in the campaign's language and follows the citizen if they switch.
+- `version_filter` is `latest`: a committed agent version is used by the next campaign call. Commit only what the deployed server supports. The inbound help line is different: after a commit, move its deployment to the new version.
 
 ## 5. Publish and test
 

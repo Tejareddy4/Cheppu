@@ -22,7 +22,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import ai, conversations, eligibility, evolution, i18n, intents, meetings, phone_lookup, rag, safety, store
+from app.services import ai, campaigns, conversations, eligibility, evolution, i18n, intents, meetings, phone_lookup, rag, safety, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -59,14 +59,28 @@ def _sid(call_id: str) -> str:
     return "call_" + hashlib.sha256(call_id.encode()).hexdigest()[:24]
 
 
+_CALL_ID = re.compile(r"[\w-]{32}", re.A)  # from /start, or an outbound call's token
+
+
 def _session(call_id: str) -> Conv | None:
+    """The call's form. An outbound call has its campaign call token as call_id, and gets one while that call is on."""
     raw = store.load(_sid(call_id)) if call_id else None
-    return Conv.model_validate_json(raw) if raw else None
+    if raw:
+        return Conv.model_validate_json(raw)
+    out = campaigns.call_by_token(call_id) if _CALL_ID.fullmatch(call_id) else None
+    if not out or out["status"] != "calling":
+        return None
+    c = Conv(id=_sid(call_id), channel="phone")
+    if not config.VOICE_CALL_TO_OVERRIDE:  # a test call rings another phone than the citizen's
+        c.candidates["mobile"] = out["mobile"]
+    store.save(c.id, c.model_dump_json())
+    return c
 
 
-def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_band: str | None = None, service: str = "") -> dict:
+def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_band: str | None = None, service: str = "", switch: bool = False) -> dict:
     """One caller utterance through the form engine; the first call for a call_id opens the form.
-    service: what they already chose on this call, so the form does not ask for it again."""
+    service: what they already chose on this call, so the form does not ask for it again.
+    switch: the agent named the language, so a form already open follows the caller into it."""
     sid = _sid(call_id)
     c = _session(call_id)
     if not c or c.step == "GREET":  # GREET: /start made it and no form is open yet
@@ -82,6 +96,8 @@ def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_ba
         if not text.strip():
             return {"say": out["reply"], "step": out["step"], "done": False, "pace": out["pace"]}
         c = load_conv(sid)
+    elif switch:
+        c.lang = lang
     keep = c.current_field == "mobile"
     out = turn(c, text, "text", transcript=redact(text, keep_mobile=keep), speak=False, age_band=age_band)
     return {"say": out["reply"], "step": out["step"], "done": out["letter_ready"], "pace": out["pace"]}
@@ -296,7 +312,7 @@ def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_reques
     if not a["call_id"]:
         return _fail("missing_call_id")
     sid = _sid(str(a["call_id"]))
-    r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, _mobile(a), a.get("age_band"), str(a.get("service") or ""))
+    r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, _mobile(a), a.get("age_band"), str(a.get("service") or ""), switch=bool(a.get("lang")))
     c = load_conv(sid)
     store.save_call(sid, lang=c.lang, request_type=c.request_type, submitted=r["done"])
     if r["done"]:
@@ -417,7 +433,7 @@ _WITH_CALL = {"start_request", "continue_request", "send_form_link", "applicatio
 def _own_call(tool: str, a: dict) -> dict | None:
     """The request as it may be used without the token, or None when it may not."""
     call_id = str(a.get("call_id") or "")
-    c = _session(call_id) if tool in _WITH_CALL and re.fullmatch(r"[0-9a-f]{32}", call_id) else None
+    c = _session(call_id) if tool in _WITH_CALL and re.fullmatch(_CALL_ID, call_id) else None
     if not c:
         return None
     a = {k: v for k, v in a.items() if k not in ("caller_number", "caller", "phone_number", "user_information")}

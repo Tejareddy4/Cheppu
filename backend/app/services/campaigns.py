@@ -29,6 +29,7 @@ MAX_TEXT = 1200  # what to tell one person, sent to the agent as `followup`
 SARVAM_URL = "https://apps.sarvam.ai/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds"
 LANG_NAME = {"te": "Telugu", "hi": "Hindi", "en": "English", "ta": "Tamil", "kn": "Kannada", "ml": "Malayalam", "mr": "Marathi",
              "gu": "Gujarati", "bn": "Bengali", "od": "Odia", "pa": "Punjabi"}
+CALL_LANGS = ("te-IN", "hi-IN", "en-IN")  # what the Sarvam outbound agent speaks and recognises; a call in any other language is made in English
 OPT_OUT = {"opt_out", "opted_out", "do_not_call", "dnc"}  # final variable `disposition` values that add the number to the DNC list
 
 
@@ -121,6 +122,33 @@ MAX_FAQ = 30
 def draft_faq(details: dict) -> list[dict]:
     """One question and answer per filled detail; the admin edits or adds more before saving. No LLM, so it never invents facts."""
     return [{"q": _FAQ_FROM[k], "a": str(details[k]).strip()} for k in DETAIL_KEYS if str(details.get(k) or "").strip()]
+
+
+def related_faq(text: str, service: str = "") -> list[dict]:
+    """Questions and answers from Cheppu's own records for the service or the upcoming meeting a campaign is about: who can apply,
+    which documents, and the meeting's agenda. Without service it is a guess from the words, so only show it to the admin to check."""
+    from app.graph.classifier import classify_rules
+    from app.services import eligibility, i18n, meetings, phone_lookup, profiles
+
+    out = []
+    meeting = not service and "meeting" in phone_lookup.kinds(text)
+    types = [service] if service else [] if meeting else classify_rules(text).types
+    for key in types if len(types) == 1 else []:
+        service, title = eligibility.service_of(key), profiles._title("en-IN", key)
+        if service in config.REQUEST_TYPES:
+            t = i18n.rtype("en-IN", service)
+            out += [{"q": f"Who is eligible for {title}? Who can apply?", "a": eligibility.about(service, "en-IN")},
+                    {"q": f"Which documents are needed for {title}?", "a": ", ".join(map(phone_lookup._plain, t["documents"]))},
+                    {"q": f"Where do I apply for {title}?", "a": phone_lookup._plain(t["office"])}]
+    m = meetings.find(text) if meeting else None
+    if m:
+        agenda = [a for a in m["agenda"] if a.get("name") or a.get("description")]
+        out += [{"q": f"When is {m['name']}?", "a": f"{phone_lookup.spoken_date(m['date'], 'en-IN')} at {phone_lookup.spoken_time(m['time'], 'en-IN')}"},
+                {"q": f"What is {m['name']} about?", "a": m["description"]},
+                {"q": "What is on the agenda? What will be discussed?", "a": "; ".join(a.get("name") or a["description"] for a in agenda)},
+                *({"q": f"What will be discussed about {a['name']}?", "a": a["description"]} for a in agenda if a.get("name") and a.get("description")),
+                {"q": "Can I ask a question at the meeting?", "a": "Yes. Tell me your question now and I will note it for the meeting."}]
+    return clean_faq(out)
 
 
 class _DocFaq(BaseModel):
@@ -238,7 +266,7 @@ def _reason(data) -> str:
 
 def place_call(call: dict, camp: dict) -> str:
     """Ask Sarvam to call one citizen; returns Sarvam's attempt id, raises CallError."""
-    short = camp["lang"].split("-")[0]
+    short = (camp["lang"] if camp["lang"] in CALL_LANGS else "en-IN").split("-")[0]
     variables = {"call_token": call["token"], "citizen_name": call["name"] or "", "purpose": camp["purpose"], "lang": short, "language_name": LANG_NAME.get(short, ""),
                  "faq": faq_text(camp.get("faq") or []) or "No extra details were given.",
                  "followup": call.get("followup") or "None."}
@@ -251,7 +279,7 @@ def place_call(call: dict, camp: dict) -> str:
                 "version_filter": "latest",  # Sarvam defaults to "specific", which then demands app_version (422)
                 "connection_config": {"connection_id": config.SARVAM_OUTBOUND_CONNECTION_ID, "agent_phone_number": config.SARVAM_OUTBOUND_FROM},
                 "agent_variables": sent,
-                **({"app_overrides": {"initial_language_name": LANG_NAME[short]}} if short in LANG_NAME and short != "en" else {}),
+                "app_overrides": {"initial_language_name": LANG_NAME[short]},
             },
             "user_config": {"user_phone_number": _to_number(call["mobile"])},
             "webhook_config": {"url": f"{config.APP_URL}/api/campaigns/webhook/{call['token']}", "metadata": {"campaign_id": camp["id"]}},

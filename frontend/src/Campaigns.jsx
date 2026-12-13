@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { api, json, useTask, Status } from './Admin.jsx';
 import { LANGS } from './languages.js';
 
+const CALL_LANGS = LANGS.filter((l) => ['te-IN', 'hi-IN', 'en-IN'].includes(l.code)); // what the calling agent speaks; the server refuses others
+
 // Outbound call campaigns: describe it, pick who to call from the citizens Cheppu knows, start, and watch each number. Numbers arrive masked from the server.
 const TONE = { draft: 'neutral', running: 'good', paused: 'warning', done: 'neutral', queued: 'neutral', calling: 'warning', completed: 'good', no_answer: 'warning', failed: 'critical', opted_out: 'neutral' };
 const label = (s) => s.replace('_', ' ');
@@ -123,7 +125,7 @@ function EventFaq({ c, onSaved }) {
   return (
     <div className="adm-card">
       <h3>Event details and FAQ</h3>
-      <p className="adm-msg">Citizens may ask questions back during the call. Fill in the details, draft the FAQ, edit it, then save. The agent answers only from this FAQ.</p>
+      <p className="adm-msg">Citizens may ask questions back during the call. Fill in the details, draft the FAQ, check it, then save. The draft also adds what Cheppu knows about the service or meeting. The agent answers from this FAQ first, then looks it up in Cheppu.</p>
       <label className="adm-field">Upload the meeting notice or minutes (.pdf, .txt): the details and FAQ fill in from it
         <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" onChange={fromDoc} disabled={!!task.busy} />
       </label>
@@ -133,7 +135,7 @@ function EventFaq({ c, onSaved }) {
           <label key={k} className={`adm-field ${missing.includes(k) && !d[k] ? 'adm-missing' : ''}`}>{label}<input value={d[k] || ''} onChange={(e) => setD({ ...d, [k]: e.target.value })} placeholder={ph} maxLength={500} /></label>
         ))}
       </div>
-      <div className="adm-row"><button onClick={draft} disabled={!!task.busy}>Draft FAQ from details</button></div>
+      <div className="adm-row"><button onClick={draft} disabled={!!task.busy}>Draft FAQ</button></div>
       {faq.map((x, i) => (
         <div key={i} className="adm-row">
           <input value={x.q} onChange={row(i, 'q')} placeholder="Question" aria-label={`Question ${i + 1}`} maxLength={300} />
@@ -251,7 +253,7 @@ function Create({ onCreated }) {
         <textarea rows={3} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} required maxLength={1000} placeholder="Your pension letter is ready. Please collect it from the mandal office with your Aadhaar." />
       </label>
       <label className="adm-field">Language
-        <select value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>{LANGS.map((l) => <option key={l.code} value={l.code}>{l.en}</option>)}</select>
+        <select value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>{CALL_LANGS.map((l) => <option key={l.code} value={l.code}>{l.en}</option>)}</select>
       </label>
       <details open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
         <summary>Details citizens may ask about (time, place, what to bring)</summary>

@@ -114,6 +114,25 @@ def test_lookup_never_gives_a_status_without_the_token(client):
     assert tool(client, "lookup", body).json()["ref"] == store.ref("phone-status-2:pension_stopped")
 
 
+@pytest.mark.parametrize("lang, question", [("en-IN", "What is on the agenda of the gram sabha?"), ("te-IN", "గ్రామ సభలో ఏం చర్చిస్తారు?"), ("hi-IN", "ग्राम सभा का एजेंडा क्या है?")])
+def test_agenda_questions_are_answered_from_the_meeting(request, monkeypatch, lang, question):
+    from app.services import phone_lookup, rag
+    monkeypatch.setattr(rag, "answer", lambda *a: pytest.fail("needed the slow knowledge base"))
+    mid = store.save_meeting("Gram Sabha", "Yearly meeting.", "2999-01-05", "10:00",
+                             [{"name": "Drinking water", "description": "The new tank and its cost."}, {"name": "Roads", "description": "Repairs."}])
+    request.addfinalizer(lambda: store.delete_meeting(mid))
+    r = phone_lookup.search(question, lang)
+    assert r["source"] == "meetings" and "Drinking water, Roads" in r["speech"]
+    assert "new tank" in phone_lookup.agenda("what will you discuss about drinking water", "en-IN")
+
+
+@pytest.mark.parametrize("question", ["Who is eligible for the old age pension?", "who can get a pension", "పెన్షన్ ఎవరికి వస్తుంది?", "पेंशन के लिए कौन आवेदन कर सकता है?"])
+def test_who_can_get_a_pension_is_the_new_pension_rules(question):
+    from app.services import phone_lookup
+    r = phone_lookup.search(question, "en-IN")
+    assert r["service"] == "pension_new" and "57" in r["speech"]
+
+
 def test_questions_from_real_calls_are_answered_without_a_model(client, request, monkeypatch):
     """Asked on the help line on 12 Dec 2026 and not answered."""
     from app.services import phone_lookup, rag

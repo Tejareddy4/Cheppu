@@ -34,6 +34,8 @@ _SAY = {
                    "en-IN": "No upcoming meetings are listed right now."},
     "meeting": {"te-IN": "రాబోయే సమావేశం: {name}, {date} న {time}.", "hi-IN": "अगली बैठक: {name}, {date} को {time}।",
                 "en-IN": "Next meeting: {name}, on {date} at {time}."},
+    "agenda": {"te-IN": "{name}, {date} న {time}. చర్చించే విషయాలు: {items}.", "hi-IN": "{name}, {date} को {time}। चर्चा के विषय: {items}।",
+               "en-IN": "{name}, on {date} at {time}. The agenda is: {items}."},
     "forms": {"te-IN": "ఈ ఫారాలు అందుబాటులో ఉన్నాయి: {names}.", "hi-IN": "ये फॉर्म उपलब्ध हैं: {names}।",
               "en-IN": "These forms are available: {names}."},
     "sample": {"te-IN": "ఇవి నమూనా వివరాలు. వెళ్లే ముందు కార్యాలయంలో నిర్ధారించుకోండి.",
@@ -137,6 +139,25 @@ def meetings(lang: str) -> str:
     return say("meeting", lang, name=m["name"], date=spoken_date(m["date"], lang), time=spoken_time(m["time"], lang)) + (f" {_first(m['description'], 1)}" if m["description"] else "")
 
 
+_WHO_CAN = re.compile(r"\bwho (?:can|could|may|all can) (?:apply|get)\b|ఎవరు (?:అప్లై|దరఖాస్తు)|ఎవరికి (?:వస్తుంది|ఇస్తారు)|कौन (?:अप्लाई|आवेदन)|किसे मिल|किसको मिल")
+_AGENDA = ("agenda", "discuss", "అజెండా", "ఎజెండా", "చర్చ", "एजेंडा", "चर्चा")
+
+
+def agenda(question: str, lang: str) -> str:
+    """What the meeting they mean will discuss; the item they name, in full. "" when no upcoming meeting has an agenda."""
+    from app.services import meetings as village
+
+    m = village.find(question) or next(iter(village.split()[0]), None)
+    items = [a for a in (m or {}).get("agenda", []) if a.get("name") or a.get("description")]
+    if not items:
+        return ""
+    q = _words(question)
+    named = [a for a in items if a.get("description") and q & _words(a.get("name") or "")]
+    if len(named) == 1:
+        return f"{named[0]['name']}: {_first(named[0]['description'], 3)}"
+    return say("agenda", lang, name=m["name"], date=spoken_date(m["date"], lang), time=spoken_time(m["time"], lang), items=", ".join(a.get("name") or a["description"] for a in items))
+
+
 def _notice_text(n: dict, lang: str) -> str:
     te = lang == "te-IN" and n.get("title_te")
     return f"{n.get('title_te') if te else n['title']}. {_first(n.get('body_te') if te and n.get('body_te') else n['body'])}"
@@ -150,10 +171,14 @@ def search(question: str, lang: str, kb: bool = True) -> dict:
         return {"state": "NEED_STATUS", "source": "status", "speech": ""}
     low = question.lower()
     service = next(iter(classify_rules(question).types), None)
-    if service and any(w in low for w in ("eligib", "అర్హ", "ఎలిజిబిలిటీ", "पात्र", "एलिजिबिलिटी")):
+    if service and (_WHO_CAN.search(low) or any(w in low for w in ("eligib", "అర్హ", "ఎలిజిబిలిటీ", "पात्र", "एलिजिबिलिटी"))):
+        if service == "pension_stopped" and "pension_new" in config.REQUEST_TYPES:
+            service = "pension_new"  # "pension" alone means the stopped-pension letter, which has no rules on who can get one
         rules = eligibility.about(eligibility.service_of(service), lang) if eligibility.service_of(service) in config.REQUEST_TYPES else ""
         if rules:
             return {"state": "ANSWERED", "source": "services", "service": service, "speech": f"{i18n.rtype(lang, service)['title']}. {rules}"}
+    if any(w in low for w in _AGENDA) and (said := agenda(question, lang)):
+        return {"state": "ANSWERED", "source": "meetings", "speech": said}
     # Specific questions need the actual record, not a generic checklist or the next meeting's date.
     detail = bool(re.search(r"\b(?:fees?|cost|deadline|eligible|eligibility|agenda|venue|yesterday|last|previous|why|cancel\w*|reschedul\w*)\b", low)) or any(word in low for word in (
         "రుసుము", "ఖర్చు", "గడువు", "అర్హ", "ఎలిజిబిలిటీ", "వయసు", "అజెండా", "నిన్న", "గత ", "రద్దు",
