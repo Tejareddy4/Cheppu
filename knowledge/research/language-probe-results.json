@@ -1,0 +1,519 @@
+{
+  "scope": "Current public retrieval and answer generation; no phone ASR/TTS, no automated correctness grading.",
+  "results": [
+    {
+      "lang": "en-IN",
+      "question": "What documents do I need for an income certificate?",
+      "answer": "You need a copy of your Aadhaar card, address proof or a ration card copy, income proof like a salary slip or self-declaration, and a passport-size photo. Please verify these sample details at the office.",
+      "sources": [
+        {
+          "score": 0.7568,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7609,
+          "by": "both",
+          "used": true,
+          "source_type": "checklist"
+        },
+        {
+          "score": 0.7314,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7102,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 77.16
+    },
+    {
+      "lang": "te-IN",
+      "question": "ఆదాయ ధృవీకరణ పత్రం కోసం ఏ పత్రాలు కావాలి?",
+      "answer": "ఆదాయ ధృవీకరణ పత్రం కోసం ఆధార్ కార్డు జిరాక్స్, అడ్రస్ ప్రూఫ్ లేదా రేషన్ కార్డ్ జిరాక్స్ కావాలి. అలాగే ఆదాయ రుజువు కోసం సాలరీ స్లిప్ లేదా సెల్ఫ్ డిక్లరేషన్ మరియు పాస్‌పోర్ట్ సైజ్ ఫోటో కావాలి. ఇవి శాంపిల్ వివరాలు కాబట్టి దయచేసి ఆఫీస్‌లో సరిచూసుకోండి.",
+      "sources": [
+        {
+          "score": 0.716,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6783,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7171,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.732,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 77.59
+    },
+    {
+      "lang": "hi-IN",
+      "question": "आय प्रमाण पत्र के लिए कौन से दस्तावेज चाहिए?",
+      "answer": "आय प्रमाण पत्र के लिए आवेदन फॉर्म, पतमेल, पहचान और आय का प्रमाण और पासप्रट साइज फोटो चाहिए।",
+      "sources": [
+        {
+          "score": 0.74,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7351,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6941,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7413,
+          "by": "meaning",
+          "used": true,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 78.82
+    },
+    {
+      "lang": "ta-IN",
+      "question": "வருமானச் சான்றிதழ் பெற என்ன ஆவணங்கள் தேவை?",
+      "answer": "வருமானச் சான்றிதழ் பெற ஆதார் அட்டை நகல் மற்றும் முகவரி சான்று அல்லது ரேஷன் கார்டு நகல் தேவை. இவை மாதிரி விவரங்கள் என்பதால் அலுவலகத்தில் சரிபார்க்கவும்.",
+      "sources": [
+        {
+          "score": 0.7295,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7155,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6851,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7465,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 8.72
+    },
+    {
+      "lang": "kn-IN",
+      "question": "ಆದಾಯ ಪ್ರಮಾಣಪತ್ರಕ್ಕೆ ಯಾವ ದಾಖಲೆಗಳು ಬೇಕು?",
+      "answer": "ಆದಾಯ ಪ್ರಮಾಣಪತ್ರಕ್ಕಾಗಿ ಆಧಾರ್ ಕಾರ್ಡ್ ಪ್ರತಿ, ವಿಳಾಸದ ಪುರಾವೆ ಅಥವಾ ರೇಷನ್ ಕಾರ್ಡ್ ಪ್ರತಿ ಬೇಕಾಗುತ್ತದೆ. ಈ ವಿವರಗಳು ಮಾದರಿಯಾಗಿರುವ ಕಾರಣ ದಯವಿಟ್ಟು ಕಚೇರಿಯಲ್ಲಿ ಪರಿಶೀಲಿಸಿ.",
+      "sources": [
+        {
+          "score": 0.7315,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7384,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6852,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7285,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 8.62
+    },
+    {
+      "lang": "ml-IN",
+      "question": "വരുമാന സർട്ടിഫിക്കറ്റിന് എന്തെല്ലാം രേഖകൾ വേണം?",
+      "answer": "അപേക്ഷാ ഫോറം, വിലാസം തെളിയിക്കുന്ന രേഖ, തിരിച്ചറിയൽ രേഖ എന്നിവ വേണം. കൂടാതെ വരുമാനം തെളിയിക്കുന്ന രേഖയും പാസ്‌പോർട്ട് സൈസ് ഫോട്ടോയും ആവശ്യമാണ്.",
+      "sources": [
+        {
+          "score": 0.7307,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7277,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6753,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7363,
+          "by": "meaning",
+          "used": true,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 7.75
+    },
+    {
+      "lang": "mr-IN",
+      "question": "उत्पन्न प्रमाणपत्रासाठी कोणती कागदपत्रे लागतात?",
+      "answer": "ती माहिती माझ्याकडे नाही. कृपया कार्यालयात विचारा.",
+      "sources": [
+        {
+          "score": 0.7263,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7026,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6753,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6844,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 5.22
+    },
+    {
+      "lang": "gu-IN",
+      "question": "આવકના પ્રમાણપત્ર માટે કયા દસ્તાવેજો જોઈએ?",
+      "answer": "આવકના પ્રમાણપત્ર માટે આધાર કાર્ડની નકલ, સરનામાનો પુરાવો અથવા રેશન કાર્ડની નકલ, આવકનો પુરાવો અને પાસપોર્ટ કદનો ફોટો જોઈએ છે. આ નમૂનાની વિગતો છે, તેથી કૃપા કરીને તેનો ઉપયોગ કરતા પહેલાં કચેરીમાં ચકાસી લેજો.",
+      "sources": [
+        {
+          "score": 0.688,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.742,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7455,
+          "by": "meaning",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7435,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 5.11
+    },
+    {
+      "lang": "bn-IN",
+      "question": "আয়ের শংসাপত্রের জন্য কী কী নথি লাগবে?",
+      "answer": "আয়ের শংসাপত্রের আবেদন ফর্মের জন্য ঠিকানা প্রমাণপত্র, পরিচয়পত্র, আয়ের প্রমাণপত্র এবং পাসপোর্ট সাইজের ছবি লাগবে। সাথে একটি বৈধ মোবাইল নম্বর দিতে হবে।",
+      "sources": [
+        {
+          "score": 0.7371,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7494,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6895,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7359,
+          "by": "meaning",
+          "used": true,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 5.2
+    },
+    {
+      "lang": "od-IN",
+      "question": "ଆୟ ପ୍ରମାଣପତ୍ର ପାଇଁ କେଉଁ କାଗଜପତ୍ର ଦରକାର?",
+      "answer": "ଆୟ ପ୍ରମାଣପତ୍ର ପାଇଁ ଆଧାର କାର୍ଡ ନକଲ ଏବଂ ଠିକଣା ପ୍ରମାଣପତ୍ର କିମ୍ବା ରାସନ କାର୍ଡ ନକଲ ଦରକାର। ଏହା ଏକ ନମୁନା ଏବଂ ଦୟାକରି କାର୍ଯ୍ୟାଳୟରେ ଏହାକୁ ଯାଞ୍ଚ କରନ୍ତୁ।",
+      "sources": [
+        {
+          "score": 0.7159,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7104,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6858,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.702,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 4.22
+    },
+    {
+      "lang": "pa-IN",
+      "question": "ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ ਲਈ ਕਿਹੜੇ ਦਸਤਾਵੇਜ਼ ਚਾਹੀਦੇ ਹਨ?",
+      "answer": "ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ ਲਈ ਆਧਾਰ ਕਾਰਡ ਦੀ ਕਾਪੀ, ਪਤਾ ਬਾਰੇ ਸਬੂਤ ਜਾਂ ਰਾਸ਼ਨ ਕਾਰਡ ਦੀ ਕਾਰਬ਼ਨ, ਆਮਦਨ ਦਾ ਸਬੂਤ ਜਿਵੇਂ ਕਿ ਤਵਖਾਹ ਸਲਿੱਪ ਜਾਂ ਸਵੰ-ਘੋ਷ਣਾ-ਪੱਤਰ, ਅਤੇ ਪਾਸਪੋਰਟ-ਸਾਇਜ ਫੋਟੋ ਚਾਹੀਦੇ ਹਨਿੰਤੋਂ ਇਹ ਸਾਮਪਲ ਬੇਰੇ ਹਨ, ਇਨ੍ਹਾਂ ਨੂੰ ਦਫਤਰ ਵਿੱਚ ਜਾਂਚ ਲਵੋ੤",
+      "sources": [
+        {
+          "score": 0.7382,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7282,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6992,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7329,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 7.17
+    },
+    {
+      "lang": "te-IN",
+      "question": "మా వీధిలో దీపాలు వెలగడం లేదు. ఎవరికి ఫిర్యాదు చేయాలి?",
+      "answer": "గ్రామ పంచాయతీ కార్యాలయంలో గ్రామ పంచాయతీ కార్యదర్శికి ఫిర్యాదు ఇవ్వాలి. ఈ వివరాలు నమూనా మాత్రమే కాబట్టి కార్యాలయంలో సరి చూసుకోండి.",
+      "sources": [
+        {
+          "score": 0.727,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        },
+        {
+          "score": 0.6685,
+          "by": "meaning",
+          "used": true,
+          "source_type": "checklist"
+        },
+        {
+          "score": 0.6346,
+          "by": "meaning",
+          "used": true,
+          "source_type": "Notice"
+        },
+        {
+          "score": 0.6277,
+          "by": "meaning",
+          "used": true,
+          "source_type": "Notice"
+        }
+      ],
+      "elapsed_seconds": 4.47
+    },
+    {
+      "lang": "en-IN",
+      "question": "Can I update my mobile income certificate?",
+      "answer": "I do not have that information. Please ask at the office.",
+      "sources": [
+        {
+          "score": 0.6932,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6698,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6679,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6662,
+          "by": "both",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 2.78
+    },
+    {
+      "lang": "en-IN",
+      "question": "Who will attend the village meeting?",
+      "answer": "Everyone has to come to the grama sabha meeting about village welfare and cleaning. Please verify these sample details at the office.",
+      "sources": [
+        {
+          "score": 0.7031,
+          "by": "both",
+          "used": true,
+          "source_type": "Meeting"
+        },
+        {
+          "score": 0.6637,
+          "by": "both",
+          "used": true,
+          "source_type": "Meeting"
+        },
+        {
+          "score": 0.6135,
+          "by": "both",
+          "used": true,
+          "source_type": "checklist"
+        },
+        {
+          "score": 0.0,
+          "by": "words",
+          "used": false,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 2.82
+    },
+    {
+      "lang": "en-IN",
+      "question": "What documents are required for employment exchange registration?",
+      "answer": "I do not have that information. Please ask at the office.",
+      "sources": [
+        {
+          "score": 0.7132,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6896,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6166,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.6176,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        }
+      ],
+      "elapsed_seconds": 3.05
+    },
+    {
+      "lang": "en-IN",
+      "question": "What is the fee for an income certificate?",
+      "answer": "I do not have that information. Please ask at the office.",
+      "sources": [
+        {
+          "score": 0.7284,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7246,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7113,
+          "by": "both",
+          "used": true,
+          "source_type": "Form"
+        },
+        {
+          "score": 0.7128,
+          "by": "both",
+          "used": true,
+          "source_type": "checklist"
+        }
+      ],
+      "elapsed_seconds": 3.47
+    }
+  ],
+  "captured_on": "2026-12-13",
+  "privacy": "Synthetic questions only. Source identifiers removed. No citizen transcripts or private source contents."
+}
