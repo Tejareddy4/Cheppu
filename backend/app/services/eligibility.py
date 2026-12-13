@@ -5,6 +5,7 @@ plain questions (choice, number, yes/no) and the numeric limits they are checked
 import json
 import logging
 import re
+from collections import defaultdict
 from functools import lru_cache
 
 from pydantic import BaseModel
@@ -107,7 +108,7 @@ def about(service: str, lang: str) -> str:
 
 
 def _min(q: dict, answers: dict, service: str) -> float | None:
-    return limits(service).get(q["min"].format_map(answers)) if q.get("min") else None
+    return limits(service).get(q["min"].format_map(defaultdict(str, answers))) if q.get("min") else None
 
 
 def pending(service: str, answers: dict) -> dict | None:

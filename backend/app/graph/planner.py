@@ -373,12 +373,17 @@ def _intent(d: dict, lang: str) -> dict:
     return d
 
 
+def _checks_id(c: Conv) -> bool:
+    """A benefit or a record needs proof of who is asking. A complaint does not: anyone may report a broken street light."""
+    return config.VERIFY_DOCS and REQUEST_TYPES.get(c.request_type, {}).get("identity_check", True)
+
+
 def _after_who(c: Conv, key: str, out: dict) -> dict:
     """The instant 'who the problem is about' is confirmed, the eligibility check runs — long
     before the letter. The conversation HOLDS here: only the verification ask is spoken (the
     next field question waits), the kiosk opens the photo sheet, and the pending question is
     asked again once the check is done or skipped."""
-    if not config.VERIFY_DOCS or c.verification.get("stage") or c.extras.get("notify") or c.channel in NO_CAMERA:
+    if not _checks_id(c) or c.verification.get("stage") or c.extras.get("notify") or c.channel in NO_CAMERA:
         return out
     who = "beneficiary_name" if any(f["key"] == "beneficiary_name" for f in c.field_defs()) else "applicant_name"
     if key != who:
@@ -507,17 +512,17 @@ def _after_confirm(s: TurnState) -> dict:
             from app.services import verify
 
             v = c.verification
-            if config.VERIFY_DOCS and it == "yes" and c.channel in NO_CAMERA and v.get("stage") not in ("done", "skipped"):
+            if _checks_id(c) and it == "yes" and c.channel in NO_CAMERA and v.get("stage") not in ("done", "skipped"):
                 # A phone call or a WhatsApp chat has no verification screen to take the photo on: skip the
                 # check as "later" (the office verifies) and write the letter.
                 verify.later(c)
                 c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
                 return {"next": "drafter"}
-            if config.VERIFY_DOCS and v.get("stage") == "asked" and verify.is_later(s.get("text", "")):
+            if _checks_id(c) and v.get("stage") == "asked" and verify.is_later(s.get("text", "")):
                 verify.later(c)  # "I'll do it later": pass the check and write the letter as before
                 c.letter_lang, c.step, c.fails = c.lang, "DRAFT", 0
                 return {"next": "drafter"}
-            if config.VERIFY_DOCS and it == "yes" and v.get("stage") not in ("done", "skipped"):
+            if _checks_id(c) and it == "yes" and v.get("stage") not in ("done", "skipped"):
                 choices = [{"label": i18n.ui(c.lang, "yes"), "value": i18n.ui(c.lang, "yes")},
                            {"label": verify.later_label(c), "value": "__later__"}]
                 if v.get("stage") == "asked":  # yes at the verify prompt: the photo happens on the screen
