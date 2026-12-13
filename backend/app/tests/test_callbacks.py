@@ -40,6 +40,7 @@ def test_public_contact_exposes_only_explicit_support_number(client, monkeypatch
 def test_request_is_durable_private_idempotent_and_does_not_dial(admin, monkeypatch):
     from app.services import campaigns
     monkeypatch.setattr(campaigns, 'start_worker', lambda: pytest.fail('A callback request must not dial'))
+    monkeypatch.setattr(campaigns, 'configured', lambda: False)  # calling is not set up, so the request waits for staff
     body = payload()
     first = admin.post('/api/callbacks', json=body)
     assert first.status_code == 201
@@ -65,7 +66,9 @@ def test_rejects_invalid_or_unconsented_requests(client, changes):
     assert callbacks.list_requests('', 1, 20)['total'] == 0
 
 
-def test_normalizes_native_digits_and_limits_repeated_requests(client):
+def test_normalizes_native_digits_and_limits_repeated_requests(client, monkeypatch):
+    from app.services import campaigns
+    monkeypatch.setattr(campaigns, 'configured', lambda: False)  # calling is not set up
     body = payload(mobile='౯౦౦౦౦౧౨౩౪౫')
     assert client.post('/api/callbacks', json=body).status_code == 201
     for _ in range(2):
@@ -80,7 +83,9 @@ def test_queue_and_updates_require_admin(client):
     assert client.get('/api/callbacks').status_code in (404, 405)
 
 
-def test_admin_updates_resolution_and_filters_queue(admin):
+def test_admin_updates_resolution_and_filters_queue(admin, monkeypatch):
+    from app.services import campaigns
+    monkeypatch.setattr(campaigns, 'configured', lambda: False)  # calling is not set up
     body = payload()
     admin.post('/api/callbacks', json=body)
     path = '/api/admin/callbacks/' + body['request_id']
@@ -119,8 +124,8 @@ def test_call_now_uses_the_call_queue_and_keeps_the_request_sealed(admin, monkey
     monkeypatch.setattr(campaigns, 'place_call', lambda call, camp: sent.append((call, camp)) or 'att-1')
     body = payload()
     path = f"/api/admin/callbacks/{body['request_id']}/call"
+    monkeypatch.setattr(campaigns, 'configured', lambda: False)  # it arrived while calling was not set up, so it waits for staff
     admin.post('/api/callbacks', json=body)
-    monkeypatch.setattr(campaigns, 'configured', lambda: False)
     assert admin.post(path).status_code == 503
     monkeypatch.setattr(campaigns, 'configured', lambda: True)
     assert admin.post(f'/api/admin/callbacks/{uuid4()}/call').status_code == 404
@@ -139,6 +144,55 @@ def test_call_now_uses_the_call_queue_and_keeps_the_request_sealed(admin, monkey
     campaigns.add_optout('9000012345')
     store._run("UPDATE campaign_calls SET status='completed'")
     assert admin.post(path).status_code == 409
+
+
+def test_new_request_is_queued_for_a_call_without_an_admin(admin, monkeypatch):
+    """Nobody presses "Call now": the request is queued as it arrives and the worker phones the citizen on its next pass."""
+    from datetime import datetime, timezone
+    from app.services import campaigns
+    for table in ('campaign_calls', 'campaigns', 'call_optout'):
+        store._run(f'DELETE FROM {table}')
+    night, noon, sent = datetime(2026, 12, 13, 19, 30, tzinfo=timezone.utc), datetime(2026, 12, 14, 6, 30, tzinfo=timezone.utc), []
+    monkeypatch.setattr(campaigns, 'configured', lambda: True)
+    monkeypatch.setattr(campaigns, 'start_worker', lambda: pytest.fail('A callback request must not dial by itself'))
+    monkeypatch.setattr(campaigns, 'place_call', lambda call, camp: sent.append((call, camp)) or 'att-1')
+    body = payload()
+    first = admin.post('/api/callbacks', json=body)
+    assert first.status_code == 201 and first.json() == {'received': True, 'reference': 'CB-' + body['request_id'][:8].upper()}
+    row = admin.get('/api/admin/callbacks').json()['items'][0]
+    assert row['status'] == 'in_progress' and row['by_email'] == 'automatic' and row['call'] == {'status': 'queued', 'attempts': 0, 'outcome': None}
+    assert not sent  # queued at once; the worker places the call on its next pass, inside calling hours
+    assert admin.post('/api/callbacks', json=body).status_code == 201  # a network retry never queues a second call
+    assert store._run('SELECT COUNT(*) FROM campaign_calls', fetch=True)[0][0] == 1
+    assert 'water supply' not in str(store._run('SELECT * FROM campaigns', fetch=True))
+    assert campaigns.tick(night) == 0 and not sent  # 1 am in India: the call waits for 9 am
+    assert campaigns.tick(noon) == 1
+    call, camp = sent[0]
+    assert call['mobile'] == '9000012345' and call['name'] == body['name'] and body['issue'] in camp['purpose'] and camp['lang'] == 'ta-IN'
+    assert admin.get('/api/admin/callbacks').json()['items'][0]['call']['status'] == 'calling'
+    assert admin.post(f"/api/admin/callbacks/{body['request_id']}/call").status_code == 409  # already waiting, so staff need not press Call now
+
+
+def test_request_waits_for_staff_when_it_cannot_be_queued(admin, monkeypatch):
+    """Still received, never dialled: the person asked not to be called, the queue failed, or calling is not set up."""
+    from app.services import campaigns
+    for table in ('campaign_calls', 'campaigns', 'call_optout'):
+        store._run(f'DELETE FROM {table}')
+    monkeypatch.setattr(campaigns, 'configured', lambda: True)
+    monkeypatch.setattr(campaigns, 'place_call', lambda call, camp: pytest.fail('A request left for staff must not be dialled'))
+    campaigns.add_optout('9000012345')
+
+    def unavailable(cid, actor):
+        raise RuntimeError('database unavailable')
+
+    assert admin.post('/api/callbacks', json=payload()).status_code == 201  # this person asked not to be called
+    monkeypatch.setattr(callbacks, 'call_now', unavailable)
+    assert admin.post('/api/callbacks', json=payload(mobile='9000054321')).status_code == 201  # the queue failed
+    monkeypatch.setattr(campaigns, 'configured', lambda: False)
+    assert admin.post('/api/callbacks', json=payload(mobile='9000054322')).status_code == 201  # calling is not set up
+    waiting = admin.get('/api/admin/callbacks?status=pending').json()
+    assert waiting['total'] == 3 and all(not r['call'] and not r['by_email'] for r in waiting['items'])
+    assert store._run('SELECT COUNT(*) FROM campaign_calls', fetch=True)[0][0] == 0
 
 
 def test_call_now_requires_admin(client):

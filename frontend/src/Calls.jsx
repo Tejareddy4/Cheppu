@@ -163,7 +163,7 @@ function Callback({ item, onSaved }) {
         <label className="adm-field adm-grow">Follow-up or resolution note<textarea rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label></div>
       <div className="adm-row"><button className="adm-primary" disabled={!!task.busy}>Save callback update</button><Status {...task} /></div>
     </form>
-    {item.by_email && <small>Last updated by {item.by_email}</small>}
+    {item.by_email && <small>{item.by_email === 'automatic' ? 'Queued for a call automatically' : `Last updated by ${item.by_email}`}</small>}
   </article>;
 }
 
@@ -181,10 +181,10 @@ function Callbacks() {
   }, [status, page, version]);
   return <>
     <div className="adm-toolbar"><h2>Callback requests</h2><label>Status <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All</option>{CALLBACK_STATUS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><button onClick={() => setVersion((value) => value + 1)}>Refresh</button></div>
-    <p className="adm-msg">Citizens asked the support team to call about these issues. Read the request, then press Call now: Cheppu phones them between 9 am and 8 pm, in turn with the campaign calls. Or use the number to call yourself. The request moves to In progress; record what happened.</p>
+    <p className="adm-msg">Citizens asked the support team to call about these issues. Each new request is queued for a call the moment it arrives, and Cheppu phones them between 9 am and 8 pm, ahead of the campaign calls. A request left under Waiting for a call was not queued, because calling is not set up or the person asked not to be called: press Call now, or use the number to call yourself. Record what happened.</p>
     <Status busy={!data && !error ? 'Loading callback requests…' : ''} err={error} />
     {data?.items.map((item) => <Callback key={`${item.id}-${item.updated}`} item={item} onSaved={() => setVersion((value) => value + 1)} />)}
-    {data && !data.items.length && <Empty title="No callback requests here">New website requests appear under Waiting for a call.</Empty>}
+    {data && !data.items.length && <Empty title="No callback requests here">New website requests are queued at once and appear under In progress.</Empty>}
     {data && <Pager page={page} size={data.size} total={data.total} onPage={setPage} />}
   </>;
 }
