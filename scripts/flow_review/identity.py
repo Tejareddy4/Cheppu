@@ -29,7 +29,7 @@ with sync_playwright() as p:
     assert data["verification"].get("stage") == "asked", data
     expect(page.get_by_role("dialog", name="Verify your identity")).to_be_visible()
     shot(page, "89-id-gate", "Optional ID check during an application", "A real local pension conversation opens the ID gate after confirming the person's name. Eligibility remains unknown with model providers disabled.")
-    page.locator(".verify-later").click()
+    page.locator(".verify-skip").click()
     expect(page.get_by_role("dialog", name="Verify your identity")).to_have_count(0)
     result = requests.get(f"{BASE}/api/session/{sid}/verify", timeout=30).json()
     assert result["stage"] == "skipped", result
