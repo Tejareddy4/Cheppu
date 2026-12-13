@@ -2,6 +2,7 @@
  "order": 3,
  "title_te": "ఆదాయ ధృవీకరణ పత్రం",
  "title_en": "Income certificate",
+ "form": {"file": "income-general.pdf", "map": {"annual_income": "total_income", "purpose": "purpose_of_certificate"}},
  "keywords": [
   "ఆదాయ ధృవీకరణ",
   "ఆదాయ సర్టిఫికెట్",
