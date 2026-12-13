@@ -9,6 +9,8 @@ See the [user-flow review](docs/user-flows/README.md) for the citizen and staff 
 
 See the [multilingual assistant guide](ASSISTANT.md) for separate staff/citizen APIs, voice chat, page actions and highlighted information, with an [11-step screenshot walkthrough](docs/assistant-review/README.md).
 
+Use [Live conversation](LIVE_CONVERSATION.md) for automatic listen–answer–listen turns without pressing Send. The [economical Docker setup](deploy/economy/README.md) runs the app in one container, with an optional HTTPS proxy.
+
 Visitors can call **+91 79658 63004** from the homepage or `/contact`, or request a callback with their number, issue, chosen language and consent. Staff handle requests in **Admin → Calls → Callback requests**, where they can dial the citizen and record progress or a resolution. Requests do not automatically trigger outbound campaigns. Change the public phone and optional calling hours in **Admin → Settings**, or with `PUBLIC_SUPPORT_PHONE` and `PUBLIC_SUPPORT_HOURS`.
 
 ## How it works
