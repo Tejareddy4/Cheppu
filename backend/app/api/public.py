@@ -2,7 +2,7 @@
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app import config
@@ -45,8 +45,9 @@ def _lang(lang: str) -> str:
 
 
 @router.get("/services")
-def services(lang: str = i18n.DEFAULT) -> dict:
+def services(response: Response, lang: str = i18n.DEFAULT) -> dict:
     """What each service page shows: who can apply, where, which papers, and the official forms that can be filled."""
+    response.headers["Cache-Control"] = "public, max-age=60"  # the same for everyone; an admin's change shows within a minute
     lang, forms = _lang(lang), form_agent.list_forms()
     out = []
     for key, rt in config.offered().items():
