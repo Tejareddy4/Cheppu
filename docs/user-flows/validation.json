@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-13",
+  "application_commit": "4f3ff86",
+  "screenshots": 89,
+  "pdf_pages": 95,
+  "checks": [
+    [
+      "Backend suite",
+      "416 passed; 4 skipped",
+      "python -m pytest -q (backend)"
+    ],
+    [
+      "Frontend unit suite",
+      "41 passed",
+      "npm test (frontend)"
+    ],
+    [
+      "Production frontend build",
+      "Passed; existing bundle-size warning",
+      "npm run build (frontend)"
+    ],
+    [
+      "Local journeys",
+      "Passed after correcting capture-script selectors",
+      "capture.py; actions.py; staff.py; identity.py"
+    ],
+    [
+      "Provider and recovery UI",
+      "Passed with explicit fixtures",
+      "fixtures.py; recovery.py"
+    ],
+    [
+      "Language browser suite",
+      "Passed",
+      "frontend/tests/language-browser.py"
+    ]
+  ],
+  "scope": "Local synthetic data and explicitly labelled provider fixtures; live integrations not verified"
+}

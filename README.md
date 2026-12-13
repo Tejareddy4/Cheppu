@@ -5,6 +5,8 @@ It confirms important details before drafting and provides the suggested office 
 
 The public portal includes an illustrated start page, a step-by-step guide and a text/voice chat assistant. See [provider fallback and troubleshooting](FALLBACKS.md) for the current provider order, setup and validation limits.
 
+See the [user-flow review](docs/user-flows/README.md) for the citizen and staff walkthrough, 89 screenshots, PDF guide, reproduction scripts and remaining live-service checks.
+
 Visitors can call **+91 79658 63004** from the homepage or `/contact`, or request a callback with their number, issue, chosen language and consent. Staff handle requests in **Admin → Calls → Callback requests**, where they can dial the citizen and record progress or a resolution. Requests do not automatically trigger outbound campaigns. Change the public phone and optional calling hours in **Admin → Settings**, or with `PUBLIC_SUPPORT_PHONE` and `PUBLIC_SUPPORT_HOURS`.
 
 ## How it works
