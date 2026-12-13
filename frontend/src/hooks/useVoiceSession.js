@@ -115,7 +115,10 @@ export function useVoiceSession() {
     speech,
     onStatus: setStatus,
     onLevel: (value) => { rec.level.current = value; },
-    onFallback: () => { const wasLive = liveModeRef.current; liveModeRef.current = false; if (wasLive && sidRef.current) listen(); },
+    onFallback: ({ paused = false } = {}) => {
+      const wasLive = liveModeRef.current; liveModeRef.current = false;
+      if (wasLive && sidRef.current) { if (paused) setStatus('idle'); else listen(); }
+    },
     onTool: async (call, respond, current = () => true) => {
       clearTimeout(liveToolWait.current);
       const sid = sidRef.current;

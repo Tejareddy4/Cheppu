@@ -19,7 +19,7 @@ export function createLiveKitVoice(options) {
     void s.room.disconnect().catch(() => {});
     options().speech.current = { audio: null, synth: false, boundaryAt: 0 };
   };
-  const fallback = (s) => { if (current === s) { close(); if (s.started) options().onFallback(); } };
+  const fallback = (s) => { if (current === s) { close(); if (s.started) options().onFallback({ paused: s.paused }); } };
   const control = (s, action, text) => {
     s.commands = s.commands.catch(() => {}).then(async () => {
       if (current !== s || !s.agent) return;
@@ -116,7 +116,11 @@ export function createLiveKitVoice(options) {
         await room.localParticipant.setMicrophoneEnabled(true);
         if (!valid()) { await room.disconnect(); return false; }
         s.started = true;
-        s.levelTimer = setInterval(() => { if (valid()) options().onLevel(s.agent?.audioLevel || 0); }, 100);
+        s.levelTimer = setInterval(() => {
+          if (!valid()) return;
+          const value = s.agent?.audioLevel || 0;
+          options().speech.current.level = value; options().onLevel(value);
+        }, 100);
         await control(s, 'say', reply || '');
         return valid();
       } catch { if (valid()) close(); return false; }

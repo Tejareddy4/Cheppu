@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../src/livekitVoice.js', import.meta.url), 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 function harness({ connect } = {}) {
-  const rooms = [], calls = [], statuses = [], mic = [], tools = [], elements = [];
+  const rooms = [], calls = [], statuses = [], mic = [], tools = [], elements = [], fallbackStates = [];
   let fallbacks = 0;
   const agent = { identity: 'agent-1', kind: 4, attributes: { 'lk.agent.name': 'test-agent', 'cheppu.voice': 'ready', 'lk.agent.state': 'listening' } };
   class Room {
@@ -32,10 +32,10 @@ function harness({ connect } = {}) {
   });
   vm.runInContext(source, ctx);
   const controller = ctx.createLiveKitVoice(() => ({ speech: { current: {} }, onLevel() {},
-    onStatus: (state) => statuses.push(state), onFallback: () => fallbacks++,
+    onStatus: (state) => statuses.push(state), onFallback: (state) => { fallbacks++; fallbackStates.push(state); },
     onTool: (call, respond, current) => { tools.push({ call, respond, current }); },
   }));
-  return { controller, agent, rooms, calls, statuses, mic, tools, elements, get fallbacks() { return fallbacks; } };
+  return { controller, agent, rooms, calls, statuses, mic, tools, elements, fallbackStates, get fallbacks() { return fallbacks; } };
 }
 const config = { transport: 'livekit', url: 'wss://test.invalid', token: 'test-token', agent_name: 'test-agent' };
 
@@ -105,4 +105,13 @@ test('verification hold finishes existing playback but refuses new form turns', 
     assert.equal(h.tools.length, 0);
     assert.equal(h.calls.at(-1).action, 'hold');
   } finally { h.controller.close(); }
+});
+
+test('connection loss during pause preserves the pause instead of reopening a microphone', async () => {
+  const h = harness();
+  await h.controller.start(config, 'Hello');
+  h.controller.pause(); await tick();
+  h.rooms[0].events.Disconnected();
+  assert.equal(h.fallbackStates[0].paused, true);
+  assert.equal(h.mic.at(-1), false);
 });
