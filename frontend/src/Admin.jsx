@@ -7,6 +7,7 @@ import Toasts, { toast } from './components/Toasts.jsx';
 import Confirm, { ask } from './components/Confirm.jsx';
 import Campaigns from './Campaigns.jsx';
 import Calls from './Calls.jsx';
+import Quality from './Quality.jsx';
 import { Notices, Services } from './AdminInfo.jsx';
 import { Cases } from './AdminCases.jsx';
 import { Settings } from './AdminSettings.jsx';
@@ -422,6 +423,7 @@ function AiModels() {
       </div>
       <div className="adm-card">
         <h3>Model for each job</h3>
+        <p className="adm-msg">Configured providers ready to try (not a live health check): text — {S.text_ready?.join(' → ') || 'local rules'}; listening — {S.stt_ready?.join(' → ') || 'browser / typing'}; speaking — {S.tts_ready?.join(' → ') || 'browser / on-screen text'}. Failed providers cool down automatically. Reload to refresh this snapshot.</p>
         <p className="adm-msg">Empty uses the .env default. A comma-separated list is a fallback chain: the next model is tried when one is busy. Changes apply at once.</p>
         <div className="adm-scroll">
           <table className="adm-table">
@@ -582,9 +584,9 @@ function SignIn({ onDone }) {
 const NAV = [
   ['Every day', ['overview', 'Overview'], ['desk', 'Front desk'], ['submissions', 'Grievances'], ['citizens', 'Citizens']],
   ['What people are told', ['services', 'Services'], ['forms', 'Forms'], ['notices', 'Notices and orders'], ['meetings', 'Meetings'], ['knowledge', 'Knowledge base']],
-  ['Phone and AI', ['whatsapp', 'WhatsApp'], ['calls', 'Calls'], ['campaigns', 'Campaigns'], ['ai', 'AI models'], ['settings', 'Settings']],
+  ['Phone and AI', ['whatsapp', 'WhatsApp'], ['calls', 'Calls'], ['quality', 'Conversation quality'], ['campaigns', 'Campaigns'], ['ai', 'AI models'], ['settings', 'Settings']],
 ];
-const PAGES = { overview: Overview, desk: Desk, services: Services, notices: Notices, meetings: Meetings, calls: Calls, campaigns: Campaigns, forms: Forms, submissions: Cases, citizens: Citizens, knowledge: KnowledgeBase, ai: AiModels, settings: Settings, whatsapp: WhatsApp };
+const PAGES = { overview: Overview, desk: Desk, services: Services, notices: Notices, meetings: Meetings, calls: Calls, quality: Quality, campaigns: Campaigns, forms: Forms, submissions: Cases, citizens: Citizens, knowledge: KnowledgeBase, ai: AiModels, settings: Settings, whatsapp: WhatsApp };
 const OLD = { subs: 'submissions', house: 'citizens', kb: 'knowledge' }; // bookmarks from when pages were /admin#subs
 
 export default function Admin() {

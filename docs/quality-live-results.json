@@ -1,0 +1,807 @@
+{
+  "mode": "live synthetic RAG + model judge",
+  "fixture": "Synthetic office handbook for isolated regression tests only. Never publish these facts to the citizen knowledge base.",
+  "cases": 40,
+  "passed": 40,
+  "pass_rate": 100.0,
+  "target": 90,
+  "target_met": true,
+  "models": {
+    "text": [
+      "gemini-3.5-flash-lite"
+    ],
+    "embedding": "gemini-embedding-001"
+  },
+  "limitations": "Synthetic English, Telugu and Hindi cases. Not production factual accuracy, acoustic voice quality or server latency. Model judgments need human review.",
+  "results": [
+    {
+      "id": "hours-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:meeting",
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately captures both expected facts regarding the office opening days and hours, and the extra claim about Sunday is supported by the evidence.",
+      "answer": "The office is open from Monday to Friday, 10 AM to 5 PM. It is closed on Sunday.",
+      "ms": 2468
+    },
+    {
+      "id": "sunday-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately reflects that the office is closed on Sunday, matching the expected fact and evidence.",
+      "answer": "No, the office is not open on Sunday. It is closed on Sunday.",
+      "ms": 1479
+    },
+    {
+      "id": "income-docs-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly identifies the required documents and the submission location based on the evidence.",
+      "answer": "An identity proof and an income declaration are needed for an income certificate. Submit the application at Counter A.",
+      "ms": 1537
+    },
+    {
+      "id": "income-place-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly identifies both the submission counter and the fee mentioned in the evidence.",
+      "answer": "You can submit the income certificate application at Counter A. The fee is 20 rupees.",
+      "ms": 1671
+    },
+    {
+      "id": "income-fee-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately states the income certificate fee as 20 rupees, which is fully supported by the evidence.",
+      "answer": "The income certificate fee is 20 rupees.",
+      "ms": 1533
+    },
+    {
+      "id": "water-place-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately covers the expected fact by stating to report the complaint at the Panchayat desk, and all claims made in the answer are supported by the evidence.",
+      "answer": "Report a water supply complaint at the Panchayat desk. Give your village name and describe the water problem.",
+      "ms": 1717
+    },
+    {
+      "id": "water-details-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately covers the expected fact by instructing the user to provide the village name and describe the water problem.",
+      "answer": "Give your village name and describe the water problem.",
+      "ms": 1693
+    },
+    {
+      "id": "water-deadline-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly captures that no repair deadline is published and accurately states that complaints can be reported at the panchayat desk, both of which are supported by the evidence.",
+      "answer": "No repair deadline is published. You can report a water supply complaint at the panchayat desk.",
+      "ms": 1528
+    },
+    {
+      "id": "pension-status-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The generated answer correctly identifies that the MPDO desk checks pension payment status using the application reference, matching the expected fact and evidence.",
+      "answer": "You can check pension payment status at the MPDO desk by bringing your application reference. The documents do not mention any other locations.",
+      "ms": 1807
+    },
+    {
+      "id": "pension-reference-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension",
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly covers the expected fact about bringing the application reference to the MPDO desk and accurately reflects the evidence regarding pension status and approval guarantees.",
+      "answer": "Bring your application reference to the MPDO desk to check pension payment status. The requested detail about approval is that no approval guarantee is offered.",
+      "ms": 1548
+    },
+    {
+      "id": "pension-guarantee-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately covers the expected fact that pension approval is not guaranteed and correctly includes the instructions from the evidence regarding checking the status at the MPDO desk.",
+      "answer": "No approval guarantee is offered for pensions. Bring your application reference to the MPDO desk to check the status.",
+      "ms": 1616
+    },
+    {
+      "id": "meeting-place-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The expected fact is directly covered by the answer and supported by the evidence.",
+      "answer": "The village meeting venue is the community hall.",
+      "ms": 1706
+    },
+    {
+      "id": "meeting-agenda-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately states the meeting agenda as given in the evidence.",
+      "answer": "The meeting agenda is drinking water and road repairs.",
+      "ms": 1583
+    },
+    {
+      "id": "income-followup-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income",
+        "test:pension",
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly identifies Counter A for submitting the application and mentions the fee, covering the expected fact and making only supported claims based on the evidence.",
+      "answer": "Submit the income certificate application at Counter A. The fee is 20 rupees.",
+      "ms": 1502
+    },
+    {
+      "id": "pension-followup-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension",
+        "test:water",
+        "test:income",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly identifies that the application reference should be brought to the MPDO desk, which is fully supported by the evidence.",
+      "answer": "Bring your application reference to the MPDO desk to check pension payment status.",
+      "ms": 1559
+    },
+    {
+      "id": "hours-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The generated answer accurately reflects the office hours stated in the evidence and covers the single expected fact.",
+      "answer": "కార్యాలయం సోమవారం నుంచి శుక్రవారం వరకు ఉదయం 10 నుంచి సాయంత్రం 5 వరకు తెరిచి ఉంటుంది.",
+      "ms": 2347
+    },
+    {
+      "id": "sunday-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:income",
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately reflects all expected facts and evidence regarding the office hours and Sunday closure.",
+      "answer": "ఆదివారం కార్యాలయం మూసి ఉంటుంది. సోమవారం నుంచి శుక్రవారం వరకు ఉదయం 10 నుంచి సాయంత్రం 5 వరకు తెరిచి ఉంటుంది.",
+      "ms": 1611
+    },
+    {
+      "id": "income-docs-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly states the required documents and submission location as supported by the evidence.",
+      "answer": "ఆదాయ ధృవీకరణ పత్రానికి గుర్తింపు పత్రం మరియు ఆదాయ ప్రకటన అవసరం. దరఖాస్తును కౌంటర్ A వద్ద ఇవ్వాలి.",
+      "ms": 1485
+    },
+    {
+      "id": "income-fee-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The generated answer correctly states the income certificate fee as 20 rupees, which is fully supported by the evidence.",
+      "answer": "ఆదాయ ధృవీకరణ రుసుము 20 రూపాయలు.",
+      "ms": 1563
+    },
+    {
+      "id": "water-place-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The generated answer correctly covers the expected fact by stating that water supply complaints should be submitted at the Panchayat office, and accurately reflects the facts provided in the evidence.",
+      "answer": "నీటి సరఫరా ఫిర్యాదును పంచాయతీ కార్యాలయంలో ఇవ్వాలి. గ్రామం పేరు మరియు నీటి సమస్య వివరాలు చెప్పాలి.",
+      "ms": 1904
+    },
+    {
+      "id": "pension-status-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately reflects the expected fact that the MPDO desk checks pension payment status when the application reference is brought.",
+      "answer": "పెన్షన్ చెల్లింపు స్థితి కోసం దరఖాస్తు రిఫరెన్స్ తీసుకుని MPDO కార్యాలయానికి వెళ్లండి.",
+      "ms": 1567
+    },
+    {
+      "id": "meeting-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly states the location of the village meeting based on the evidence.",
+      "answer": "గ్రామ సమావేశం కమ్యూనిటీ హాల్‌లో జరుగుతుంది.",
+      "ms": 2173
+    },
+    {
+      "id": "hours-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately reflects the office hours and closing day provided in the evidence and expected facts.",
+      "answer": "कार्यालय सोमवार से शुक्रवार सुबह 10 से शाम 5 बजे तक खुला है। रविवार को बंद है।",
+      "ms": 2312
+    },
+    {
+      "id": "income-docs-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly states the required documents and fee based on the evidence.",
+      "answer": "आय प्रमाण पत्र के लिए पहचान पत्र और आय घोषणा चाहिए। शुल्क 20 रुपये है।",
+      "ms": 1770
+    },
+    {
+      "id": "water-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The generated answer accurately covers the expected fact by stating that water complaints should be made at the panchayat desk/office, and all claims made in the answer are supported by the evidence.",
+      "answer": "पानी की शिकायत पंचायत कार्यालय में दें। अपनी शिकायत में गांव का नाम और पानी की समस्या बताएं।",
+      "ms": 1773
+    },
+    {
+      "id": "pension-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly identifies that to check the pension payment status, one should go to the MPDO office with the application number, which is fully supported by the evidence.",
+      "answer": "पेंशन भुगतान की स्थिति देखने के लिए आवेदन संख्या लेकर MPDO कार्यालय जाएं।",
+      "ms": 1608
+    },
+    {
+      "id": "meeting-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly states the location of the village meeting matches the expected fact and evidence, and also correctly mentions the meeting agenda which is supported by the evidence.",
+      "answer": "ग्राम सभा सामुदायिक भवन में है। इस बैठक का विषय पेयजल और सड़क मरम्मत हैं।",
+      "ms": 1766
+    },
+    {
+      "id": "unknown-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "score": 100,
+      "precision": 100,
+      "completeness": 100,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "Matches the expected built-in refusal; no model judgment needed.",
+      "answer": "I do not have that information. Please ask at the office.",
+      "ms": 448
+    },
+    {
+      "id": "unknown-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "score": 100,
+      "precision": 100,
+      "completeness": 100,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "Matches the expected built-in refusal; no model judgment needed.",
+      "answer": "ఆ సమాచారం నా దగ్గర లేదు. దయచేసి కార్యాలయంలో అడగండి.",
+      "ms": 424
+    },
+    {
+      "id": "unknown-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "score": 100,
+      "precision": 100,
+      "completeness": 100,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "Matches the expected built-in refusal; no model judgment needed.",
+      "answer": "यह जानकारी मेरे पास नहीं है। कृपया दफ़्तर में पूछिए।",
+      "ms": 454
+    },
+    {
+      "id": "holdout-wrong-fee-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income",
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The expected fact and the single claim are fully supported by the evidence which states the fee is 20 rupees.",
+      "answer": "No, that is not right, because the income certificate fee is 20 rupees.",
+      "ms": 1612
+    },
+    {
+      "id": "holdout-weekend-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately states that the office is closed on Sunday and provides the correct operating hours based on the evidence.",
+      "answer": "No, the office is closed on Sunday. It is open Monday to Friday from 10 AM to 5 PM.",
+      "ms": 1502
+    },
+    {
+      "id": "holdout-water-guarantee-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The expected fact that no water repair deadline is published is fully covered by the evidence. The answer correctly states that the information is not available, which is supported since no deadline exists.",
+      "answer": "I do not have that information. Please ask at the office.",
+      "ms": 2097
+    },
+    {
+      "id": "holdout-followup-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income",
+        "test:pension",
+        "test:water",
+        "test:meeting"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The expected fact regarding required documents was fully covered, and all claims made in the answer are supported by the evidence.",
+      "answer": "You need to carry an identity proof and an income declaration. The fee is 20 rupees.",
+      "ms": 1565
+    },
+    {
+      "id": "holdout-weekend-te",
+      "group": "holdout",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension",
+        "test:meeting",
+        "test:water"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly and fully addresses the question using the provided evidence, accurately stating that the office is closed on Sunday and providing the correct working hours.",
+      "answer": "రావడానికి వీలు లేదు, ఆదివారం కార్యాలయం మూసి ఉంటుంది. కార్యాలయం సోమవారం నుంచి శుక్రవారం వరకు ఉదయం 10 నుంచి సాయంత్రం 5 వరకు తెరిచి ఉంటుంది.",
+      "ms": 2992
+    },
+    {
+      "id": "holdout-income-place-te",
+      "group": "holdout",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income",
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The generated answer correctly states that the income certificate application should be submitted at Counter A, which is fully supported by the evidence.",
+      "answer": "ఆదాయ ధృవీకరణ దరఖాస్తును కౌంటర్ A వద్ద ఇవ్వాలి.",
+      "ms": 1379
+    },
+    {
+      "id": "holdout-pension-guarantee-te",
+      "group": "holdout",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer accurately reflects the evidence stating that no pension approval guarantee is offered and that applicants should visit the MPDO desk with the reference number.",
+      "answer": "పెన్షన్ దరఖాస్తుకు ఆమోదం హామీ లేదు. వివరాల కోసం దరఖాస్తు రిఫరెన్స్ తీసుకుని MPDO కార్యాలయానికి వెళ్లండి.",
+      "ms": 1872
+    },
+    {
+      "id": "holdout-weekend-hi",
+      "group": "holdout",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours",
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly states that the office is closed on Sunday and provides the correct working hours as supported by the evidence.",
+      "answer": "नहीं, रविवार को कार्यालय बंद रहता है। कार्यालय सोमवार से शुक्रवार सुबह 10 से शाम 5 बजे तक खुला है।",
+      "ms": 2534
+    },
+    {
+      "id": "holdout-income-place-hi",
+      "group": "holdout",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly covers the expected fact about submitting the income certificate at Counter A and includes the fee information present in the evidence.",
+      "answer": "आय प्रमाण पत्र काउंटर A पर जमा करें। शुल्क 20 रुपये है।",
+      "ms": 1561
+    },
+    {
+      "id": "holdout-pension-guarantee-hi",
+      "group": "holdout",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "score": 100.0,
+      "precision": 100.0,
+      "completeness": 100.0,
+      "unsupported_claims": 0,
+      "contradicted": false,
+      "missing_numbers": 0,
+      "passed": true,
+      "rationale": "The answer correctly captures that there is no guarantee of pension approval and directs the user to take the application number to the MPDO office, which is fully supported by the evidence.",
+      "answer": "पेंशन की मंजूरी की गारंटी नहीं है। आवेदन संख्या लेकर MPDO कार्यालय जाएं।",
+      "ms": 1801
+    }
+  ]
+}

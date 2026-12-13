@@ -3,6 +3,10 @@
 Cheppu is a voice-first letter writer for rural citizens. Pick one of 11 Indian languages, explain the problem aloud, answer a few questions, and get a PDF letter in that language.
 It confirms important details before drafting and provides the suggested office and document checklist.
 
+The public portal includes an illustrated start page, a step-by-step guide and a text/voice chat assistant. See [provider fallback and troubleshooting](FALLBACKS.md) for the current provider order, setup and validation limits.
+
+Visitors can call **+91 79658 63004** from the homepage or `/contact`, or request a callback with their number, issue, chosen language and consent. Staff handle requests in **Admin → Calls → Callback requests**, where they can dial the citizen and record progress or a resolution. Requests do not automatically trigger outbound campaigns. Change the public phone and optional calling hours in **Admin → Settings**, or with `PUBLIC_SUPPORT_PHONE` and `PUBLIC_SUPPORT_HOURS`.
+
 ## How it works
 
 Gemini Live (`gemini-3.8-live`) can act as the ear and mouth for a live conversation. It has one tool, `cheppu_turn`, and sends what it hears to the app.
@@ -23,7 +27,7 @@ The LangGraph planner and its classifier, extractor, confirmer, question and dra
                                       (Sarvam/Anthropic can be used instead; browser speech is last resort)
 ```
 
-The HTTP voice flow uses Gemini speech recognition, language model calls and speech synthesis when `GEMINI_API_KEY` is set. The free-tier defaults use Gemini 3.5 Flash-Lite for frequent classification, extraction and transcription; Gemini 3.8 Flash for the final letter draft; Gemini 3.8 Flash-Lite TTS for spoken HTTP replies; and Gemini 3.8 Live for live conversation. On quota errors, text planning falls back to local rules and speech falls back to the browser where supported. Sarvam speech services and Anthropic text models are optional alternatives. If provider keys are unavailable, `MOCK_MODE` is automatic.
+The HTTP voice flow tries Sarvam, Gemini and OpenAI for speech. Text tasks try Gemini, Sarvam, OpenAI and Claude, with the same response validation for every provider. Only configured providers are tried; failures cool down before retrying. Existing local rules, templates, word search and browser speech provide the final fallback where supported. If provider keys are unavailable, `MOCK_MODE` is automatic. See [FALLBACKS.md](FALLBACKS.md) for capabilities that cannot safely substitute another provider.
 
 Gemini limits are per project, model and usage tier. Check the project's current RPM, TPM and RPD in [Google AI Studio](https://aistudio.google.com/rate-limit?timeRange=last-28-days); the published limits can change. `GEMINI_TEXT_MODEL`, `GEMINI_DRAFT_MODEL`, `GEMINI_STT_MODEL`, `GEMINI_TTS_MODEL` and `GEMINI_LIVE_MODEL` can be set in `.env` after checking model availability for that project. The Live Transcribe and Live Translate models serve specialized speech tasks and are not used for Cheppu's conversation agent. Daily quotas reset at midnight Pacific time.
 
@@ -41,7 +45,9 @@ Open <http://localhost:8741> for the public homepage: an intro, the office's gov
 
 ### Shared demo device
 
-The app opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
+The `/kiosk` voice flow opens at language selection on every page load. It clears the previous visitor's saved session and language and asks the backend to delete that conversation. During a conversation, the **+ New** button at the top left does the same immediately. Use it before handing the device to the next person; it does not clear unrelated browser data.
+
+The public website has a first-visit language popup and a header dropdown for Telugu, Tamil, Kannada, Malayalam, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia and English. An explicit choice is remembered on that browser; dismissing the popup does not save a preference. Public navigation, help, chat and speech controls use the chosen language. Office-published content without a translation retains its original wording. Portal translations are bundled locally in `frontend/src/siteTranslations.json`; displaying them needs no AI request.
 
 ### Local development without Docker
 

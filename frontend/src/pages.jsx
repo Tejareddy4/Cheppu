@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
-import { askMeeting, checkEligibility, listMeetings, listNotices, listServices } from './api.js';
+import { useEffect, useRef, useState } from 'react';
+import { askMeeting, checkEligibility, deleteChat, listMeetings, listNotices, listServices } from './api.js';
 import { hush, MicButton, speak, SpeakButton, VoiceField } from './voice.jsx';
 import { PageHead, useSite } from './Site.jsx';
 import { toast } from './components/Toasts.jsx';
 import Icon from './components/Icon.jsx';
+import { bcp } from './languages.js';
 
 const day = (d, lang, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => {
   const x = new Date(`${d}T00:00:00`);
-  return Number.isNaN(+x) ? d : x.toLocaleDateString(lang, opts);
+  return Number.isNaN(+x) ? d : x.toLocaleDateString(bcp(lang), opts);
 };
 const clock = (hm, lang) => {
   const x = new Date(`2000-01-01T${hm}`);
-  return Number.isNaN(+x) ? hm : x.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+  return Number.isNaN(+x) ? hm : x.toLocaleTimeString(bcp(lang), { hour: 'numeric', minute: '2-digit' });
 };
 // The tag is for the office to act on; citizens see one plain line instead (see Service).
 const plain = (s) => s.replace(/\s*\(SAMPLE[^)]*\)/g, '');
@@ -162,7 +163,11 @@ export function Notices() {
 function useServices() {
   const { lang } = useSite();
   const [list, setList] = useState(null);
-  useEffect(() => { listServices(lang).then((r) => setList(r.services)).catch((e) => { setList([]); toast.push(e.message); }); }, [lang]);
+  useEffect(() => {
+    let active = true;
+    listServices(lang).then((r) => { if (active) setList(r.services); }).catch((e) => { if (active) { setList([]); toast.push(e.message); } });
+    return () => { active = false; };
+  }, [lang]);
   return list;
 }
 
@@ -171,7 +176,8 @@ export function Services() {
   const list = useServices();
   return (
     <>
-      <PageHead title={t('Services', 'సేవలు')} lede={t('Choose a service to see who can apply, which papers to carry and which office to visit.', 'ఎవరు అర్హులు, ఏ పత్రాలు కావాలి, ఏ కార్యాలయానికి వెళ్లాలి అని చూడటానికి సేవను ఎంచుకోండి.')} />
+      <PageHead title={t('Services', 'సేవలు')} lede={t('Choose a service to see who can apply, which papers to carry and which office to visit.', 'ఎవరు అర్హులు, ఏ పత్రాలు కావాలి, ఏ కార్యాలయానికి వెళ్లాలి అని చూడటానికి సేవను ఎంచుకోండి.')}
+        image={{ src: '/images/citizens/office-help.webp', width: 1536, height: 1024, alt: t('Illustration of residents reviewing papers with a village-office worker', 'గ్రామ కార్యాలయ ఉద్యోగితో పత్రాలు చూస్తున్న పౌరుల చిత్రణ') }} />
       <div className="wrap section">
         <ol className="index">
           {list?.map((s, i) => (
@@ -193,30 +199,44 @@ function EligibilityCheck({ service }) {
   const [s, setS] = useState(null); // the server's last answer: {answers, status, question, reason, unclear, total}
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
+  const request = useRef(0);
+  const conversation = useRef(crypto.randomUUID());
   useEffect(() => { // language changed midway: the same question again, in the new language
-    if (s) checkEligibility(service.key, { answers: s.answers, lang }).then(setS).catch(() => {});
+    const mine = ++request.current;
+    setBusy(!!s);
+    if (s) checkEligibility(service.key, { answers: s.answers, lang })
+      .then((value) => { if (mine === request.current) setS(value); })
+      .catch(() => {})
+      .finally(() => { if (mine === request.current) setBusy(false); });
+    return () => { request.current++; hush(); };
   }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = () => {
     try { sessionStorage.setItem('cheppu_from', JSON.stringify({ service: service.key, answers: s?.answers || {} })); } catch { /* private mode: the kiosk asks again */ }
   };
   const send = async (text, answers = s?.answers || {}) => {
+    const mine = ++request.current;
     setBusy(true);
     try {
-      const r = await checkEligibility(service.key, { answers, text, lang });
+      const r = await checkEligibility(service.key, { answers, text, lang, conversation_id: conversation.current });
+      if (mine !== request.current) return;
       setS(r); setTyped('');
       const sorry = t('I did not understand. ', 'అర్థం కాలేదు. ');
       speak(r.status === 'ask' ? (r.unclear ? sorry : '') + r.question.question + (r.question.options.length ? ` ${r.question.options.map((o) => o.label).join(', ')}` : '')
         : r.status === 'eligible' && Object.values(r.answers).includes('unsure') ? t('You can apply. The office checks your papers and makes the final decision.', 'మీరు దరఖాస్తు చేయవచ్చు. కార్యాలయం మీ పత్రాలు పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.')
         : r.status === 'eligible' ? t('You look eligible. You can apply now.', 'మీరు అర్హులు. ఇప్పుడు దరఖాస్తు చేయవచ్చు.') : r.reason, lang);
-    } catch (e) { toast.push(e.message); } finally { setBusy(false); }
+    } catch (e) { if (mine === request.current) toast.push(e.message); } finally { if (mine === request.current) setBusy(false); }
   };
-  const restart = () => { hush(); setS(null); };
+  const restart = () => { request.current++; hush(); setBusy(false); setS(null); };
+  const remove = async () => {
+    try { await deleteChat(conversation.current); conversation.current = crypto.randomUUID(); restart(); }
+    catch (e) { toast.push(e.message); }
+  };
 
   if (!s) return (
-    <section className="check">
+    <section className="check"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
       <h2>{t('Can you apply?', 'మీరు అర్హులా?')}</h2>
-      <p>{t('Answer a few questions before you fill anything. Speak, tap or type. Nothing is saved.', 'ఏదైనా నింపే ముందు కొన్ని ప్రశ్నలకు సమాధానం చెప్పండి. మాట్లాడవచ్చు, నొక్కవచ్చు, టైప్ చేయవచ్చు. ఏదీ భద్రపరచము.')}</p>
+      <p>{t('Answer a few questions before you fill anything. Redacted text is saved for staff review and testing; audio is not saved.', 'కొన్ని ప్రశ్నలకు సమాధానం చెప్పండి. గుర్తింపు సంఖ్యలు తొలగించిన సంభాషణను సమీక్ష కోసం సేవ్ చేస్తాము. ఆడియో సేవ్ చేయము.')}</p>
       <button type="button" className="btn" disabled={busy} onClick={() => send('', {})}>{t('Start the check', 'తనిఖీ ప్రారంభించండి')}</button>
     </section>
   );
@@ -224,7 +244,7 @@ function EligibilityCheck({ service }) {
     const ok = s.status === 'eligible';
     const sure = !Object.values(s.answers).includes('unsure');
     return (
-      <section className={`check ${ok ? 'is-ok' : 'is-no'}`} aria-live="polite">
+      <section className={`check ${ok ? 'is-ok' : 'is-no'}`} aria-live="polite"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
         <h2>{ok ? sure ? t('You look eligible', 'మీరు అర్హులుగా కనిపిస్తున్నారు') : t('You can apply', 'మీరు దరఖాస్తు చేయవచ్చు') : t('You may not be eligible', 'మీరు అర్హులు కాకపోవచ్చు')}</h2>
         {s.reason && <p>{s.reason}</p>}
         <p>{t('The office checks your papers and makes the final decision.', 'కార్యాలయం మీ పత్రాలు పరిశీలించి తుది నిర్ణయం తీసుకుంటుంది.')}</p>
@@ -238,7 +258,7 @@ function EligibilityCheck({ service }) {
   const q = s.question;
   const options = q.kind === 'yes_no' ? [{ value: 'yes', label: t('Yes', 'అవును') }, { value: 'no', label: t('No', 'కాదు') }] : q.options;
   return (
-    <section className="check">
+    <section className="check"><button type="button" className="btn ghost" disabled={busy} onClick={remove}>{t('Delete saved check', 'సేవ్ చేసిన తనిఖీని తొలగించు')}</button>
       <p className="when">{t('Question', 'ప్రశ్న')} {Object.keys(s.answers).length + 1}</p>
       <h2 aria-live="polite">{q.question}</h2>
       {s.unclear && <p role="alert">{t('I did not understand. Please answer again.', 'అర్థం కాలేదు. మళ్లీ చెప్పండి.')}</p>}

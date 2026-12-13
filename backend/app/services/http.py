@@ -7,6 +7,7 @@ import logging
 import threading
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextvars import copy_context
 from typing import TypeVar
 
 import httpx
@@ -62,7 +63,7 @@ def first_good(task: str, providers: list[str], call: Callable[[str], T], patien
     while waiting or running:
         if waiting:
             provider = waiting.pop(0)
-            running[_pool.submit(call, provider)] = provider
+            running[_pool.submit(copy_context().run, call, provider)] = provider
         done, _ = wait(running, timeout=patience if waiting else None, return_when=FIRST_COMPLETED)
         good = None
         for job in done:

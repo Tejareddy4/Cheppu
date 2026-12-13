@@ -106,6 +106,8 @@ export function Settings() {
           <label className="adm-field">Where the server sends messages<input type="url" value={v.WHATSAPP_WEBHOOK_URL} onChange={set('WHATSAPP_WEBHOOK_URL')} /></label>
           {local && <p className="adm-msg">The server must be able to reach this address. localhost works only when both run on this computer.</p>}
           <h3>Office</h3>
+          <label className="adm-field">Public support phone shown on the website<input type="tel" value={v.PUBLIC_SUPPORT_PHONE || ''} onChange={set('PUBLIC_SUPPORT_PHONE')} placeholder="+91 and the phone number" /></label>
+          <label className="adm-field">Public calling hours (optional)<input type="text" maxLength={160} value={v.PUBLIC_SUPPORT_HOURS || ''} onChange={set('PUBLIC_SUPPORT_HOURS')} placeholder="For example: Monday to Friday, 10 am to 5 pm IST" /></label>
           <label className="adm-field">Office WhatsApp that gets a copy of every letter<input type="tel" value={v.WHATSAPP_OFFICE_TO} onChange={set('WHATSAPP_OFFICE_TO')} placeholder="Empty: no copy" /></label>
           <label className="adm-field">Help line told to callers who ask for a person<input type="text" value={v.OFFICE_HELPLINE} onChange={set('OFFICE_HELPLINE')} placeholder="040 1234 5678, Monday to Friday 10 to 5" /></label>
           <div className="adm-row"><button className="adm-primary" disabled={!!task.busy}>Save settings</button>{said && <span className="adm-msg" role="status">{said}</span>}</div>

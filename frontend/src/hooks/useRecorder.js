@@ -74,17 +74,30 @@ function encodeWav(chunks, rate) {
 // Audio lives only in memory for the duration of the call; nothing is persisted.
 export function useRecorder() {
   const stopRef = useRef(null);
+  const request = useRef(0);
   const level = useRef(0);
 
   const record = useCallback(async ({ onEnd } = {}) => {
+    stopRef.current?.('cancel');
+    const mine = ++request.current;
     if (!navigator.mediaDevices?.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) {
       const e = new Error('Recording unsupported');
       e.name = 'NotFoundError';
       throw e;
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-    });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      });
+    } catch (error) {
+      if (mine !== request.current) return { cancelled: true };
+      throw error;
+    }
+    if (mine !== request.current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return { cancelled: true };
+    }
     return new Promise((resolve) => {
       const ctx = audioCtx();
       const source = ctx.createMediaStreamSource(stream);
@@ -134,7 +147,7 @@ export function useRecorder() {
     });
   }, []);
 
-  const stop = useCallback(() => stopRef.current?.('manual'), []);
-  const cancel = useCallback(() => stopRef.current?.('cancel'), []);
+  const stop = useCallback(() => { request.current++; stopRef.current?.('manual'); }, []);
+  const cancel = useCallback(() => { request.current++; stopRef.current?.('cancel'); }, []);
   return { record, stop, cancel, level };
 }

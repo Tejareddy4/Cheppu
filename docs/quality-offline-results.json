@@ -1,0 +1,410 @@
+{
+  "mode": "offline keyword retrieval only",
+  "fixture": "Synthetic office handbook for isolated regression tests only. Never publish these facts to the citizen knowledge base.",
+  "cases": 40,
+  "passed": 20,
+  "pass_rate": 50.0,
+  "target": 90,
+  "target_met": false,
+  "models": {
+    "text": [],
+    "embedding": null
+  },
+  "limitations": "Synthetic English, Telugu and Hindi cases. Not production factual accuracy, acoustic voice quality or server latency. Model judgments need human review.",
+  "results": [
+    {
+      "id": "hours-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours"
+      ],
+      "passed": true,
+      "ms": 1
+    },
+    {
+      "id": "sunday-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "income-docs-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "income-place-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "income-fee-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "water-place-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "water-details-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "water-deadline-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "pension-status-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "pension-reference-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "pension-guarantee-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "meeting-place-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "meeting-agenda-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "income-followup-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "pension-followup-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "hours-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 1
+    },
+    {
+      "id": "sunday-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:hours"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "income-docs-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 1
+    },
+    {
+      "id": "income-fee-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "water-place-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "pension-status-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 1
+    },
+    {
+      "id": "meeting-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:meeting"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "hours-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "income-docs-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "water-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:water"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "pension-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "meeting-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "unknown-en",
+      "group": "development",
+      "lang": "en-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "passed": true,
+      "ms": 1
+    },
+    {
+      "id": "unknown-te",
+      "group": "development",
+      "lang": "te-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "passed": true,
+      "ms": 1
+    },
+    {
+      "id": "unknown-hi",
+      "group": "development",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "holdout-wrong-fee-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 1
+    },
+    {
+      "id": "holdout-weekend-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "holdout-water-guarantee-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "holdout-followup-en",
+      "group": "holdout",
+      "lang": "en-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 1
+    },
+    {
+      "id": "holdout-weekend-te",
+      "group": "holdout",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "holdout-income-place-te",
+      "group": "holdout",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "holdout-pension-guarantee-te",
+      "group": "holdout",
+      "lang": "te-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "holdout-weekend-hi",
+      "group": "holdout",
+      "lang": "hi-IN",
+      "retrieval_passed": false,
+      "retrieved_sources": [],
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "id": "holdout-income-place-hi",
+      "group": "holdout",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:income"
+      ],
+      "passed": true,
+      "ms": 0
+    },
+    {
+      "id": "holdout-pension-guarantee-hi",
+      "group": "holdout",
+      "lang": "hi-IN",
+      "retrieval_passed": true,
+      "retrieved_sources": [
+        "test:pension"
+      ],
+      "passed": true,
+      "ms": 0
+    }
+  ]
+}

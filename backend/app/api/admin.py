@@ -10,10 +10,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app import config
+from app.api import quality as quality_api
 from app.services import admin_chat, ai, auth, cases, eligibility, intents, notices, office, rag, service_forms, store, templates
 
 log = logging.getLogger("cheppu.admin")
 router = APIRouter(prefix="/api/admin")
+router.include_router(quality_api.router)
 public = APIRouter(prefix="/api")
 MAX_PDF = 10 * 1024 * 1024
 

@@ -1,0 +1,7 @@
+# Phone support illustration
+
+Asset: `phone-help.webp` (1536 × 1024), used by the homepage and Call & support page. Generated with the built-in image generation tool, then encoded as WebP for the website. This is an illustration, not a photograph of actual staff or citizens.
+
+Final generation prompt:
+
+> Create a warm painterly editorial illustration for Cheppu, an Indian citizen services website. Landscape 3:2 composition. A dignified older Indian man around 65 in a cream cotton shirt sits on the shaded veranda of his village home, comfortably holding a mobile phone to his ear. In a softly integrated complementary scene on the right, a friendly Indian woman support agent around 35 in a deep green kurta speaks through a headset at a simple wooden office desk, with a notebook and pen, listening carefully and helping him with paperwork. It should clearly communicate a helpful phone conversation without any text. Hand-painted gouache and watercolor texture on warm paper, realistic human proportions, expressive kind faces, natural hands, sunlit leaves, terracotta tiled roofs, turmeric gold and deep paddy green accents, cream plaster and rustic wood. Match the warm village-service illustrations already on the Cheppu homepage. Respectful everyday human context, not corporate stock photography. No text, no lettering, no logos, no phone numbers, no government symbols. Full bleed artwork, no borders.

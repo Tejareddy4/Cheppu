@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import config
 from app.graph.classifier import classify_rules
-from app.services import eligibility, form_agent, i18n, rag, store
+from app.services import eligibility, form_agent, i18n, quality, rag, store
 
 log = logging.getLogger("cheppu.phone_lookup")
 KB_HEADROOM = 2.0  # seconds left for the words-only answer and the network after a slow knowledge base answer
@@ -195,22 +195,32 @@ def answer(question: str, lang: str, channel: str, *, history: str = "") -> str:
     so a question the records cover is never met with "I do not know". (Not the loose words-only record match the
     phone uses: mid-form, "where do I submit this?" would get some other service's record.)"""
     unknown = i18n.ui(lang, "rag_unknown")
-    try:
-        ans = rag.answer(question, lang, channel, False, **({"history": history} if history else {}))
-    except Exception as e:
-        log.warning("%s answer failed: %s", channel, e)
-        ans = ""
-    if not ans or ans == unknown:
+    with quality.capture(question, lang, channel, history=history) as trace:
         try:
-            r = search(question, lang, kb=False)
-            ans = r["speech"] if r["state"] == "ANSWERED" else unknown
+            ans = rag.answer(question, lang, channel, record=False, **({"history": history} if history else {}))
         except Exception as e:
-            log.warning("%s records answer failed: %s", channel, e)
-            ans = unknown
-    try:  # logged once, after the fallback: a records answer counts as answered on /admin Calls
-        store.log_question(channel, lang, question, ans != unknown)
-    except Exception as e:
-        log.warning("question log failed: %s", e)
+            log.warning("%s answer failed: %s", channel, e)
+            quality.mark(outcome="error")
+            ans = ""
+        if not ans or ans == unknown:
+            try:
+                r = search(question, lang, kb=False)
+                ans = r["speech"] if r["state"] == "ANSWERED" else unknown
+                if ans != unknown:
+                    quality.mark(outcome="unverified", answer_origin="records", sources=[*trace["sources"],
+                        {"source": r.get("source", "records"), "text": ans, "used": True, "score": 1, "by": "record"}])
+                elif trace["outcome"] != "error":
+                    quality.mark(outcome="missing")
+            except Exception as e:
+                log.warning("%s records answer failed: %s", channel, e)
+                quality.mark(outcome="error")
+                ans = unknown
+        quality.mark(answer=ans)
+        if quality.enabled():
+            try:  # log the final outcome once, after the records fallback
+                store.log_question(channel, lang, question, ans != unknown)
+            except Exception as e:
+                log.warning("question log failed: %s", e)
     return ans
 
 
@@ -222,14 +232,32 @@ def kb_answer(question: str, lang: str) -> str:
     rather than let the whole tool time out into a generic "sorry", a slow answer is replaced by the best matching record,
     found by words alone, which the agent says in the caller's language. None found: the "I do not know" line as before."""
     budget = max(1.0, config.PHONE_TOOL_TIMEOUT - KB_HEADROOM)
-    job = _kb_pool.submit(rag.answer, question, lang, "phone")
-    try:
-        return job.result(timeout=budget)
-    except FutureTimeout:
-        log.warning("phone lookup: knowledge base answer took over %ss, answering from the best record", budget)
-    except Exception as e:
-        log.warning("phone lookup: knowledge base answer failed: %s", e)
-    return rag.quick_answer(question)
+    def generate():
+        # A timed-out worker's later answer was never heard and must not become a recorded citizen answer.
+        with quality.evaluation(), quality.capture(question, lang, "phone") as evidence:
+            answer = rag.answer(question, lang, "phone")
+        return answer, evidence
+
+    with quality.capture(question, lang, "phone", surface="phone_lookup", input_mode="voice"):
+        job = _kb_pool.submit(generate)
+        try:
+            answer, evidence = job.result(timeout=budget)
+            quality.mark(**{k: v for k, v in evidence.items() if k in ("sources", "models", "outcome", "retrieval_ms", "generation_ms", "embedding_cached")})
+        except FutureTimeout:
+            log.warning("phone lookup: knowledge base answer took over %ss, answering from the best record", budget)
+            answer = rag.quick_answer(question)
+            quality.mark(outcome="fallback")
+        except Exception as e:
+            log.warning("phone lookup: knowledge base answer failed: %s", e)
+            answer = rag.quick_answer(question)
+            quality.mark(outcome="fallback")
+        quality.mark(answer=answer)
+        if quality.enabled():
+            try:
+                store.log_question("phone", lang, quality.clean(question), bool(answer) and answer != i18n.ui(lang, "rag_unknown"))
+            except Exception as exc:
+                log.warning("Question record not saved: %s", type(exc).__name__)
+    return answer
 
 
 def status(mobile: str, ref: str, lang: str) -> dict:

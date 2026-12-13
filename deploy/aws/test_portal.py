@@ -55,9 +55,9 @@ with sync_playwright() as playwright:
     for width in (1280, 390):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"Overflow at {width}px"
-    page.get_by_role("button", name="తెలుగు", exact=True).click()
+    page.get_by_role("combobox", name="Language", exact=True).select_option("te-IN")
     expect(page.get_by_role("heading", name="రాబోయే సమావేశాలు")).to_be_visible()
-    page.get_by_role("button", name="English", exact=True).click()
+    page.get_by_role("combobox", name="భాష", exact=True).select_option("en-IN")
     state["empty"] = True
     page.reload()
     expect(page.get_by_text("No upcoming meeting is listed")).to_be_visible()
