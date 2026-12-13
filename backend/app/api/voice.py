@@ -65,5 +65,6 @@ class SpeakIn(BaseModel):
 
 @form_voice.post("/speak")
 def speak(body: SpeakIn):
-    """The text as base64 WAV; audio null means the browser speaks."""
-    return {"audio": tts.speak(body.text, body.lang if body.lang in i18n.LANGS else i18n.DEFAULT)}
+    """The text as base64 audio; audio null means the browser speaks."""
+    audio = tts.speak(body.text, body.lang if body.lang in i18n.LANGS else i18n.DEFAULT)
+    return {"audio": audio, "audio_mime": tts.mime(audio)}

@@ -66,7 +66,7 @@ def pace(c: Conv) -> str:
 
 # Voice made in the background while the reply text is already on screen. ponytail: per process; one container.
 _voice_pool = ThreadPoolExecutor(max_workers=8)
-_voice: dict = {}  # session id -> Future of base64 WAV (or None: the browser speaks)
+_voice: dict = {}  # session id -> Future of base64 audio (or None: the browser speaks)
 
 
 def _speak_later(c: Conv, reply: str) -> None:
@@ -110,7 +110,7 @@ def respond(c: Conv, reply: str, choices: list, transcript: str | None = None, d
         "current_field": c.current_field,
         "transcript": transcript,
         "audio": audio,
-        "audio_mime": "audio/wav" if audio else None,
+        "audio_mime": tts.mime(audio),
         "audio_pending": later,
         "progress": _progress(c),
         "fields": [
@@ -280,7 +280,7 @@ def get_speech(sid: str):
         audio = job.result(timeout=45)
     except FutureTimeout:
         audio = None
-    return {"audio": audio, "audio_mime": "audio/wav" if audio else None}
+    return {"audio": audio, "audio_mime": tts.mime(audio)}
 
 
 @router.delete("/{sid}")

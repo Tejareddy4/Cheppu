@@ -133,6 +133,10 @@ def validate_candidate(value: str, key: str, conv: Conv) -> str | None:
     limit = 5 if kind == "name" else 4 if kind == "place" else 30
     if len(toks) > limit:
         return None
+    # The person's own name given again for a place is a misheard answer, unless a place we know has that name.
+    people = {(conv.fields.get(k) or conv.candidates.get(k) or "").casefold() for k in ("applicant_name", "beneficiary_name")}
+    if key in ("village", "mandal", "district") and value.casefold() in people and not village_match.match(key, value, conv.lang):
+        return None
     return value
 
 

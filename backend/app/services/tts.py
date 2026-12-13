@@ -1,4 +1,4 @@
-"""Text-to-speech: Sarvam, Gemini, then OpenAI. Returns base64 WAV, or None so the browser speaks instead."""
+"""Text-to-speech: Sarvam, Gemini, then OpenAI. Returns base64 MP3 (WAV from Gemini), or None so the browser speaks instead."""
 import base64
 import io
 import logging
@@ -61,7 +61,7 @@ def _one(text: str, lang: str, age_band: str | None = None) -> bytes:
             "speaker": config.SARVAM_SPEAKER,
             "pace": SARVAM_PACE.get(age_band or "", 0.95),
             "speech_sample_rate": 22050,
-            "output_audio_codec": "wav",
+            "output_audio_codec": "mp3",  # well under half the size of WAV, for weak rural connections
         },
         timeout=config.SPEECH_TIMEOUT,
     )
@@ -73,14 +73,23 @@ def _openai_one(text: str) -> bytes:
     r = http.post("https://api.openai.com/v1/audio/speech",
                   headers={"Authorization": f"Bearer {config.OPENAI_API_KEY}"},
                   json={"model": config.OPENAI_TTS_MODEL, "voice": "coral", "input": text,
-                        "response_format": "wav", "speed": 0.95}, timeout=config.SPEECH_TIMEOUT)
+                        "response_format": "mp3", "speed": 0.95}, timeout=config.SPEECH_TIMEOUT)
     r.raise_for_status()
     return r.content
 
 
+def mime(audio: str | None) -> str | None:
+    """The type of base64 audio from speak(): an MP3 starts with an ID3 tag or a frame sync."""
+    return None if not audio else "audio/mpeg" if audio.startswith(("SUQz", "//")) else "audio/wav"
+
+
+def _join(parts: list[bytes]) -> bytes:
+    if len(parts) == 1:
+        return parts[0]
+    return _join_wavs(parts) if parts[0].startswith(b"RIFF") else b"".join(parts)  # MP3 frames play one after another
+
+
 def _join_wavs(wavs: list[bytes]) -> bytes:
-    if len(wavs) == 1:
-        return wavs[0]
     out = io.BytesIO()
     with wave.open(io.BytesIO(wavs[0])) as first:
         params = first.getparams()
@@ -127,7 +136,7 @@ def speak(text: str, lang: str = "te-IN", age_band: str | None = None) -> str | 
     def say(provider: str) -> str:
         one = {"sarvam": lambda chunk: _one(chunk, lang, age_band),
                "gemini": lambda chunk: _gemini_one(chunk, age_band), "openai": _openai_one}[provider]
-        return base64.b64encode(_join_wavs(_synth_all(one, _plan(text)))).decode()
+        return base64.b64encode(_join(_synth_all(one, _plan(text)))).decode()
 
     try:
         audio = http.first_good("tts", [p for p in config.speech_order() if config.provider_ready("tts", p)], say, config.PATIENCE["tts"])
