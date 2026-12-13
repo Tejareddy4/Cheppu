@@ -5,11 +5,10 @@ import Toasts from './components/Toasts.jsx';
 import { hush, SpeakButton } from './voice.jsx';
 import Home from './Home.jsx';
 import Guide from './Guide.jsx';
-import Contact from './Contact.jsx';
+import Contact, { PhoneLink } from './Contact.jsx';
 import CitizenChat from './components/CitizenChat.jsx';
-import LanguageWelcome from './components/LanguageWelcome.jsx';
-import { LANGS, bcp } from './languages.js';
-import { preferredLanguage, supportedLanguage, translate } from './siteLanguage.js';
+import { SHOWN_LANGS, bcp } from './languages.js';
+import { savedLanguage, supportedLanguage, translate } from './siteLanguage.js';
 import { Meetings, NotFound, Notices, Service, Services } from './pages.jsx';
 import './site.css';
 
@@ -84,19 +83,16 @@ function Page({ path }) {
 export default function Site() {
   useAssistantFocus();
   const path = usePath();
-  const [lang, setLang] = useState(() => preferredLanguage(saved('site_lang'), navigator.languages));
-  const [welcome, setWelcome] = useState(() => !supportedLanguage(saved('site_lang')));
-  const languageSelect = useRef(null);
+  const [lang, setLang] = useState(savedLanguage);
   const [size, setSize] = useState(() => saved('site_size') || '2');
   const [hc, setHc] = useState(() => saved('site_hc') === '1');
   const [menu, setMenu] = useState(false);
   const main = useRef(null);
   const first = useRef(true);
   const t = (en, te) => translate(lang, en, te);
-  const closeWelcome = () => { setWelcome(false); requestAnimationFrame(() => languageSelect.current?.focus()); };
   const chooseLanguage = (code) => {
     if (!supportedLanguage(code)) return;
-    hush(); setLang(code); save('site_lang', code); closeWelcome();
+    hush(); setLang(code); save('site_lang', code);
   };
 
   useEffect(() => { document.documentElement.lang = bcp(lang).slice(0, 2); }, [lang]);
@@ -123,16 +119,20 @@ export default function Site() {
                 {SIZES.map(([v, sign, en, te]) => <button key={v} type="button" aria-pressed={size === v} aria-label={t(en, te)} onClick={() => setSize(v)}>{sign}</button>)}
               </div>
               <button type="button" aria-pressed={hc} onClick={() => setHc(!hc)}>{t('Contrast', 'కాంట్రాస్ట్')}</button>
-              <select ref={languageSelect} className="lang" aria-label={t('Language', 'భాష')} value={lang} onChange={(e) => chooseLanguage(e.target.value)}>
-                {LANGS.map((language) => <option key={language.code} value={language.code} lang={bcp(language.code)}>{language.name}{language.en !== language.name ? ` · ${language.en}` : ''}</option>)}
+              <select className="lang" aria-label={t('Language', 'భాష')} value={lang} onChange={(e) => chooseLanguage(e.target.value)}>
+                {SHOWN_LANGS.map((language) => <option key={language.code} value={language.code} lang={bcp(language.code)}>{language.name}{language.en !== language.name ? ` · ${language.en}` : ''}</option>)}
               </select>
+              <a className="admin-link" href="/admin">{t('Admin dashboard', 'అడ్మిన్ డాష్‌బోర్డ్')}</a>
             </div>
           </div>
         </div>
         <header className="masthead">
           <div className="wrap">
             <Brand />
-            <a className="btn gold" href="/kiosk">{t('Speak to Cheppu', 'చెప్పుతో మాట్లాడండి')}</a>
+            <div className="masthead-actions">
+              <PhoneLink className="call-link" />
+              <a className="btn gold" href="/kiosk">{t('Speak to Cheppu', 'చెప్పుతో మాట్లాడండి')}</a>
+            </div>
             <button type="button" className="menu-btn" aria-expanded={menu} aria-controls="site-nav" onClick={() => setMenu(!menu)}>{menu ? t('Close', 'మూసివేయి') : t('Menu', 'మెనూ')}</button>
           </div>
         </header>
@@ -159,7 +159,6 @@ export default function Site() {
           </div>
         </footer>
         <CitizenChat />
-        {welcome && <LanguageWelcome onChoose={chooseLanguage} onClose={closeWelcome} />}
       </div>
     </Ctx.Provider>
   );

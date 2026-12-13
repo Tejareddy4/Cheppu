@@ -2,17 +2,34 @@ import { useEffect, useRef, useState } from 'react';
 import { getContact, requestCallback } from './api.js';
 import { PageHead, useSite } from './Site.jsx';
 import { VoiceField } from './voice.jsx';
+import Icon from './components/Icon.jsx';
 
-export function CallHelp({ compact = false }) {
-  const { t } = useSite();
+// One request for the header, the corner guide and the call section; a failure is retried by the next page that asks.
+let contactRequest;
+function useContact() {
   const [contact, setContact] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    getContact().then((value) => { if (active) setContact(value); }).catch(() => { if (active) setFailed(true); });
+    contactRequest ||= getContact();
+    contactRequest.then((value) => { if (active) setContact(value); }).catch(() => { contactRequest = null; if (active) setFailed(true); });
     return () => { active = false; };
   }, []);
-  const number = contact?.phone?.replace(/^(\+91)(\d{5})(\d{5})$/, '$1 $2 $3');
+  return { contact, failed };
+}
+
+/** The helpline as a tap-to-call link; nothing until the number is known. */
+export function PhoneLink({ className }) {
+  const { t } = useSite();
+  const { contact } = useContact();
+  if (!contact?.phone) return null;
+  return <a className={className} href={`tel:${contact.phone}`}><Icon name="phone" size={22} /><span>{t('Call us', 'మాకు ఫోన్ చేయండి')}</span><strong lang="en">{phoneText(contact.phone)}</strong></a>;
+}
+const phoneText = (phone) => phone.replace(/^(\+91)(\d{5})(\d{5})$/, '$1 $2 $3');
+
+export function CallHelp({ compact = false }) {
+  const { t } = useSite();
+  const { contact, failed } = useContact();
   return <section className={`wrap guide-prepare citizen-help phone-help${compact ? ' compact' : ''}`} aria-labelledby="phone-help-title">
     <img src="/images/citizens/phone-help.webp" width="1536" height="1024" loading="lazy" decoding="async" alt={t('Illustration of an older resident speaking by phone with a helpful support agent', 'సహాయకునితో ఫోన్‌లో మాట్లాడుతున్న వృద్ధ పౌరుడి చిత్రణ')} />
     <div>
@@ -20,7 +37,7 @@ export function CallHelp({ compact = false }) {
       <h2 id="phone-help-title">{t('Let’s work through it together.', 'కలిసి పరిష్కారం వెతుకుదాం.')}</h2>
       <p>{t('Call Cheppu about a service, a form or a problem you need help with. Or leave a request for our support team to call you.', 'సేవ, ఫారం లేదా మీ సమస్య గురించి చెప్పుకు ఫోన్ చేయండి. లేదా మా సహాయక బృందం మీకు ఫోన్ చేయడానికి అభ్యర్థన ఇవ్వండి.')}</p>
       {contact?.phone && <>
-        <a className="support-number" href={`tel:${contact.phone}`}><span>{t('Call us', 'మాకు ఫోన్ చేయండి')}</span><strong lang="en">{number}</strong></a>
+        <a className="support-number" href={`tel:${contact.phone}`}><span>{t('Call us', 'మాకు ఫోన్ చేయండి')}</span><strong lang="en">{phoneText(contact.phone)}</strong></a>
         {contact.hours && <p>{contact.hours}</p>}
       </>}
       {failed && <p role="status">{t('The phone number could not be loaded. You can still request a call below.', 'ఫోన్ నంబరు రాలేదు. కింద కాల్ కోసం అభ్యర్థించవచ్చు.')}</p>}

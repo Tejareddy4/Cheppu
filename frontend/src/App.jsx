@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useVoiceSession } from './hooks/useVoiceSession';
 import { letterUrl, warm } from './api';
-import { LANGS, STATUS, NEW_LABEL, guideFor, bcp, iso2 } from './languages';
+import { SHOWN_LANGS, STATUS, NEW_LABEL, guideFor, bcp, iso2 } from './languages';
 import { translate } from './siteLanguage';
 import Avatar from './components/Avatar';
 import LiveOfficer from './components/LiveOfficer';
@@ -141,7 +141,7 @@ export default function App() {
           <span className="grabber" aria-hidden="true" />
           <div className="sheet-head"><h2>{guide.choose}</h2><button type="button" className="sheet-close" onClick={(e) => { e.stopPropagation(); setLanguagePickerOpen(false); }} aria-label={t('Close language menu', 'భాషల జాబితాను మూసివేయండి')}><Icon name="xmark" size={16} weight={2.8} /></button></div>
           <div className="lang-grid lang-grid-switch">
-            {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={iso2(l.code)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}{s.lang === l.code && <Icon name="check" size={18} weight={2.8} className="lang-check" />}</button>)}
+            {SHOWN_LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={iso2(l.code)} aria-pressed={s.lang === l.code} onClick={(e) => { e.stopPropagation(); s.switchLang(l.code); setLanguagePickerOpen(false); }}>{l.name}{s.lang === l.code && <Icon name="check" size={18} weight={2.8} className="lang-check" />}</button>)}
           </div>
         </div>
       </div>}
@@ -151,7 +151,7 @@ export default function App() {
         <Avatar status="idle" gesture={s.gesture} speech={s.speech} />
         <div className="start-guide"><h1>{guide.choose}<span lang="en">Choose your language</span></h1><p>{guide.start}</p></div>
         <div className="lang-grid" role="group" aria-label={t('Choose language', 'భాషను ఎంచుకోండి')}>
-          {LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={iso2(l.code)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); officerTap(); s.startSession(l.code); }} aria-label={l.name}>{l.name}</button>)}
+          {SHOWN_LANGS.map((l) => <button key={l.code} className="lang-btn" type="button" lang={iso2(l.code)} onClick={(e) => { e.stopPropagation(); onFirstPointer(); officerTap(); s.startSession(l.code); }} aria-label={l.name}>{l.name}</button>)}
         </div>
       </> : <>
         {done ? <>

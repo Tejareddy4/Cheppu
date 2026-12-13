@@ -1,5 +1,6 @@
 """Language selection against the isolated preview; no real citizen data or microphone."""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -10,38 +11,34 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'docs/portal-review'
 OUT.mkdir(parents=True, exist_ok=True)
 COPY = json.loads((ROOT / 'frontend/src/siteTranslations.json').read_text(encoding='utf-8'))
+SHOWN = ['hi-IN', 'ta-IN', 'kn-IN']
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page(viewport={'width': 1440, 'height': 900}, locale='en-IN')
+    page = browser.new_page(viewport={'width': 1440, 'height': 900}, locale='te-IN')
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(BASE)
-    picker = page.locator('.language-welcome')
-    expect(picker).to_be_visible()
-    expect(picker.locator('[data-language]')).to_have_count(11)
-    expect(picker.locator('[data-language="en-IN"]')).to_be_focused()
-    assert page.evaluate("localStorage.getItem('site_lang') === null")
-    for _ in range(15):
-        page.keyboard.press('Tab')
-        assert page.evaluate("document.activeElement === document.body || !!document.activeElement.closest('.language-welcome')")
+    select = page.locator('.topbar select')
+    expect(select).to_have_value('en-IN')  # English first, even on a Telugu device
+    expect(page.locator('dialog[open]')).to_have_count(0)
+    assert select.locator('option').evaluate_all('(o) => o.map((x) => x.value)') == ['te-IN', 'hi-IN', 'en-IN', 'ta-IN', 'kn-IN']
+    expect(page.locator('.call-link')).to_have_attribute('href', re.compile(r'^tel:'))
+    expect(page.locator('.chat-tip')).to_be_visible()
     page.screenshot(path=str(OUT / 'language-desktop.png'))
+    page.route('**/api/ask', lambda route: route.fulfill(json={'answer': 'Test response'}))
+    page.locator('button.chat-tip-option').first.click()
+    expect(page.locator('.chat-answer')).to_have_count(1)
     page.keyboard.press('Escape')
-    expect(picker).to_have_count(0)
-    expect(page.locator('.topbar select')).to_be_focused()
-    assert page.evaluate("localStorage.getItem('site_lang') === null")
-    page.reload()
-    expect(picker).to_be_visible()
-    picker.locator('[data-language="hi-IN"]').click()
-    expect(picker).to_have_count(0)
+    expect(page.locator('.chat-tip')).to_have_count(0)
+    select.select_option('hi-IN')
     expect(page.locator('html')).to_have_attribute('lang', 'hi')
-    expect(page.locator('.topbar select')).to_have_value('hi-IN')
     page.reload()
-    expect(picker).to_have_count(0)
+    expect(page.locator('.chat-tip')).to_have_count(0)
     expect(page.locator('.topbar select')).to_have_value('hi-IN')
     sent = []
     page.route('**/api/ask', lambda route: (sent.append(route.request.post_data_json), route.fulfill(json={'answer': 'Test response'})))
-    for code in COPY:
+    for code in SHOWN:
         page.locator('.topbar select').select_option(code)
         expect(page.locator('html')).to_have_attribute('lang', 'or' if code == 'od-IN' else code[:2])
         expect(page.locator('.site-nav a').first).to_have_text(COPY[code]['Home'])
@@ -63,7 +60,7 @@ with sync_playwright() as p:
             page.evaluate("document.documentElement.dataset.size = '3'")
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (code, width, 'large text')
             page.evaluate("document.documentElement.dataset.size = '2'")
-        if code in ['ta-IN', 'ml-IN']:
+        if code == 'ta-IN':
             page.screenshot(path=str(OUT / f'language-{code}-mobile.png'), full_page=True)
     # Switching languages preserves entered answers and discards a delayed old-language form.
     held = []
@@ -120,16 +117,15 @@ with sync_playwright() as p:
     for route in held:
         route.fulfill(json=check_response('hi-IN'))
     expect(page.locator('.check h2')).to_have_text('Age ta-IN')
-    page.locator('.topbar select').select_option('od-IN')
+    page.locator('.topbar select').select_option('kn-IN')
     page.goto(BASE + '/meetings')
-    expect(page.locator('h1')).to_have_text(COPY['od-IN']['Meetings'])
+    expect(page.locator('h1')).to_have_text(COPY['kn-IN']['Meetings'])
     page.goto(BASE + '/track')
-    expect(page.locator('.topbar select')).to_have_value('od-IN')
+    expect(page.locator('.topbar select')).to_have_value('kn-IN')
     page.evaluate("localStorage.setItem('site_lang', 'unsupported')")
     page.reload()
-    expect(picker).to_be_visible()
+    expect(page.locator('.topbar select')).to_have_value('en-IN')
     page.screenshot(path=str(OUT / 'language-mobile.png'))
-    assert page.evaluate("document.querySelector('.language-welcome').scrollWidth <= innerWidth")
     assert not errors, errors
     page.close()
 
@@ -137,10 +133,8 @@ with sync_playwright() as p:
     page = browser.new_page(locale='ta-IN', viewport={'width': 390, 'height': 844})
     page.add_init_script("Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new Error('blocked'); };")
     page.goto(BASE)
-    expect(page.locator('.language-welcome')).to_be_visible()
-    expect(page.locator('html')).to_have_attribute('lang', 'ta')
-    page.locator('[data-language="kn-IN"]').click()
+    expect(page.locator('html')).to_have_attribute('lang', 'en')
+    page.locator('.topbar select').select_option('kn-IN')
     expect(page.locator('.topbar select')).to_have_value('kn-IN')
-    expect(page.locator('.language-welcome')).to_have_count(0)
     browser.close()
-print('Language onboarding, persistence, 11 options, translated chat, mobile fit and blocked storage passed')
+print('English default, persistence, 5 options, translated chat, mobile fit and blocked storage passed')
