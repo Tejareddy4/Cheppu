@@ -1,6 +1,9 @@
 """The conversation must keep its score in every area, and the rules behind it hold on their own."""
 import json
 
+import pytest
+
+from app import config
 from app.api.session import load_conv
 from app.graph import classifier, extractor
 from app.graph.state import Conv
@@ -9,7 +12,9 @@ from app.tests import bot_score
 from app.tests.conftest import say
 
 
-def test_every_area_scores_above_eight(client):
+@pytest.mark.parametrize("id_check", [False, True])  # the live site asks for an ID photo
+def test_every_area_scores_above_eight(client, monkeypatch, id_check):
+    monkeypatch.setattr(config, "VERIFY_DOCS", id_check)
     scores, failed = bot_score.run(client)
     assert min(scores.values()) > 8, bot_score.report(scores, failed)
 

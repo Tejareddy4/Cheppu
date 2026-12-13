@@ -122,12 +122,49 @@ def _json_call(parts: list[dict], schema: type[BaseModel], timeout: float) -> Ba
 
 # ---- eligibility ------------------------------------------------------------
 
+def _official(c) -> dict | None:
+    """Services with official rules (eligibility.json) were already checked by the questions before the form. Those rules
+    decide, with no model: it is instant, and the age bar is the right one (18 for a widow's pension, 57 for old age)."""
+    from app.services import eligibility as rules
+
+    r = rules.rules(getattr(c, "request_type", None))
+    if not r:
+        return None
+    service, answers = rules.service_of(c.request_type), (getattr(c, "eligibility", None) or {}).get("answers", {})
+    age = next((q for q in r["questions"] if q["key"] == "age"), None)
+    reason = rules.failed(service, answers, c.lang)
+    sure = not rules.pending(service, answers) and rules.UNSURE not in answers.values()
+    bar = rules._min(age, answers, service) if age else None
+    return {"eligible": False if reason else True if sure else None, "reason": reason or "", "criteria": rules.about(service, c.lang),
+            "required_doc": "aadhaar", "min_age": int(bar) if bar else None, "checked_at": time.time()}
+
+
+def _age_bar(c, title: str = "") -> int | None:
+    if official := _official(c):
+        return official["min_age"]
+    return (getattr(c, "verification", None) or {}).get("min_age") or min_age_for(getattr(c, "request_type", "") or "", title)
+
+def _ask_model(prompt: str) -> Eligibility | None:
+    """The person waits for this answer in the middle of the form, so it uses the quick text models, which back each other up."""
+    if not config.USE_LLM:
+        return None
+    from app.services import llm
+
+    try:
+        return llm.json_call("You check who can get an Indian government service. Never invent facts about the citizen.", prompt, Eligibility, max_tokens=500)
+    except Exception as e:
+        log.warning("eligibility check failed: %s", e)
+        return None
+
+
 def eligibility(c) -> dict:
     """Advisory: does the citizen appear eligible, and which proof document should be verified?
     The age bar is checked in code first (stated age/DOB when the form collects it); the model
     judges the rest. When the answer is 'not eligible', the document step is skipped entirely."""
     from app.services import i18n
 
+    if official := _official(c):
+        return official
     rt = {}
     if c.request_type:
         try:
@@ -141,7 +178,7 @@ def eligibility(c) -> dict:
             return {"eligible": False, "reason": f"This service needs {min_age}+ years; the age given is {stated}.",
                     "required_doc": "any", "min_age": min_age, "checked_at": time.time()}
     details = {k: v for k, v in c.fields.items() if k not in ("mobile",)}
-    e = _json_call([{"text": (
+    e = _ask_model(
         "You know Indian government services (Telangana and neighbouring states especially). A rural citizen "
         "applied for one. State the eligibility criteria for THIS service yourself — age bar, category, residence, "
         "documents — then decide from the collected details.\n"
@@ -153,8 +190,7 @@ def eligibility(c) -> dict:
         "eligible: true/false/null (null when the details are not enough to tell). reason_local: the eligibility "
         "decision for the citizen in 1-2 short sentences, in the language of the details (same script). "
         "required_doc: the single best document to verify the person's identity from the list above — "
-        "'aadhaar', 'voter' or 'pan'; 'any' if none of those apply."
-    )}], Eligibility, timeout=30)
+        "'aadhaar', 'voter' or 'pan'; 'any' if none of those apply.")
     if e is None:  # mock mode or the model failed: unknown eligibility, any photo ID
         return {"eligible": None, "reason": "", "criteria": "", "required_doc": "any", "min_age": min_age, "checked_at": time.time()}
     model_min = e.min_age if e.min_age and e.min_age > 0 else None
@@ -257,7 +293,7 @@ def check_document(c, image: bytes) -> dict:
         except KeyError:
             rt = {}
     crit = c.verification.get("criteria") or ""
-    min_age = c.verification.get("min_age") or min_age_for(c.request_type or "", rt.get("title", ""))
+    min_age = _age_bar(c, rt.get("title", ""))
     stated = {k: c.fields.get(k) for k in ("applicant_name", "age", "date_of_birth") if c.fields.get(k)}
     x = _json_call([{"text": (
         f"Verify this citizen's identity document for their government application.\n"
@@ -313,7 +349,7 @@ def _verdict_from(x: dict, c) -> dict:
             title = i18n.rtype(c.lang, c.request_type).get("title", "")
         except KeyError:
             title = ""
-    min_age = min_age_for(getattr(c, "request_type", "") or "", title)
+    min_age = _age_bar(c, title)
     age_ok = None if (min_age is None or doc_age is None) else doc_age >= min_age
     name_match = _name_match(stated_name, x.get("name", ""))
     age_match = _compare_age(stated_age, doc_age)

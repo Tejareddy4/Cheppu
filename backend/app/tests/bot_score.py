@@ -30,7 +30,7 @@ TARGET_TURNS = {"pension_new": 12, "pension_stopped": 9, "water_or_streetlight_c
 
 class Chat:
     def __init__(self, client, lang="en-IN", service=None):
-        self.client, self.lang, self.turns, self.slowest = client, lang, 0, 0.0
+        self.client, self.lang, self.turns, self.slowest, self.photo = client, lang, 0, 0.0, False
         self.r = client.post("/api/session", json={"lang": lang, "speak": False, **({"service": service} if service else {})}).json()
         self.sid = self.r["session_id"]
 
@@ -38,6 +38,7 @@ class Chat:
         t = time.monotonic()
         got = self.client.post(f"/api/session/{self.sid}/text", json={"text": text, "speak": False})
         got.raise_for_status()
+        self.photo = self.photo or got.json().get("action") == "verify"
         self.r, self.turns, self.slowest = got.json(), self.turns + 1, max(self.slowest, time.monotonic() - t)
         return self.r
 
@@ -60,12 +61,15 @@ class Chat:
             step, key = self.r["step"], self.asking()
             if step == "SUMMARY":
                 return asked
+            if self.r.get("action") == "verify":  # the ID photo screen, not a question: the field after it is still to come
+                self.say("__later__")
+                continue
             if step in ("ELIGIBILITY", "COLLECT"):
                 asked.append(key)
             if step == "ELIGIBILITY":
                 self.say(ELIG.get(key, "yes"))
             elif step == "COLLECT":
-                self.say("__later__" if self.r.get("action") == "verify" else self.fact(key))
+                self.say(self.fact(key))
             else:
                 self.say(YES.get(self.lang, "yes"))
         return asked  # stuck: the repeated question and the number of turns cost it the points
@@ -132,6 +136,8 @@ def run(client) -> tuple[dict[str, float], list[str]]:
         asked = c.to_summary()
         check("Order of the questions", f"{service} starts with the problem, not the phone number", asked[0] == first)
         check("Order of the questions", f"{service} asks nothing twice", len(asked) == len(set(asked)))
+        if service in ("water_or_streetlight_complaint", "grievance"):
+            check("Honest and safe", f"{service} does not ask for an ID photo", not c.photo)
 
     for text in ("My mother is a 62 year old widow in Ramapuram, she needs a new pension", "my pension has stopped for three months", "the street light is not working"):
         c = chat()

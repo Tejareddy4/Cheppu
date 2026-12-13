@@ -196,3 +196,50 @@ def test_phone_call_never_asks_for_a_photo(client, monkeypatch):
     assert not asked and c.verification.get("stage") in (None, "skipped")
     assert not any("స్క్రీన్" in s for s in seen)
     assert planner.NO_CAMERA == ("phone", "whatsapp")
+
+
+def test_complaint_reaches_the_letter_without_an_id_photo(client):
+    r = start(client)
+    sid = r["session_id"]
+    r = say(client, sid, "మా వీధిలో నల్లా నీళ్లు రావడం లేదు")
+    assert r["request_type"] == "water_or_streetlight_complaint"
+    r = fill_to_summary(client, sid)
+    r = _say(client, sid, "అవును")
+    assert r["step"] in ("DRAFT", "REVIEW") and r["action"] != "verify" and not r["verification"].get("stage")
+
+
+def test_eligibility_uses_the_quick_models_and_survives_an_outage(monkeypatch):
+    from app.graph.state import Conv
+    from app.services import llm
+
+    monkeypatch.setattr(config, "USE_LLM", True)
+    c = Conv(id="quick", lang="en-IN", request_type="land_record_correction", fields={"applicant_name": "Lakshmi"})  # no official rules
+    seen = {}
+    monkeypatch.setattr(llm, "json_call", lambda system, user, schema, **kw: seen.update(kw) or schema(eligible=True, required_doc="aadhaar"))
+    assert v.eligibility(c)["required_doc"] == "aadhaar" and "models" not in seen  # no models given: the quick text chain
+    monkeypatch.setattr(llm, "json_call", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("all down")))
+    assert v.eligibility(c)["eligible"] is None and v.eligibility(c)["required_doc"] == "any"
+
+
+def test_official_rules_set_the_age_bar_without_a_model(monkeypatch):
+    """A widow's pension starts at 18 and a weaver's at 50: neither may be told, or failed for, the old age bar of 57."""
+    from datetime import date
+
+    from app.graph.state import Conv
+    from app.services import llm
+
+    monkeypatch.setattr(config, "USE_LLM", True)
+    monkeypatch.setattr(llm, "json_call", lambda *a, **kw: pytest.fail("the rules decide, no model call"))
+    rest = {"income_ok": "yes", "land_over": "no", "vehicle": "no", "job_or_pension": "no"}
+    for kind, age, bar in (("widow", 40, 18), ("weaver", 52, 50), ("old_age", 60, 57), ("disabled", None, None)):
+        c = Conv(id="bar", lang="en-IN", request_type="pension_new", fields={"applicant_name": "Sarojini"},
+                 eligibility={"answers": {"pension_type": kind, **({"age": age} if age else {}), **rest}})
+        line = v.gate(c)
+        assert c.verification["min_age"] == bar, kind
+        assert ("57" in line) == (kind == "old_age"), line
+        card = {"doc_type": "aadhaar", "name": "Sarojini", "dob": f"01/01/{date.today().year - (age or 30) - 1}", "readable": True}
+        assert v._verdict_from(card, c)["verdict"] == "pass", kind
+    c = Conv(id="unsure", lang="en-IN", request_type="pension_new", eligibility={"answers": {"pension_type": "widow", "age": 40, **rest, "income_ok": "unsure"}})
+    assert v.eligibility(c)["eligible"] is None  # not sure: never "you appear eligible"
+    c.eligibility = {}  # nothing answered yet
+    assert v.eligibility(c)["min_age"] is None
