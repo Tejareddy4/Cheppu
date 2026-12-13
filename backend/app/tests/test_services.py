@@ -39,7 +39,7 @@ def test_new_pension_is_not_mistaken_for_a_stopped_one():
 
 def test_eligible_person_goes_on_to_the_form_and_the_letter_names_the_pension(client, say_fn):
     sid, r = start(client, say_fn)
-    assert r["step"] == "ELIGIBILITY" and len(r["choices"]) == 7
+    assert r["step"] == "ELIGIBILITY" and len(r["choices"]) == 8 and r["choices"][-1]["value"] == "unsure"
     r = say_fn(client, sid, "my old mother is a widow")  # the specific word wins over "old"
     assert "old" in r["reply"].lower()
     for a in ("sixty two", "yes", "no", "no"):
@@ -47,7 +47,7 @@ def test_eligible_person_goes_on_to_the_form_and_the_letter_names_the_pension(cl
         assert r["step"] == "ELIGIBILITY", r
     r = say_fn(client, sid, "no")
     assert r["step"] == "COLLECT" and "look eligible" in r["reply"]
-    for a in ("no mobile", "Lakshmi", "yes", "Ramapuram", "yes", "yes", "yes"):
+    for a in ("no mobile", "Lakshmi", "Ramapuram", "yes"):
         r = say_fn(client, sid, a)
     assert r["step"] == "SUMMARY", r
     r = say_fn(client, sid, "yes")

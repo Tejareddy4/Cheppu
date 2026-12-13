@@ -1,4 +1,4 @@
-"""Speech-to-text: Gemini (default) or Sarvam saaras. Audio stays in memory and is never written to disk."""
+"""Speech-to-text: Sarvam, Gemini, then OpenAI. Audio stays in memory and is never written to disk."""
 import base64
 import json
 import re
@@ -43,7 +43,7 @@ def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None
             {"text": _PROMPT.replace("{context}", _context(question, lang))},
         ]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0},
-    }, timeout=15)
+    }, timeout=config.SPEECH_TIMEOUT)
     text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
     m = re.search(r"\{.*\}", text, re.S)
     j = json.loads(m.group(0)) if m else {"transcript": text}
@@ -53,41 +53,35 @@ def _gemini(audio: bytes, mime: str, question: str = "", lang: str | None = None
 
 def transcribe(audio: bytes, filename: str = "audio.webm", mime: str = "audio/webm", question: str = "", lang: str | None = None) -> tuple[str, str | None, str | None]:
     """Returns (transcript, detected language code, age band guess). question/lang bias recognition of short answers."""
-    from app.services.llm import GeminiQuotaError
+    def hear(provider: str) -> tuple[str, str | None, str | None]:
+        if provider == "sarvam":
+            return _sarvam(audio, filename, mime)
+        if provider == "openai":
+            return _openai(audio, filename, mime, lang)
+        return _gemini(audio, mime, question, lang)
 
-    err: Exception = RuntimeError("no speech provider")
-    for provider in config.speech_order():  # Sarvam first, Gemini if Sarvam fails
-        try:
-            if provider == "sarvam":
-                return _sarvam(audio, filename, mime)
-            return _gemini(audio, mime, question, lang)
-        except Exception as e:
-            if isinstance(e, GeminiQuotaError):
-                config.gemini_speech_exhausted()
-            err = e
-    raise err
+    return http.first_good("stt", [p for p in config.speech_order() if config.provider_ready("stt", p)], hear, config.PATIENCE["stt"])
 
 
 def _sarvam(audio: bytes, filename: str, mime: str) -> tuple[str, str | None, str | None]:
     """language_code=unknown lets Sarvam detect any of its 11 languages."""
-    err: Exception | None = None
-    for _ in range(2):  # retry once
-        try:
-            r = http.post(
-                URL,
-                headers={"api-subscription-key": config.SARVAM_API_KEY},
-                files={"file": (filename, audio, mime)},
-                data={"model": config.SARVAM_STT_MODEL, "language_code": "unknown", "mode": "transcribe"},
-                timeout=30,
-            )
-            if r.status_code in (401, 402, 403):
-                config.sarvam_failed(r.status_code)
-                raise RuntimeError(f"Sarvam STT {r.status_code}: {r.text[:200]}")
-            r.raise_for_status()
-            j = r.json()
-            return (j.get("transcript") or "").strip(), j.get("language_code"), None
-        except Exception as e:
-            err = e
-            if not config.sarvam_ok:
-                break
-    raise RuntimeError(f"STT failed: {err}")
+    r = http.post(
+        URL,
+        headers={"api-subscription-key": config.SARVAM_API_KEY},
+        files={"file": (filename, audio, mime)},
+        data={"model": config.SARVAM_STT_MODEL, "language_code": "unknown", "mode": "transcribe"},
+        timeout=config.SPEECH_TIMEOUT,
+    )
+    r.raise_for_status()
+    j = r.json()
+    return j["transcript"].strip(), j.get("language_code"), None
+
+
+def _openai(audio: bytes, filename: str, mime: str, lang: str | None) -> tuple[str, str | None, None]:
+    r = http.post("https://api.openai.com/v1/audio/transcriptions",
+                  headers={"Authorization": f"Bearer {config.OPENAI_API_KEY}"},
+                  files={"file": (filename, audio, mime)},
+                  data={"model": config.OPENAI_STT_MODEL, **({"language": lang.split("-")[0]} if lang else {})},
+                  timeout=config.SPEECH_TIMEOUT)
+    r.raise_for_status()
+    return r.json()["text"].strip(), lang, None

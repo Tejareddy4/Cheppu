@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from app.config import REQUEST_TYPES
 
 STEPS = ["GREET", "DESCRIBE", "CONFIRM_TYPE", "ELIGIBILITY", "NOT_ELIGIBLE", "NOTIFY", "COLLECT", "CONFIRM_VALUE", "MEMBER", "SUMMARY", "LETTER_LANG", "DRAFT", "REVIEW", "DONE"]
-CONFIRM_KINDS = {"name", "place", "number", "phone"}  # repeated back for yes/no; "free" fields are accepted directly
+CONFIRM_KINDS = {"number", "phone"}  # digits are repeated back at once; a matched village with its mandal and district is one question; the rest is read back in the summary
+_ABOUT_PERSON = ("mobile", "applicant_name", "beneficiary_name", "village", "mandal", "district")
 
 
 class Letter(BaseModel):
@@ -42,6 +43,7 @@ class Conv(BaseModel):
     silences: int = 0
     paused: bool = False
     channel: str = "web"  # "web" | "phone" | "whatsapp"
+    own_mobile: str | None = None  # the number this call or chat comes from; only then are the names saved on it read out
     members: list[dict] = Field(default_factory=list)  # people saved on this mobile number: [{"id", "name", "details"}]
     member_id: str | None = None  # the saved person this form is for; None = a new person
     intent_id: str | None = None  # this form's row in `intents` (services/intents.py)
@@ -57,7 +59,12 @@ class Conv(BaseModel):
         return REQUEST_TYPES[self.request_type]["fields"] if self.request_type else []
 
     def missing(self) -> list[str]:
-        return [f["key"] for f in self.field_defs() if f["key"] not in self.fields]
+        """Still to be asked, in order: the problem first, then who and where. An uploaded form keeps the order it is printed in."""
+        keys = [f["key"] for f in self.field_defs() if f["key"] not in self.fields]
+        return keys if REQUEST_TYPES.get(self.request_type or "", {}).get("template_id") else sorted(keys, key=lambda k: k in _ABOUT_PERSON)
+
+    def heard_places(self) -> list[str]:
+        return [f["key"] for f in self.field_defs() if f["kind"] == "place" and f["key"] in self.candidates]
 
     def snapshot(self) -> dict:
         return self.model_dump(exclude={"history", "transcript"})

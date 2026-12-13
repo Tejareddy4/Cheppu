@@ -16,7 +16,7 @@ def _load_dotenv() -> None:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+                os.environ.setdefault(k.strip().upper(), v.strip().strip('"').strip("'"))
 
 
 _load_dotenv()
@@ -39,7 +39,14 @@ SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "")
 SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")
 SARVAM_SPEAKER = os.getenv("SARVAM_SPEAKER", "kavitha")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")  # stored for a future OpenAI adapter; nothing calls OpenAI yet
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_TEXT_MODEL = os.getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini")
+OPENAI_STT_MODEL = os.getenv("OPENAI_STT_MODEL", "gpt-4o-mini-transcribe")
+OPENAI_TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts")
+SARVAM_TEXT_MODEL = os.getenv("SARVAM_TEXT_MODEL", "sarvam-105b")
+SPEECH_TIMEOUT = 8  # move to another provider instead of repeating a slow request
+# Seconds before a silent provider gets a backup started beside it (http.first_good). About three times its normal answer time.
+PATIENCE = {"text": 1.5, "draft": 6, "stt": 1.5, "tts": 3}
 # Live video officer (LemonSlice renders her, LiveKit carries the video). Any empty = keep the SVG avatar.
 LEMONSLICE_API_KEY = os.getenv("LEMONSLICE_API_KEY", "")
 LEMONSLICE_AGENT_ID = os.getenv("LEMONSLICE_AGENT_ID", "")
@@ -51,47 +58,57 @@ _mock = os.getenv("MOCK_MODE", "").strip().lower()
 def refresh() -> None:
     """Recompute the provider switches from the keys; called again when the admin changes keys."""
     global SPEECH_PROVIDER, LLM_PROVIDER, MOCK_MODE, USE_LLM, USE_SARVAM
-    # Speech in/out: Sarvam first when its key is set, Gemini as fallback (see speech_order).
-    SPEECH_PROVIDER = "sarvam" if SARVAM_API_KEY else ("gemini" if GEMINI_API_KEY else "")
-    # Gemini when its key is set, else Claude.
-    LLM_PROVIDER = "gemini" if GEMINI_API_KEY else ("anthropic" if ANTHROPIC_API_KEY else "")
+    # Missing keys are skipped; failures are cooled down independently per capability.
+    SPEECH_PROVIDER = next((p for p, key in (("sarvam", SARVAM_API_KEY), ("gemini", GEMINI_API_KEY), ("openai", OPENAI_API_KEY)) if key), "")
+    LLM_PROVIDER = next((p for p, key in (("gemini", GEMINI_API_KEY), ("openai", OPENAI_API_KEY), ("sarvam", SARVAM_API_KEY), ("anthropic", ANTHROPIC_API_KEY)) if key), "")
     # Empty MOCK_MODE: mock when keys are missing.
     MOCK_MODE = _mock in ("1", "true", "yes") or (_mock == "" and not (LLM_PROVIDER and SPEECH_PROVIDER))
     USE_LLM = bool(LLM_PROVIDER) and not MOCK_MODE
-    USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # server-side speech (Gemini or Sarvam) is on
+    USE_SARVAM = bool(SPEECH_PROVIDER) and not MOCK_MODE  # legacy name for server-side speech
 
 
 refresh()
-# Turned off at runtime when Sarvam says the key is out of credits or invalid; the browser takes over speech.
-sarvam_ok = True
-gemini_speech_cooldown_until = 0.0
 
 
 def speech_order() -> list[str]:
-    """Speech providers to try, in order: Sarvam first, then Gemini. Drops one that is out of credits or cooling down."""
+    """Configured speech providers; each caller skips providers cooling down for its capability."""
     if not USE_SARVAM:
         return []
     order = []
-    if SARVAM_API_KEY and sarvam_ok:
+    if SARVAM_API_KEY:
         order.append("sarvam")
-    if GEMINI_API_KEY and time.monotonic() >= gemini_speech_cooldown_until:
+    if GEMINI_API_KEY:
         order.append("gemini")
+    if OPENAI_API_KEY:
+        order.append("openai")
     return order
 
 
+# Per capability: a failed voice model must not disable understanding or transcription.
+provider_cooldowns: dict[tuple[str, str], float] = {}
+
+
+def provider_ready(task: str, provider: str) -> bool:
+    return time.monotonic() >= provider_cooldowns.get((task, provider), 0)
+
+
+def provider_failed(task: str, provider: str, error: Exception) -> None:
+    status = getattr(getattr(error, "response", None), "status_code", 0)
+    provider_cooldowns[task, provider] = time.monotonic() + (300 if status in (401, 402, 403, 429) else 60)
+
+
+def text_order() -> list[str]:
+    if not USE_LLM:
+        return []
+    # Sarvam answers fastest but mixed up "new pension" and "stopped pension" in app.tests.bot_score, so it is the last of the three.
+    return [p for p, key in (("gemini", GEMINI_API_KEY), ("openai", OPENAI_API_KEY),
+                             ("sarvam", SARVAM_API_KEY), ("anthropic", ANTHROPIC_API_KEY))
+            if key and provider_ready("text", p)]
+
+
 def speech_available() -> bool:
-    return bool(speech_order())
+    return any(provider_ready("stt", p) for p in speech_order())
 
-
-def gemini_speech_exhausted() -> None:
-    global gemini_speech_cooldown_until
-    gemini_speech_cooldown_until = time.monotonic() + 600
-
-
-def sarvam_failed(status: int) -> None:
-    global sarvam_ok
-    if status in (401, 402, 403):
-        sarvam_ok = False
 
 # Neon Postgres for sessions, submissions and RAG chunks; empty = local SQLite and no RAG.
 DATABASE_URL = os.getenv("DATABASE_URL", "")

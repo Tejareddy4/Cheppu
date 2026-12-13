@@ -67,7 +67,7 @@ def _today(i: dict, service: str, now: float) -> dict:
 
 
 def _unanswered(service: str, answers: dict) -> list[str]:
-    a, out = dict(answers), []
+    a, out = {k: v for k, v in answers.items() if v != eligibility.UNSURE}, []
     while q := eligibility.pending(service, a):
         out.append(eligibility.view(service, q, "en-IN")["label"])
         a[q["key"]] = None

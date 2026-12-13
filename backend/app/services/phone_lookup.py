@@ -189,14 +189,14 @@ def search(question: str, lang: str, kb: bool = True) -> dict:
     return {"state": "NOT_FOUND", "source": "", "speech": say("none", lang)}
 
 
-def answer(question: str, lang: str, channel: str) -> str:
+def answer(question: str, lang: str, channel: str, *, history: str = "") -> str:
     """A free question on the website or the kiosk: the knowledge base answer first, as before. When it does not know
     (no AI key, credits run out, the search failed), the services, meetings, notices and forms records answer instead,
     so a question the records cover is never met with "I do not know". (Not the loose words-only record match the
     phone uses: mid-form, "where do I submit this?" would get some other service's record.)"""
     unknown = i18n.ui(lang, "rag_unknown")
     try:
-        ans = rag.answer(question, lang, channel, False)
+        ans = rag.answer(question, lang, channel, False, **({"history": history} if history else {}))
     except Exception as e:
         log.warning("%s answer failed: %s", channel, e)
         ans = ""

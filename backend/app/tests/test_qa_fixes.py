@@ -13,7 +13,8 @@ def test_self_fill_requires_rule_evidence_and_no_relation():
     self_conv = Conv(id="self", request_type="pension_stopped", fields={"mobile": "9000000000", "applicant_name": "Ramu"}, extras={"self": "1"})
     advance(self_conv)
     assert self_conv.fields["beneficiary_name"] == "Ramu"
-    relation_conv = Conv(id="relation", request_type="pension_stopped", fields={"mobile": "9000000000", "applicant_name": "Ramu"}, extras={"self": "1", "relation_present": "1"})
+    relation_conv = Conv(id="relation", request_type="pension_stopped", fields={"mobile": "9000000000", "applicant_name": "Ramu"}, extras={"self": "1", "relation_present": "1"},
+                         candidates={"since_when": "two months", "description": "x"})
     advance(relation_conv)
     assert "beneficiary_name" not in relation_conv.fields
     assert relation_conv.current_field == "beneficiary_name"
@@ -95,7 +96,8 @@ def test_unlisted_summary_village_clears_old_implied_places():
     c = Conv(id="summary-village", request_type="water_or_streetlight_complaint", current_field="village", fields={"mobile": "9000000000", "applicant_name": "Ramu", "village": "Old", "mandal": "OldMandal", "district": "OldDistrict"})
     _after_extract({"conv": c, "extraction": {"fields": {"village": "Unlisted"}, "extras": {}}, "extract_mode": "field"})
     assert "mandal" not in c.fields and "district" not in c.fields
-    c.fields["village"] = c.candidates.pop("village")
+    assert c.fields["village"] == "Unlisted"
+    c.fields.update(location_detail="temple", since_when="two months", description="x")
     advance(c)
     assert c.current_field == "mandal"
 

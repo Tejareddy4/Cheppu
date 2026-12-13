@@ -1,12 +1,14 @@
-"""LLM calls (Gemini or Claude) that must return strict JSON, validated with Pydantic. Retries once, then raises."""
+"""Try configured text providers in order; validate every response with the same Pydantic schema."""
 import json
 import logging
 import re
+import time
 from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 from app import config
+from app.services import http
 
 log = logging.getLogger("cheppu.llm")
 T = TypeVar("T", bound=BaseModel)
@@ -38,8 +40,6 @@ def _with_thinking(model: str, body: dict) -> dict:
 
 
 def _post(model: str, body: dict, timeout: float):
-    from app.services import http
-
     return http.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": config.GEMINI_API_KEY},
@@ -57,8 +57,6 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
     import httpx
 
     key = models[0]
-    import time
-
     order = list(dict.fromkeys([m for m in [_good.get(key), *models] if m]))
     ready = [m for m in order if _cool.get(m, 0) < time.time()]
     if not ready:
@@ -94,13 +92,13 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
                 raise ValueError(f"{model} returned no content")
             _good[key] = model
             return parts
-        except (httpx.TimeoutException, httpx.HTTPStatusError, ValueError) as e:
-            if not isinstance(e, ValueError):  # ValueError = answered but empty; already logged as a call
+        except (httpx.TransportError, httpx.HTTPStatusError, ValueError, GeminiQuotaError) as e:
+            if not isinstance(e, (ValueError, GeminiQuotaError)):  # empty content and quota were already recorded
                 ai.record(job, model, t0, False)
             err = e
-            status = getattr(getattr(e, "response", None), "status_code", 0)
-            _cool[model] = time.time() + 60
-            log.warning("gemini %s unavailable, trying next: %s", model, e)
+            if not isinstance(e, GeminiQuotaError):
+                _cool[model] = time.time() + 60
+            log.warning("gemini %s unavailable (%s), trying next", model, type(e).__name__)
     raise RuntimeError(f"all Gemini models failed: {err}")
 
 
@@ -118,8 +116,6 @@ def _gemini(system: str, user: str, max_tokens: int, models: list[str] | None = 
 
 
 def _claude(system: str, user: str, max_tokens: int) -> str:
-    import time
-
     from app.services import ai
 
     t0 = time.monotonic()
@@ -141,17 +137,39 @@ def _parse(text: str) -> dict:
     return json.loads(m.group(0))
 
 
+def _chat(provider: str, system: str, user: str, max_tokens: int, schema: dict) -> str:
+    from app.services import ai
+
+    sarvam, t0 = provider == "sarvam", time.monotonic()
+    job, model = f"{provider}_text", config.SARVAM_TEXT_MODEL if sarvam else config.OPENAI_TEXT_MODEL
+    try:
+        r = http.post("https://api.sarvam.ai/v2/chat/completions" if sarvam else "https://api.openai.com/v1/chat/completions",
+                      headers={"api-subscription-key": config.SARVAM_API_KEY} if sarvam else {"Authorization": f"Bearer {config.OPENAI_API_KEY}"},
+                      json={"model": model,
+                            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                            "max_tokens": max_tokens, "temperature": 0.2,
+                            "response_format": {"type": "json_schema", "json_schema": {"name": "reply", "schema": schema}}}, timeout=8)
+        r.raise_for_status()
+    except Exception:
+        ai.record(job, model, t0, False)
+        raise
+    use = r.json().get("usage") or {}
+    ai.record(job, model, t0, True, use.get("prompt_tokens", 0), use.get("completion_tokens", 0))
+    return r.json()["choices"][0]["message"]["content"]
+
+
 def json_call(system: str, user: str, schema: type[T], max_tokens: int = 1500, models: list[str] | None = None) -> T:
     schema_hint = json.dumps(schema.model_json_schema(), ensure_ascii=False)
     sys = f"{system}\n\nReply with ONLY one JSON object matching this JSON schema, no prose:\n{schema_hint}"
-    err: Exception | None = None
-    for _ in range(2):  # retry once
-        try:
-            text = _gemini(sys, user, max_tokens, models) if config.LLM_PROVIDER == "gemini" else _claude(sys, user, max_tokens)
-            return schema.model_validate(_parse(text))
-        except Exception as e:  # bad JSON, validation or network/API error
-            err = e
-            if isinstance(e, GeminiQuotaError):
-                raise
-        log.warning("llm call failed: %s", err)
-    raise RuntimeError(f"LLM failed: {err}")
+
+    def ask(provider: str) -> T:  # bad JSON or a reply that does not fit the schema counts as a failure too
+        text = (_gemini(sys, user, max_tokens, models) if provider == "gemini" else
+                _claude(sys, user, max_tokens) if provider == "anthropic" else _chat(provider, system, user, max_tokens, schema.model_json_schema()))
+        fields = schema.model_fields  # models write null for "nothing to say": use the default where there is one
+        return schema.model_validate({k: v for k, v in _parse(text).items() if v is not None or k not in fields or fields[k].is_required()})
+
+    patience = config.PATIENCE["draft" if models is config.GEMINI_DRAFT_MODELS else "text"]
+    try:
+        return http.first_good("text", config.text_order(), ask, patience)
+    except Exception as e:
+        raise RuntimeError("All configured text providers are unavailable") from e
