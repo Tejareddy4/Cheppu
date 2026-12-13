@@ -1,5 +1,7 @@
 import base64
 import io
+import threading
+import time
 import wave
 
 import httpx
@@ -35,14 +37,60 @@ def test_text_fails_over_on_bad_json_and_timeout(monkeypatch):
 
     def chat(provider, *args):
         calls.append(provider)
-        if provider == "sarvam":
+        if provider == "openai":
             return down()
         return '{"answer":"Bring your reference."}'
 
     monkeypatch.setattr(llm, "_chat", chat)
     assert llm.json_call("Use office documents", "What should I bring?", Reply).answer == "Bring your reference."
-    assert calls == ["sarvam", "openai"]
-    assert config.text_order() == ["openai"]
+    assert calls == ["openai", "sarvam"]
+    assert config.text_order() == ["gemini", "sarvam"]  # the timeout pauses OpenAI; one malformed reply does not pause Gemini
+
+
+def test_slow_provider_gets_a_backup_and_is_not_paused(monkeypatch):
+    monkeypatch.setattr(config, "PATIENCE", {"text": 0.05})
+    release = threading.Event()
+    monkeypatch.setattr(llm, "_gemini", lambda *a: release.wait(5) and '{"answer":"late"}')
+    monkeypatch.setattr(llm, "_chat", lambda provider, *a: '{"answer":"%s"}' % provider)
+    started = time.perf_counter()
+    assert llm.json_call("system", "question", Reply).answer == "openai"
+    assert time.perf_counter() - started < 1
+    release.set()
+    assert config.text_order()[0] == "gemini"  # slow once is not broken
+
+
+def test_null_uses_the_default(monkeypatch):
+    class Form(BaseModel):
+        name: str | None
+        is_self: bool = False
+
+    monkeypatch.setattr(llm, "_gemini", lambda *a: '{"name":null,"is_self":null}')
+    assert llm.json_call("system", "question", Form) == Form(name=None)
+
+
+def test_fast_provider_is_the_only_one_called(monkeypatch):
+    calls = []
+    monkeypatch.setattr(llm, "_gemini", lambda *a: '{"answer":"gemini"}')
+    monkeypatch.setattr(llm, "_chat", lambda provider, *a: calls.append(provider))
+    assert llm.json_call("system", "question", Reply).answer == "gemini"
+    assert calls == []  # backups cost nothing when they are not needed
+
+
+def test_loser_that_fails_later_is_paused(monkeypatch):
+    gate = threading.Event()
+
+    def call(provider):
+        if provider == "slow":
+            gate.wait(5)
+            down()
+        return provider
+
+    assert http.first_good("text", ["slow", "quick"], call, 0.05) == "quick"
+    gate.set()
+    deadline = time.perf_counter() + 2
+    while config.provider_ready("text", "slow") and time.perf_counter() < deadline:
+        time.sleep(0.01)
+    assert not config.provider_ready("text", "slow")
 
 
 def test_text_all_down_raises_for_callers_local_fallback(monkeypatch):
@@ -147,7 +195,7 @@ def test_gemini_quota_and_transport_errors_try_next_model(monkeypatch):
 def test_voice_limits_and_chat_history_are_validated(client, monkeypatch):
     from app.services import rag
     calls = []
-    monkeypatch.setattr(rag, "answer", lambda question, lang, channel, **kw: calls.append((question, kw)) or "Office will confirm.")
+    monkeypatch.setattr(rag, "answer", lambda question, lang, channel, record=True, **kw: calls.append((question, kw)) or "Office will confirm.")
     assert client.post("/api/voice/speak", json={"text": "x" * 901}).status_code == 422
     result = client.post("/api/ask", json={"question": "Which office?", "lang": "en-IN",
                                           "history": [{"question": "Pension documents?", "answer": "Please check."}]})

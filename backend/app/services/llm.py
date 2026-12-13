@@ -2,11 +2,13 @@
 import json
 import logging
 import re
+import time
 from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 from app import config
+from app.services import http
 
 log = logging.getLogger("cheppu.llm")
 T = TypeVar("T", bound=BaseModel)
@@ -38,8 +40,6 @@ def _with_thinking(model: str, body: dict) -> dict:
 
 
 def _post(model: str, body: dict, timeout: float):
-    from app.services import http
-
     return http.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": config.GEMINI_API_KEY},
@@ -57,8 +57,6 @@ def gemini_generate(models: list[str], body: dict, timeout: float = 8) -> list[d
     import httpx
 
     key = models[0]
-    import time
-
     order = list(dict.fromkeys([m for m in [_good.get(key), *models] if m]))
     ready = [m for m in order if _cool.get(m, 0) < time.time()]
     if not ready:
@@ -118,8 +116,6 @@ def _gemini(system: str, user: str, max_tokens: int, models: list[str] | None = 
 
 
 def _claude(system: str, user: str, max_tokens: int) -> str:
-    import time
-
     from app.services import ai
 
     t0 = time.monotonic()
@@ -142,30 +138,38 @@ def _parse(text: str) -> dict:
 
 
 def _chat(provider: str, system: str, user: str, max_tokens: int, schema: dict) -> str:
-    from app.services import http
+    from app.services import ai
 
-    sarvam = provider == "sarvam"
-    r = http.post("https://api.sarvam.ai/v2/chat/completions" if sarvam else "https://api.openai.com/v1/chat/completions",
-                  headers={"api-subscription-key": config.SARVAM_API_KEY} if sarvam else {"Authorization": f"Bearer {config.OPENAI_API_KEY}"},
-                  json={"model": config.SARVAM_TEXT_MODEL if sarvam else config.OPENAI_TEXT_MODEL,
-                        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                        "max_tokens": max_tokens, "temperature": 0.2,
-                        "response_format": {"type": "json_schema", "json_schema": {"name": "reply", "schema": schema}}}, timeout=8)
-    r.raise_for_status()
+    sarvam, t0 = provider == "sarvam", time.monotonic()
+    job, model = f"{provider}_text", config.SARVAM_TEXT_MODEL if sarvam else config.OPENAI_TEXT_MODEL
+    try:
+        r = http.post("https://api.sarvam.ai/v2/chat/completions" if sarvam else "https://api.openai.com/v1/chat/completions",
+                      headers={"api-subscription-key": config.SARVAM_API_KEY} if sarvam else {"Authorization": f"Bearer {config.OPENAI_API_KEY}"},
+                      json={"model": model,
+                            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                            "max_tokens": max_tokens, "temperature": 0.2,
+                            "response_format": {"type": "json_schema", "json_schema": {"name": "reply", "schema": schema}}}, timeout=8)
+        r.raise_for_status()
+    except Exception:
+        ai.record(job, model, t0, False)
+        raise
+    use = r.json().get("usage") or {}
+    ai.record(job, model, t0, True, use.get("prompt_tokens", 0), use.get("completion_tokens", 0))
     return r.json()["choices"][0]["message"]["content"]
 
 
 def json_call(system: str, user: str, schema: type[T], max_tokens: int = 1500, models: list[str] | None = None) -> T:
     schema_hint = json.dumps(schema.model_json_schema(), ensure_ascii=False)
     sys = f"{system}\n\nReply with ONLY one JSON object matching this JSON schema, no prose:\n{schema_hint}"
-    err: Exception | None = None
-    for provider in config.text_order():
-        try:
-            text = (_gemini(sys, user, max_tokens, models) if provider == "gemini" else
-                    _claude(sys, user, max_tokens) if provider == "anthropic" else _chat(provider, system, user, max_tokens, schema.model_json_schema()))
-            return schema.model_validate(_parse(text))
-        except Exception as e:  # bad JSON, validation or network/API error
-            err = e
-            config.provider_failed("text", provider, e)
-            log.warning("LLM via %s failed (%s); trying fallback", provider, type(e).__name__)
-    raise RuntimeError("All configured text providers are unavailable") from err
+
+    def ask(provider: str) -> T:  # bad JSON or a reply that does not fit the schema counts as a failure too
+        text = (_gemini(sys, user, max_tokens, models) if provider == "gemini" else
+                _claude(sys, user, max_tokens) if provider == "anthropic" else _chat(provider, system, user, max_tokens, schema.model_json_schema()))
+        fields = schema.model_fields  # models write null for "nothing to say": use the default where there is one
+        return schema.model_validate({k: v for k, v in _parse(text).items() if v is not None or k not in fields or fields[k].is_required()})
+
+    patience = config.PATIENCE["draft" if models is config.GEMINI_DRAFT_MODELS else "text"]
+    try:
+        return http.first_good("text", config.text_order(), ask, patience)
+    except Exception as e:
+        raise RuntimeError("All configured text providers are unavailable") from e

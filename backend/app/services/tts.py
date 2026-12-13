@@ -123,18 +123,17 @@ def speak(text: str, lang: str = "te-IN", age_band: str | None = None) -> str | 
     key = (text, lang, age_band)
     if key in _cache:
         return _cache[key]
-    for provider in config.speech_order():
-        if not config.provider_ready("tts", provider):
-            continue
-        try:
-            one = {"sarvam": lambda chunk: _one(chunk, lang, age_band),
-                   "gemini": lambda chunk: _gemini_one(chunk, age_band), "openai": _openai_one}[provider]
-            audio = base64.b64encode(_join_wavs(_synth_all(one, _plan(text)))).decode()
-            if len(_cache) > 300:
-                _cache.clear()
-            _cache[key] = audio
-            return audio
-        except Exception as e:
-            config.provider_failed("tts", provider, e)
-            log.warning("TTS via %s failed (%s); trying fallback", provider, type(e).__name__)
-    return None  # browser speaks instead
+
+    def say(provider: str) -> str:
+        one = {"sarvam": lambda chunk: _one(chunk, lang, age_band),
+               "gemini": lambda chunk: _gemini_one(chunk, age_band), "openai": _openai_one}[provider]
+        return base64.b64encode(_join_wavs(_synth_all(one, _plan(text)))).decode()
+
+    try:
+        audio = http.first_good("tts", [p for p in config.speech_order() if config.provider_ready("tts", p)], say, config.PATIENCE["tts"])
+    except Exception:
+        return None  # browser speaks instead
+    if len(_cache) > 300:
+        _cache.clear()
+    _cache[key] = audio
+    return audio

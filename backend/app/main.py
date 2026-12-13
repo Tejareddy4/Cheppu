@@ -97,11 +97,16 @@ def warm():
                 llm._get_client().models.list(limit=1)
             except Exception as e:
                 logging.getLogger("cheppu").debug("warm anthropic: %s", e)
-        if config.SPEECH_PROVIDER == "sarvam" and config.SARVAM_API_KEY:
+        if config.SARVAM_API_KEY:
             try:
                 http.get("https://api.sarvam.ai/", timeout=10)
             except Exception as e:
                 logging.getLogger("cheppu").debug("warm sarvam: %s", e)
+        if config.OPENAI_API_KEY:  # the last backup answers about twice as fast on an open connection
+            try:
+                http.get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {config.OPENAI_API_KEY}"}, timeout=10)
+            except Exception as e:
+                logging.getLogger("cheppu").debug("warm openai: %s", e)
 
     threading.Thread(target=go, daemon=True).start()
     return {"ok": True, "warm": "started"}
