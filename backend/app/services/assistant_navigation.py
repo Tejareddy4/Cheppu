@@ -25,7 +25,7 @@ _TEXT = {
 ADMIN_PAGES = {"overview": "Overview", "desk": "Front desk", "submissions": "Grievances", "citizens": "Citizens", "services": "Services",
                "forms": "Forms", "notices": "Notices and orders", "meetings": "Meetings", "knowledge": "Knowledge base", "whatsapp": "WhatsApp",
                "calls": "Calls", "quality": "Conversation quality", "campaigns": "Campaigns", "ai": "AI models", "settings": "Settings"}
-PUBLIC_PAGES = {"services": "Services", "forms": "Forms", "meetings": "Meetings", "notices": "Notices and orders", "track": "Track a request", "contact": "Call & support", "guide": "How it works"}
+PUBLIC_PAGES = {"kiosk": "Fill the form by voice", "services": "Services", "forms": "Forms", "meetings": "Meetings", "notices": "Notices and orders", "track": "Track a request", "contact": "Call & support", "guide": "How it works"}
 _ALIASES = {
     "income_certificate": ["income certificate", "income eligibility", "aay praman", "aadayam", "ఆదాయ ధృవీకరణ", "ఆదాయ సర్టిఫికెట్", "आय प्रमाण", "வருமானச் சான்ற", "ಆದಾಯ ಪ್ರಮಾಣ", "വരുമാന സർട്ടിഫിക്കറ്റ്", "उत्पन्नाचा दाखला", "આવકનું પ્રમાણપત્ર", "আয়ের শংসাপত্র", "ଆୟ ପ୍ରମାଣ", "ਆਮਦਨ ਸਰਟੀਫਿਕੇਟ"],
     "pension_new": ["pension", "పెన్షన్", "పింఛన్", "पेंशन", "పెన్షను", "pension arhata"],
@@ -96,9 +96,34 @@ def _service(question):
             matches.append(key)
     return matches
 
+# Only an explicit ask to apply or fill a form starts the guided form; "who can apply" or "how do I apply" stay questions.
+_APPLY = re.compile(
+    r"\b(?:i\s+(?:want|need|would\s+like|wish)\s+to|i'd\s+like\s+to|help\s+me|can\s+you|could\s+you|please|let\s+me|start\s+(?:my|an?|the))\b[^.?!]{0,40}?\b(?:apply|fill)\b"
+    r"|\bfill\s+(?:in\s+|out\s+|up\s+)?(?:the|my|a|an|this|that)?\s*(?:\w+\s+){0,3}?form\b|\bapply\s+for\s+me\b")
+_APPLY_WORDS = ["దరఖాస్తు చేయాలి", "దరఖాస్తు చేసుకోవాలి", "దరఖాస్తు చేయండి", "దరఖాస్తు పెట్టాలి", "అప్లై చేయాలి", "ఫారం నింప", "ఫారమ్ నింప", "ఫామ్ నింప",
+                "आवेदन करना", "आवेदन करवा", "आवेदन कर दो", "आवेदन कर दीजिए", "फॉर्म भर", "फ़ॉर्म भर", "फार्म भर", "apply cheyali", "apply karna"]
+_APPLY_TEXT = {
+    "en-IN": "I can fill this form with you, one question at a time, and you can check it before it goes. Tap the button below to start.",
+    "te-IN": "ఈ ఫారాన్ని మీతో కలిసి నింపుతాను, ఒక్కో ప్రశ్న అడుగుతూ. పంపే ముందు మీరు చూసుకోవచ్చు. మొదలుపెట్టడానికి కింద ఉన్న బటన్ నొక్కండి.",
+    "hi-IN": "मैं आपके साथ यह फ़ॉर्म भर सकता हूँ, एक-एक सवाल पूछकर, और भेजने से पहले आप इसे देख सकते हैं। शुरू करने के लिए नीचे का बटन दबाइए।",
+}
+
+
+def wants_form(question):
+    low = (question or "").lower()
+    if any(contains(low, w) for w in ["who can apply", "how to apply", "how do i apply", "how can i apply", "where to apply", "where do i apply", "when can i apply"]):
+        return False
+    return bool(_APPLY.search(low)) or any(w in question for w in _APPLY_WORDS)
+
+
 def resolve(question, lang="en-IN", audience="citizen", history=(), page=""):
     """Cheap deterministic route hints. Ambiguous or tax questions never auto-open a service."""
     low = question.lower()
+    if audience == "citizen" and wants_form(question):
+        matches = _service(low)
+        actions = [a for ident in ["page:kiosk", *(f"service:{k}:documents" for k in matches[:1])] if (a := action(ident, lang, audience))]
+        return {"answer": _APPLY_TEXT.get(language(lang), _APPLY_TEXT["en-IN"]), "actions": actions, "navigation": None,
+                "service": matches[0] if len(matches) == 1 else None, "section": "documents", "clarification": False, "form": True}
     tax = any(contains(low, w) for w in ["income tax", "income-tax", "ఆదాయపు పన్ను", "ఆదాయ పన్ను", "आयकर", "इनकम टैक्स", "வருமான வரி", "ಆದಾಯ ತೆರಿಗೆ", "ആദായനികുതി", "आयकर", "આવકવેર", "আয়কর", "ଆୟକର", "ਆਮਦਨ ਕਰ"])
     if tax:
         return {"answer": text(lang, 5), "actions": [a for ident in ("service:income_certificate:eligibility", "page:services") if (a := action(ident, lang, audience))], "navigation": None, "clarification": True}

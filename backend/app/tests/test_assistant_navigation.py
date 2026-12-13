@@ -117,3 +117,34 @@ def test_index_refresh_is_scheduled_once_without_waiting(monkeypatch):
     admin_chat.sync_later()
     admin_chat.sync_later()
     assert len(scheduled) == 1 and scheduled[0]["daemon"]
+
+
+@pytest.mark.parametrize("question", [
+    "I want to apply for an old age pension, please fill the form for me",
+    "Can you help me apply for an income certificate?",
+    "Please fill my pension form",
+    "నాకు పెన్షన్ కోసం దరఖాస్తు చేయాలి",
+    "मुझे पेंशन का फॉर्म भरना है",
+])
+def test_an_explicit_ask_to_apply_offers_the_guided_form(question):
+    result = nav.resolve(question, "en-IN")
+    assert result["form"] and result["navigation"] is None
+    assert result["actions"][0]["id"] == "page:kiosk" and result["actions"][0]["href"] == "/kiosk"
+    assert "fill this form with you" in result["answer"]
+
+
+@pytest.mark.parametrize("question", [
+    "What documents do I need for a pension?",
+    "Who can apply for an old age pension?",
+    "How do I apply for an income certificate?",
+    "Please tell me the fee for the application",
+    "How many days of work do we get under the new rural work scheme?",
+])
+def test_an_information_question_never_starts_a_form(question):
+    assert not nav.resolve(question, "en-IN").get("form")
+
+
+def test_the_form_offer_is_in_the_chat_reply(client):
+    data = client.post("/api/ask", json={"question": "I want to apply for an old age pension, please fill the form for me", "lang": "te-IN"}).json()
+    assert data["answer"].startswith("ఈ ఫారాన్ని")
+    assert [a["id"] for a in data["actions"]][:1] == ["page:kiosk"]
