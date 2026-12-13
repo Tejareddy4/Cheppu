@@ -96,6 +96,54 @@ def open_case(key: str, rtype: str, fields: dict, channel: str, problem: str = "
         store.add_event(key, "received", "", {"channel": channel, "department": d["name"], **({"danger": True} if urgent else {})})
     except Exception as e:
         log.warning("could not open the case for %s: %s", key, e)
+    from app.services import case_calls
+
+    case_calls.queue(key, "received")
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"\s*\(SAMPLE[^)]*\)", "", text or "").strip()
+
+
+def contact(row: dict) -> tuple[str, str]:
+    """(office and department, public phone) for this request in its language. Never an officer's own number."""
+    from app.services import office
+
+    try:
+        place = i18n.rtype(row["lang"], _registered(row["request_type"]))["office"]
+    except KeyError:
+        place = row["office"]
+    department = view([dict(row)])[0]["department_name"]
+    place = _plain(place)
+    return f"{place} ({department})" if place else department, config.OFFICE_HELPLINE.strip() or office.public_phone(config.PUBLIC_SUPPORT_PHONE)
+
+
+def contact_text(row: dict) -> str:
+    place, phone = contact(row)
+    return " ".join([i18n.ui(row["lang"], "can_apply_office", office=place), *([i18n.ui(row["lang"], "call_office", h=phone)] if phone else [])])
+
+
+def needed_docs(row: dict, lang: str = "en-IN") -> list[str]:
+    """What to bring when applying again: the documents the officer ticked as missing, else the service's whole checklist.
+    Nothing for a duplicate, and nothing guessed for someone who is not eligible."""
+    from app.services import profiles
+
+    rtype = _registered(row["request_type"])
+    if row["reason"] == "duplicate":
+        return []
+    docs = profiles.local_docs(lang, rtype, row["missing_docs"]) if row["missing_docs"] else [] if row["reason"] == "not_eligible" else profiles.documents(lang, rtype)
+    return [_plain(d) for d in docs]
+
+
+def form_link(rtype: str) -> str:
+    """The page where this form is filled, or "" when the app's public address is not set."""
+    key = _registered(rtype)
+    service = (config.REQUEST_TYPES.get(key) or {}).get("service") or key
+    if service in config.offered() and not service.startswith("tpl_"):
+        page = f"/services/{service}"
+    else:
+        page = f"/forms/{key.removeprefix('tpl_')}" if key in config.REQUEST_TYPES else "/services"
+    return config.APP_URL + page if config.APP_URL else ""
 
 
 def _created(row: dict) -> float:
@@ -177,12 +225,18 @@ def update(key: str, by: str, department: str | None = None, assignee: str | Non
 
 
 def set_status(key: str, status: str, note: str | None, by: str, reason: str | None = None, missing_docs: list[str] | None = None) -> bool:
+    before = store.get_submission(key)
     if not store.set_status(key, status, note, reason, missing_docs):
         return False
     store.add_event(key, "status", by, {"status": status, "note": note or "", "reason": reason if status == "rejected" else None})
     row = store.get_submission(key)
     if row and store.mobile10(row["mobile"]):
         _send(row["mobile"], status_message(row))
+        told = ("status", "reason", "status_note", "missing_docs")
+        if status == "rejected" and before and [before[k] for k in told] != [row[k] for k in told]:  # saving the same decision twice is one call
+            from app.services import case_calls
+
+            case_calls.queue(key, "rejected")
     return True
 
 
@@ -196,6 +250,12 @@ def status_message(row: dict) -> str:
     if row["status"] == "rejected" and row["reason"]:
         lines.append(i18n.ui(lang, f"reason_{row['reason']}"))
     lines += [row["status_note"]] if row["status_note"] else []
+    if row["status"] == "rejected" and (docs := needed_docs(row, lang)):
+        lines.append(i18n.ui(lang, "bring_docs", docs=", ".join(docs)))
+    if row["status"] in ("received", "rejected"):
+        lines.append(contact_text({**row, "lang": lang}))
+    if row["status"] == "rejected" and row["reason"] != "duplicate" and (link := form_link(row["request_type"])):
+        lines.append(i18n.ui(lang, "wa_form_link", title=name, link=link))
     if row["status"] in ("approved", "closed"):  # the office's answer is not the problem fixed: ask the citizen
         link = f" {config.APP_URL}/track?ref={row['ref']}" if config.APP_URL else ""
         lines.append(i18n.ui(lang, "case_fixed_ask", ref=row["ref"], link=link))
