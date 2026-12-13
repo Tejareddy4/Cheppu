@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app import config
@@ -13,7 +13,14 @@ from app.graph.state import Conv
 from app.services import conversations, i18n, intents, quality, safety, store, submit, tts, verify
 from app.services.privacy import redact
 
-router = APIRouter(prefix="/api/session")
+
+def browser_only(sid: str = "") -> None:
+    """Calls and WhatsApp chats have ids made from a phone number, so they can be guessed: no public URL opens them."""
+    if sid.startswith(("wa_", "call_")):
+        raise HTTPException(404, "session not found")
+
+
+router = APIRouter(prefix="/api/session", dependencies=[Depends(browser_only)])
 
 _PROGRESS = {"GREET": 0.0, "DESCRIBE": 0.05, "CONFIRM_TYPE": 0.15, "ELIGIBILITY": 0.17, "NOT_ELIGIBLE": 0.17, "NOTIFY": 0.17, "MEMBER": 0.25, "SUMMARY": 0.75, "LETTER_LANG": 0.78, "DRAFT": 0.8, "REVIEW": 0.9, "DONE": 1.0}
 
@@ -138,7 +145,15 @@ def _save(c: Conv) -> None:
     conversations.keep(c)
 
 
-def turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool | str = True, age_band: str | None = None) -> dict:
+def turn(c: Conv, *args, **kw) -> dict:
+    channel = i18n.CHANNEL.set(c.channel)
+    try:
+        return _turn(c, *args, **kw)
+    finally:
+        i18n.CHANNEL.reset(channel)
+
+
+def _turn(c: Conv, text: str, event: str = "text", transcript: str | None = None, lang: str | None = None, speak: bool | str = True, age_band: str | None = None) -> dict:
     if age_band in AGE_BANDS:
         c.age_band = age_band
     with quality.capture(text, c.lang, c.channel or "web", conversation_id=c.id, surface="application") as trace:

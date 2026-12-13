@@ -135,7 +135,7 @@ def test_voice_note_failure_gets_retry_guidance(client, wa, monkeypatch):
     body = payload(mid="failed-audio", jid="919000044444@s.whatsapp.net")
     body["data"]["message"] = {"audioMessage": {}}
     client.post("/api/whatsapp/webhook", json=body, headers=H)
-    assert len(wa) == 1 and "*help*" in wa[0][1] and "provider unavailable" not in wa[0][1]
+    assert len(wa) == 1 and "voice note" in wa[0][1] and "provider unavailable" not in wa[0][1]
 
 
 def test_failed_reply_attempts_recovery_without_reprocessing_turn(client, wa, monkeypatch):
@@ -162,3 +162,73 @@ def test_malformed_events_do_not_crash_webhook(client, wa, data):
     body["data"] = data
     assert client.post("/api/whatsapp/webhook", json=body, headers=H).status_code == 200
     assert not wa
+
+
+def say(client, wa, phone, *texts):
+    """Send the messages one after another; the last reply."""
+    for text in texts:
+        client.post("/api/whatsapp/webhook", json=payload(text, jid=phone + "@s.whatsapp.net", mid=f"{phone}-{len(wa)}-{text}"), headers=H)
+    return wa[-1][1]
+
+
+def saved(phone):
+    import hashlib
+    from app.graph.state import Conv
+
+    return Conv.model_validate_json(store.load("wa_" + hashlib.sha256(phone.encode()).hexdigest()[:24]))
+
+
+def test_english_is_the_default_and_the_language_changes_on_request(client, wa):
+    phone = "919000055501"
+    first = say(client, wa, phone, "Hello")
+    assert "Hello, I am Cheppu" in first and "*language*" in first and saved(phone).lang == "en-IN"
+    assert "Telugu" in say(client, wa, phone, "language")
+    assert "నమస్తే" in say(client, wa, phone, "change to Telugu please") and saved(phone).lang == "te-IN"
+    say(client, wa, phone, "income certificate")  # chosen: Latin letters do not change it back
+    assert saved(phone).lang == "te-IN" and saved(phone).step == "CONFIRM_TYPE"
+    out = say(client, wa, phone, "English")  # in the middle: the same question, in English
+    assert "Shall I write the letter" in out and saved(phone).step == "CONFIRM_TYPE"
+    assert saved("919000055501").lang_chosen
+
+
+def test_writing_in_telugu_script_is_answered_in_telugu(client, wa):
+    say(client, wa, "919000055502", "ఆదాయ ధృవీకరణ పత్రం కావాలి")
+    assert saved("919000055502").lang == "te-IN"
+
+
+def test_wording_is_for_a_chat_not_for_the_kiosk(client, wa):
+    phone = "919000055503"
+    out = say(client, wa, phone, "I need an income certificate", "xyzzy")
+    assert "did not understand" in out and "*help*" in out
+    for _, text in wa:
+        assert not any(w in text.lower() for w in ("could not hear", "press", "the mic", "the screen", "say yes"))
+
+
+def test_a_new_need_after_a_finished_letter_starts_a_new_form(client, wa):
+    phone = "919000055504"
+    say(client, wa, phone, "Hello")
+    c = saved(phone)
+    c.step, c.request_type = "DONE", "pension_stopped"
+    store.save(c.id, c.model_dump_json())
+    say(client, wa, phone, "new application for income certificate")
+    assert saved(phone).step == "CONFIRM_TYPE" and saved(phone).request_type == "income_certificate"
+
+
+def test_a_question_goes_on_the_profile_and_is_remembered(client, wa):
+    from app.services import intents, profiles
+
+    phone = "919000055505"
+    out = say(client, wa, phone, "am I eligible for an income certificate")
+    assert saved(phone).step == "CONFIRM_TYPE" and "Shall I write the letter" in out
+    person = profiles.people("9000055505")[0]
+    assert [(i["request_type"], i["outcome"]) for i in person["intents"]] == [("income_certificate", "asked")]
+    assert "Documents to bring" in intents.view(person["intents"][0])["guidance"]
+    assert "Last time you asked about" in say(client, wa, phone, "restart")
+
+
+def test_chats_and_calls_cannot_be_opened_by_a_guessed_id(client, wa):
+    say(client, wa, "919000055506", "Hello")
+    sid = saved("919000055506").id
+    assert client.get(f"/api/session/{sid}").status_code == 404
+    assert client.get(f"/api/session/{sid}/transcript").status_code == 404
+    assert client.get(f"/api/session/{sid}/letter.pdf").status_code == 404

@@ -22,7 +22,7 @@ from app.api.admin import kb_search as admin_kb_search
 from app.api.session import load_conv, pace, turn
 from app.graph.classifier import classify_rules
 from app.graph.state import Conv
-from app.services import ai, conversations, eligibility, i18n, meetings, phone_lookup, rag, safety, store
+from app.services import ai, conversations, eligibility, evolution, i18n, intents, meetings, phone_lookup, rag, safety, store
 from app.services.privacy import redact
 
 router = APIRouter(prefix="/api/agent")
@@ -59,17 +59,26 @@ def _sid(call_id: str) -> str:
     return "call_" + hashlib.sha256(call_id.encode()).hexdigest()[:24]
 
 
-def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_band: str | None = None) -> dict:
-    """One caller utterance through the form engine; the first call for a call_id opens the form."""
+def _session(call_id: str) -> Conv | None:
+    raw = store.load(_sid(call_id)) if call_id else None
+    return Conv.model_validate_json(raw) if raw else None
+
+
+def _drive(call_id: str, text: str, lang: str, caller: str | None = None, age_band: str | None = None, service: str = "") -> dict:
+    """One caller utterance through the form engine; the first call for a call_id opens the form.
+    service: what they already chose on this call, so the form does not ask for it again."""
     sid = _sid(call_id)
-    if store.load(sid):
-        c = load_conv(sid)
-    else:
-        c = Conv(id=sid, lang=lang if lang in i18n.LANGS else i18n.DEFAULT, channel="phone")
+    c = _session(call_id)
+    if not c or c.step == "GREET":  # GREET: /start made it and no form is open yet
+        c = c or Conv(id=sid, channel="phone")
+        c.lang = lang if lang in i18n.LANGS else i18n.DEFAULT
+        service = service or c.extras.pop("asked", "")
         digits = "".join(ch for ch in caller or "" if ch.isdigit())[-10:]
         if len(digits) == 10:
             c.candidates["mobile"] = c.own_mobile = digits
         out = turn(c, "", "start", speak=False, age_band=age_band)
+        if service in config.offered():
+            out = turn(load_conv(sid), service, "text", transcript="", speak=False, age_band=age_band)
         if not text.strip():
             return {"say": out["reply"], "step": out["step"], "done": False, "pace": out["pace"]}
         c = load_conv(sid)
@@ -128,6 +137,11 @@ _SAY = {  # ponytail: te/hi/en only; other languages get English and the agent t
     "off_topic_end": {"te-IN": "ఈ లైన్ ప్రభుత్వ సేవల కోసం. సేవ కావాలంటే మళ్లీ ఫోన్ చేయండి. ధన్యవాదాలు.", "hi-IN": "यह लाइन सरकारी सेवाओं के लिए है। सेवा चाहिए तो फिर फ़ोन करें। धन्यवाद।",
                       "en-IN": "This line is for government services. Please call again when you need one. Thank you."},
     "question_saved": {"te-IN": "మీ ప్రశ్నను {m} కోసం రాసుకున్నాను.", "hi-IN": "आपका सवाल {m} के लिए लिख लिया है।", "en-IN": "I have noted your question for {m}."},
+    "link_sent": {"te-IN": "ఫారం లింక్ మీ వాట్సాప్‌కు పంపాను. అక్కడే సమాధానాలు టైప్ చేసి కూడా ఫారం నింపవచ్చు.", "hi-IN": "फ़ॉर्म का लिंक आपके व्हाट्सऐप पर भेज दिया है। वहीं जवाब लिखकर भी फ़ॉर्म भर सकते हैं।",
+                  "en-IN": "I have sent the form link to your WhatsApp. You can also reply there and fill the form by chat."},
+    "link_number": {"te-IN": "మీ పది అంకెల వాట్సాప్ నంబర్ చెప్పండి.", "hi-IN": "अपना दस अंकों का व्हाट्सऐप नंबर बताइए।", "en-IN": "Please tell me your ten digit WhatsApp number."},
+    "link_failed": {"te-IN": "వాట్సాప్‌కు లింక్ పంపలేకపోయాను. ఇదే కాల్‌లో ఫారం నింపుదామా?", "hi-IN": "व्हाट्सऐप पर लिंक नहीं भेज पाई। क्या इसी कॉल पर फ़ॉर्म भरें?",
+                    "en-IN": "I could not send the link on WhatsApp. Shall we fill the form on this call?"},
     "which_meeting": {"te-IN": "ఏ సమావేశం కోసం? {m}", "hi-IN": "किस बैठक के लिए? {m}", "en-IN": "For which meeting? {m}"},
     "no_meeting": {"te-IN": "రాబోయే సమావేశాలు ఇప్పుడు ఏవీ లేవు.", "hi-IN": "अभी कोई आने वाली बैठक नहीं है।", "en-IN": "There is no upcoming meeting right now."},
 }
@@ -162,7 +176,8 @@ def _lang(a: dict) -> str:
 
 
 def _mobile(a: dict) -> str:
-    digits = "".join(ch for ch in str(a.get("caller_number") or a.get("caller") or a.get("phone_number") or "") if ch.isdigit())[-10:]
+    info = a.get("user_information") if isinstance(a.get("user_information"), dict) else {}  # what Sarvam itself adds to on-start and call-end
+    digits = "".join(ch for ch in str(a.get("caller_number") or a.get("caller") or a.get("phone_number") or info.get("phone_number") or "") if ch.isdigit())[-10:]
     return digits if len(digits) == 10 else ""
 
 
@@ -196,14 +211,31 @@ def call_start(body: dict = Body(default_factory=dict), x_agent_token: str | Non
     Never fails: a wrong token or a database error still returns a call_id, just without what we know about the caller,
     because an error here would leave the caller listening to silence."""
     w = {"known": "no", "members": [], "last_request": "", "last_status": "", "language": ""}
+    call_id, mobile, authed = uuid.uuid4().hex, _mobile(body), _authed(_token(x_agent_token, authorization, key))
+    try:  # the saved session is the proof, for the form tools, that this call id came from here
+        c = Conv(id=_sid(call_id), lang="en-IN", channel="phone", own_mobile=mobile if authed and mobile else None)
+        if mobile:
+            c.candidates["mobile"] = mobile
+        store.save(c.id, c.model_dump_json())
+    except Exception as e:
+        log.warning("agent start session not saved: %s", type(e).__name__)
     if _authed(_token(x_agent_token, authorization, key)):
         try:
             w = _who(_mobile(body))
         except Exception as e:
             log.warning("agent start lookup failed: %s", e)
     note = _greet_note(w) + ("" if w["language"] else " New caller: start in English, then switch to the language they speak.")
-    return _out("", "OPEN", note, call_id=uuid.uuid4().hex, language=w["language"] or "en-IN", known=w["known"],
+    return _out("", "OPEN", note, call_id=call_id, language=w["language"] or "en-IN", known=w["known"],
                 caller_name=w["members"][0] if len(w["members"]) == 1 else "")
+
+
+def _remember(a: dict, lang: str, key: str) -> None:
+    """The service they asked about: the form starts with it, and it goes on their profile."""
+    c = _session(str(a.get("call_id") or ""))
+    if c and c.step == "GREET":
+        c.extras["asked"] = key
+        store.save(c.id, c.model_dump_json())
+        intents.asked(c.id, "phone", lang, key, c.own_mobile or c.candidates.get("mobile"))
 
 
 def _t_identify_caller(a: dict, lang: str) -> dict:
@@ -236,8 +268,9 @@ def _documents_required(a: dict, lang: str) -> dict:
             speech += " " + _say("verify", lang)
         if a.get("call_id"):
             store.save_call(_sid(str(a["call_id"])), lang=lang, request_type=key)
+            _remember(a, lang, key)
         store.log_question("phone", lang, redact(text.strip()) or t["title"], True)
-        return _out(speech, "ANSWERED", "Say this word for word. Then ask if they want to file the request by phone (start_request) or need anything else.",
+        return _out(speech, "ANSWERED", "Say this word for word. Then ask if they want to fill the form now on this call (start_request) or get the form link on WhatsApp (send_form_link).",
                     request_type=key, title=t["title"], office=_plain(t["office"]), documents=[_plain(d) for d in t["documents"]])
     question = str(a.get("question") or "").strip()
     if question:  # a free question: the knowledge base, if it knows
@@ -263,12 +296,40 @@ def _t_request(a: dict, lang: str) -> dict:  # start_request and continue_reques
     if not a["call_id"]:
         return _fail("missing_call_id")
     sid = _sid(str(a["call_id"]))
-    r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, a.get("caller_number") or a.get("caller"), a.get("age_band"))
+    r = _drive(str(a["call_id"]), str(a.get("text") or ""), lang, _mobile(a), a.get("age_band"), str(a.get("service") or ""))
     c = load_conv(sid)
     store.save_call(sid, lang=c.lang, request_type=c.request_type, submitted=r["done"])
     if r["done"]:
         return _out(r["say"], "DONE", "Request filed; the letter goes to their WhatsApp. Say this, thank them, and end the call.", **r)
     return _out(r["say"], "COLLECT", "Say `speech` word for word at `pace`, wait for the caller, then call continue_request with their exact words. Do not answer for them.", **r)
+
+
+LINKS_A_DAY = 200  # form links sent to all numbers together; one number gets at most 3
+
+
+def _t_form_link(a: dict, lang: str) -> dict:
+    """The service's page on WhatsApp, for someone who would rather fill the form there than on the call."""
+    c = _session(str(a.get("call_id") or ""))
+    mobile = store.mobile10(str(a.get("mobile") or "")) or store.mobile10(_mobile(a)) or (c and (c.own_mobile or c.candidates.get("mobile")))
+    if not mobile:
+        return _out(_say("link_number", lang), "NEED_NUMBER", "Say this, wait, then call send_form_link again with mobile.")
+    key = next((k for k in (a.get("service"), c and (c.request_type or c.extras.get("asked"))) if k in config.offered()), "")
+    title = i18n.rtype(lang, key)["title"] if key else ""
+    day = time.strftime("form_links:%Y-%m-%d")
+    sent = store.get_setting(day, [])  # ponytail: read then write; two calls in the same second may count once
+    tag = hashlib.sha256(mobile.encode()).hexdigest()[:16]
+    try:
+        if not (config.APP_URL and evolution.enabled()) or len(sent) >= LINKS_A_DAY or sent.count(tag) >= 3:
+            raise RuntimeError("WhatsApp is off, or the daily limit is reached")
+        link = f"{config.APP_URL}/services/{key}" if key else f"{config.APP_URL}/services"
+        evolution.send_text(mobile, i18n.ui(lang, "wa_form_link", title=title or "Cheppu", link=link))
+        store.set_setting(day, [*sent, tag])
+    except Exception as e:
+        log.warning("form link not sent: %s", type(e).__name__)
+        return _out(_say("link_failed", lang), "FAILED", "Say this. On yes call start_request.")
+    if key:
+        intents.asked(c.id if c else f"link_{tag}", "phone", lang, key, mobile)
+    return _out(_say("link_sent", lang), "SENT", "Say this, then ask if they need anything else.")
 
 
 def _t_handoff(a: dict, lang: str) -> dict:
@@ -295,6 +356,8 @@ def _t_lookup(a: dict, lang: str) -> dict:
     if r["state"] == "ANSWERED" and r.get("source") != "knowledge_base":
         store.log_question("phone", lang, redact(question), True)  # KB outcomes are recorded once by kb_answer
     if r["state"] == "ANSWERED":
+        if r.get("service"):
+            _remember(a, lang, r["service"])
         return _out(r["speech"], "ANSWERED", "Say this faithfully in the caller's language. Never add documents, offices, dates or rules it did not say.",
                     source=r["source"], **({"request_type": r["service"]} if r.get("service") else {}))
     return _out(r["speech"], "NOT_FOUND", "Say this, then ask if they want to speak to a person; on yes call handoff. "
@@ -340,12 +403,28 @@ def _t_status(a: dict, lang: str) -> dict:
 
 
 _TOOLS = {"identify_caller": _t_identify_caller, "documents_required": _t_documents_required,
-          "start_request": _t_request, "continue_request": _t_request, "handoff": _t_handoff,
+          "start_request": _t_request, "continue_request": _t_request, "send_form_link": _t_form_link, "handoff": _t_handoff,
           "off_topic": _t_off_topic, "meeting_question": _t_meeting_question,
           "lookup": _t_lookup, "application_status": _t_status, "grievance_status": _t_status}
 # Read-only answers that the public website shows to anyone anyway: they work even when the token is missing or wrong,
 # so a mis-set token never silences the help line. Tools that read or write a caller's own data still need the token.
-_PUBLIC = {"documents_required", "lookup", "handoff", "off_topic"}
+_PUBLIC = {"documents_required", "lookup", "handoff", "off_topic", "meeting_question"}
+# Anyone can also fill a form on the website. On a call without the token these need a call_id that /start handed out, and the
+# caller number in the request is ignored: nothing saved on a number is read out, and a status needs the number and the reference, as on /track.
+_WITH_CALL = {"start_request", "continue_request", "send_form_link", "application_status", "grievance_status"}
+
+
+def _own_call(tool: str, a: dict) -> dict | None:
+    """The request as it may be used without the token, or None when it may not."""
+    call_id = str(a.get("call_id") or "")
+    c = _session(call_id) if tool in _WITH_CALL and re.fullmatch(r"[0-9a-f]{32}", call_id) else None
+    if not c:
+        return None
+    a = {k: v for k, v in a.items() if k not in ("caller_number", "caller", "phone_number", "user_information")}
+    if tool in ("application_status", "grievance_status"):
+        mobile = c.own_mobile or c.candidates.get("mobile")
+        return {**a, "caller_number": mobile} if mobile and (a.get("ref") or a.get("reference")) else None
+    return a
 
 
 def _fallback(tool: str, lang: str, why: str) -> dict:
@@ -369,6 +448,12 @@ def agent_tool(tool: str, body: dict = Body(default_factory=dict), x_agent_token
     lang = _lang(body)
     authed = _authed(_token(x_agent_token, authorization, key))
     if tool not in _PUBLIC and not authed:
+        try:
+            body = _own_call(tool, body)
+        except Exception as e:
+            log.warning("agent tool %s: call not read: %s", tool, type(e).__name__)
+            body = None
+    if body is None:
         log.warning("agent tool %s refused: missing or wrong agent token", tool)
         return _fallback(tool, lang, "no_access")
     job = _pool.submit(_TOOLS[tool], {**body, "_authed": authed}, lang)
@@ -391,6 +476,8 @@ def call_end(body: dict = Body(default_factory=dict), x_agent_token: str | None 
     cid = _sid(str(fv.get("call_id") or body.get("call_id") or uuid.uuid4().hex))
     raw = store.load(cid)
     c = Conv.model_validate_json(raw) if raw else None
+    if c and c.extras.get("asked"):  # asked, no form: the number is sure only now when /start did not get it
+        intents.asked(cid, "phone", c.lang, c.extras["asked"], c.own_mobile or _mobile(body))
     said = " ".join(str(t.get("indic_text") or t.get("en_text") or "") for t in body.get("interaction_transcript") or [] if isinstance(t, dict) and t.get("role") == "user")
     lang = _lang({"lang": fv["language"]}) if fv.get("language") else (c.lang if c else i18n.detect(said))
     submitted = bool(c and c.step == "DONE" and c.letter)

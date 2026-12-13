@@ -89,7 +89,8 @@ def people(mobile: str | None = None) -> list[dict]:
         p.setdefault("intents", []).append(i)
     people = list(by_id.values()) + [p for p in by_key.values() if not p["saved"]]
     for p in people:
-        p.setdefault("intents", [])
+        formed = {i["request_type"] for i in p.get("intents", []) if i["outcome"] != "asked"}  # a form says more than the question before it
+        p["intents"] = [i for i in p.get("intents", []) if i["outcome"] != "asked" or i["request_type"] not in formed]
         p["subs"].sort(key=lambda s: (str(s["created_at"]), s["id"]), reverse=True)
     return people
 

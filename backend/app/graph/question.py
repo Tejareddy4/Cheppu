@@ -18,6 +18,8 @@ def yes_no(lang: str) -> list[dict]:
 
 
 def _numbered(lang: str, items: list[str]) -> str:
+    if i18n.CHANNEL.get() == "whatsapp":  # the numbered options are listed under the message
+        return ""
     return " ".join(f"{i}. {x}." for i, x in enumerate(items, 1)) + " " + i18n.ui(lang, "numbered_suffix")
 
 
@@ -35,7 +37,7 @@ def letter_lang_choices(lang: str) -> list[dict]:
 
 def say_value(kind: str, value: str) -> str:
     """Phone numbers are read digit by digit, in groups, so they can be checked by ear."""
-    return f"{' '.join(value[:5])}, {' '.join(value[5:])}" if kind == "phone" and value.isdigit() else value
+    return f"{' '.join(value[:5])}, {' '.join(value[5:])}" if kind == "phone" and value.isdigit() and i18n.CHANNEL.get() != "whatsapp" else value
 
 
 def summary_text(c: Conv) -> str:

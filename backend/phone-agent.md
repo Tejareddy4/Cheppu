@@ -122,7 +122,8 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 ### start_request
 - Description: "Start filing a request for the caller. Call it once, after the caller agrees. Then say its speech."
 - URL: `{APP_URL}/api/agent/tools/start_request`
-- Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "caller_number": "<Sarvam caller number variable>", "text": ""}`
+- Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "caller_number": "<Sarvam caller number variable>", "service": "<optional: key of the service already chosen>", "text": ""}`
+- Without `service` the form starts with the last service `documents_required` or `lookup` answered on this call.
 - Response: `{"ok", "speech", "state": "COLLECT", "state_note", "say", "step", "done": false, "pace"}`; on a finished form `state: "DONE"`, `done: true`.
 
 ### continue_request
@@ -130,6 +131,13 @@ Unknown tool: 404 with `{"ok": false, "error": "unknown_tool"}`; a missing `call
 - URL: `{APP_URL}/api/agent/tools/continue_request`
 - Body: `{"call_id": "{{call_id}}", "text": "<caller's exact words>"}`
 - Response: same as start_request. `pace` says how slowly to speak.
+
+### send_form_link
+- Description: "Send the form link to the user's WhatsApp. Use it when the user wants to fill the form on WhatsApp or asks for a link. Then say its reply."
+- URL: `{APP_URL}/api/agent/tools/send_form_link`
+- Body: `{"call_id": "{{call_id}}", "lang": "te|hi|en", "service": "<optional key>", "mobile": "<optional: the number the caller said>"}`
+- Response `state`: `SENT`, `NEED_NUMBER` (ask for the WhatsApp number, call again with `mobile`), or `FAILED` (offer to fill the form on the call).
+- At most 3 links a day to one number and 200 a day in total. The person can also answer the message: WhatsApp then asks the form's questions.
 
 ### handoff
 - Description: "The caller wants a person, or you cannot help. Returns the office number and hours when configured, else guidance to contact the office. No callback is scheduled by this tool."
@@ -185,10 +193,11 @@ What changed in Cheppu:
 - Every known tool answers **200 with a line to say**, within `PHONE_TOOL_TIMEOUT` seconds (default 8). A slow model, a
   database error or an exception returns `state: FALLBACK` with a short apology in the caller's language and a note to
   offer a retry or office help. Missing facts are never supplied from model memory.
-- Public answers (`documents_required`, `lookup`, `handoff`) work even with a missing or wrong token: the website shows
-  the same information to anyone. Tools that touch a caller's own data (`identify_caller`, `application_status`,
-  `start_request`, `continue_request`) still need the token; without it they answer `NO_ACCESS`/`FALLBACK` with a line to
-  say and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
+- Public answers (`documents_required`, `lookup`, `handoff`, `off_topic`, `meeting_question`) work even with a missing or wrong token: the website shows
+  the same information to anyone. `start_request`, `continue_request` and
+  `send_form_link` work without the token when `call_id` came from `/start`; the caller number sent with them is then
+  ignored, so nothing saved on a number is read out. `application_status` then needs the number from `/start` and the CH
+  reference. `identify_caller` always needs the token. Otherwise they answer `NO_ACCESS`/`FALLBACK` and no data. `/start` always returns a `call_id` (caller details only with the token). `?key=<AGENT_TOKEN>` works on
   tools as well as headers.
 - `start_request` / `continue_request` no longer need the on-start `call_id`: without it they use the caller number and
   the date.
@@ -210,8 +219,8 @@ What changed in Cheppu:
 - Body: `{"call_id": "{{call_id}}", "caller_number": "<caller number variable>", "ref": "<let the agent decide, optional: CH reference>", "lang": "<let the agent decide>"}`
 - Response: `{"ok", "speech", "state": "ANSWERED|NEED_REF|NO_ACCESS|FALLBACK", "state_note", "ref", "status", "title", "office"}`. The phone number is never in `speech`.
 
-### Status and filing need two settings per tool
-`application_status`, `start_request`, `continue_request` and the on-start hook answer `NO_ACCESS`/`FALLBACK` until both are set
+### Two settings per tool for the full service
+Without them forms still work on a call (see above), but saved household details and a status by number alone do not. Set both
 in the Sarvam tool editor (the Sarvam MCP server refuses to attach credentials, so this is done in the console):
 
 - **Auth**: bearer token, value `AGENT_TOKEN` (same as on the server).
@@ -221,7 +230,7 @@ in the Sarvam tool editor (the Sarvam MCP server refuses to attach credentials, 
 A version must be committed and the deployment moved to it before callers get a change: check `app_version` on the deployment.
 
 ### Steps in the Sarvam dashboard (Cheppu Helpline)
-1. **Remove the on-start hook** (or set it to non-blocking if the console offers it). The agent does not need `call_id` any more.
+1. **Keep the on-start hook** (timeout 5 s): its `call_id` is what lets the form tools work without the token.
 2. On every Cheppu tool add header `X-Agent-Token: <AGENT_TOKEN>` (same value as on Render), set timeout 10 s, response
    template `{{speech}}`, and an on-failure line such as "Sorry, I cannot check that right now. The office will confirm it."
 3. Add the two tools above, then replace the prompt with `backend/phone-agent-prompt.md`.

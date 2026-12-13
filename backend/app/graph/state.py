@@ -28,6 +28,7 @@ class Conv(BaseModel):
     id: str
     step: str = "GREET"
     lang: str = "te-IN"  # language the user speaks; replies follow it
+    lang_chosen: bool = False  # WhatsApp: they asked for this language or wrote in its script
     letter_lang: str | None = None  # language of the letter PDF (office language)
     request_type: str | None = None
     pending_types: list[str] = Field(default_factory=list)  # second problem, offered after the first is done

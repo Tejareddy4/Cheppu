@@ -8,7 +8,7 @@ const TABS = [['', 'All', 'all'], ['pending', 'Waiting', 'pending'], ['eligible'
 const day = (t) => (t ? new Date(typeof t === 'number' ? t * 1000 : t).toLocaleDateString() : '–'); // unix seconds or a date string
 const pill = (status) => <span className={`adm-pill st-${STANDING[standing(status)]}`}>{label(status)}</span>;
 const noName = (n) => n || 'Name not recorded';
-const CAME = { submitted: ['Applied', 'good'], not_eligible: ['Could not apply', 'critical'], incomplete: ['Did not finish', 'warning'] }; // backend intents outcomes
+const CAME = { submitted: ['Applied', 'good'], not_eligible: ['Could not apply', 'critical'], incomplete: ['Did not finish', 'warning'], asked: ['Asked about it', 'warning'] }; // backend intents outcomes
 const Came = ({ outcome }) => <span className={`adm-pill st-${(CAME[outcome] || [])[1] || 'neutral'}`}>{(CAME[outcome] || [label(outcome)])[0]}</span>;
 
 // One person's profile. Saved people can be corrected: the details fill their next form.
@@ -68,7 +68,8 @@ function Profile({ id, onClose, onOpen, onSaved }) {
                 <Came outcome={i.outcome} /> <b>{i.title}</b><small> · {day(i.at)}, {i.channel}</small>
                 {i.reason && <p className="adm-msg">{i.reason}</p>}
                 {i.missing.length > 0 && <p className="adm-msg">Still missing: {i.missing.join(', ')}</p>}
-                {i.outcome !== 'submitted' && <p className="adm-msg">{i.campaign_id ? 'They can apply now: Cheppu put them in a campaign.' : i.notify ? 'Cheppu adds them to a campaign when they can apply.' : 'They asked not to be told later.'}</p>}
+                {i.guidance && <p className="adm-msg"><b>Guidance:</b> {i.guidance}</p>}
+                {i.outcome !== 'submitted' && i.outcome !== 'asked' && <p className="adm-msg">{i.campaign_id ? 'They can apply now: Cheppu put them in a campaign.' : i.notify ? 'Cheppu adds them to a campaign when they can apply.' : 'They asked not to be told later.'}</p>}
               </div>
             ))}
           </section>
