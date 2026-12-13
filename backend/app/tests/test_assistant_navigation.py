@@ -148,3 +148,16 @@ def test_the_form_offer_is_in_the_chat_reply(client):
     data = client.post("/api/ask", json={"question": "I want to apply for an old age pension, please fill the form for me", "lang": "te-IN"}).json()
     assert data["answer"].startswith("ఈ ఫారాన్ని")
     assert [a["id"] for a in data["actions"]][:1] == ["page:kiosk"]
+
+
+@pytest.mark.parametrize("question", [
+    "Can you tell me where I should apply for a pension?",
+    "Please don't fill out my form.",
+    "I want to apply for income tax",
+])
+def test_questions_negations_and_tax_never_start_a_form(question):
+    assert not nav.resolve(question, "en-IN").get("form")
+
+
+def test_income_tax_apply_still_gets_the_tax_clarification():
+    assert nav.resolve("I want to apply for income tax", "en-IN")["clarification"] is True

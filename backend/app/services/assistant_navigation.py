@@ -111,7 +111,9 @@ _APPLY_TEXT = {
 
 def wants_form(question):
     low = (question or "").lower()
-    if any(contains(low, w) for w in ["who can apply", "how to apply", "how do i apply", "how can i apply", "where to apply", "where do i apply", "when can i apply"]):
+    # A question about applying (where, how, who, when, tell me), a negated ask or income tax stays a question.
+    if any(contains(low, w) for w in ["who", "how", "where", "when", "what", "which", "tell me", "know", "not", "don't", "do not", "dont", "never",
+                                       "income tax", "income-tax", "వద్దు", "ఎక్కడ", "ఎలా", "ఎప్పుడు", "ఎవరు", "పన్ను", "नहीं", "मत", "कहाँ", "कहां", "कैसे", "कब", "कौन", "आयकर", "टैक्स"]):
         return False
     return bool(_APPLY.search(low)) or any(w in question for w in _APPLY_WORDS)
 
