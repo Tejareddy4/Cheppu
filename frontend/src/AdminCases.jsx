@@ -65,6 +65,7 @@ function Handling({ r, deps, task, onSaved }) {
 const told = (e) => {
   const d = e.detail;
   if (e.kind === 'received' && d.danger) return `Received by ${d.channel}, sent to ${d.department}. The citizen reported immediate danger and was told to call 112`;
+  if (e.kind === 'corrected') return 'The citizen corrected the letter: details and PDF were replaced';
   if (e.kind === 'received') return `Received by ${d.channel}, sent to ${d.department}`;
   if (e.kind === 'acknowledged') return `Acknowledged, number ${d.office_ref}${d.note ? `. ${d.note}` : ''}`;
   if (e.kind === 'citizen') return d.fixed ? 'The citizen says it is fixed' : 'The citizen says it is NOT fixed';
