@@ -72,7 +72,7 @@ def _session(call_id: str) -> Conv | None:
         return None
     c = Conv(id=_sid(call_id), channel="phone")
     if not config.VOICE_CALL_TO_OVERRIDE:  # a test call rings another phone than the citizen's
-        c.candidates["mobile"] = out["mobile"]
+        c.candidates["mobile"] = c.extras["dialled"] = out["mobile"]  # we placed the call to it, so it may hear its own application status
     store.save(c.id, c.model_dump_json())
     return c
 
@@ -368,7 +368,8 @@ def _t_lookup(a: dict, lang: str) -> dict:
                     "or speak to a person (handoff). Never tell them it is safe.")
     r = phone_lookup.search(redact(question), lang)
     if r["state"] == "NEED_STATUS":  # lookup is public, a caller's status is not
-        return _t_status(a, lang) if a.get("_authed") else _fallback("application_status", lang, "no_access")
+        own = a if a.get("_authed") else _own_call("application_status", a)
+        return _t_status(own, lang) if own else _fallback("application_status", lang, "no_access")
     if r["state"] == "ANSWERED" and r.get("source") != "knowledge_base":
         store.log_question("phone", lang, redact(question), True)  # KB outcomes are recorded once by kb_answer
     if r["state"] == "ANSWERED":
@@ -410,7 +411,10 @@ def _t_meeting_question(a: dict, lang: str) -> dict:
 
 def _t_status(a: dict, lang: str) -> dict:
     """The caller's application or grievance status, by caller number and/or the CH- reference they say."""
-    r = phone_lookup.status(_mobile(a), str(a.get("ref") or a.get("reference") or ""), lang)
+    number = re.search(r"\d+", str(a.get("number") or ""))
+    r = phone_lookup.status(_mobile(a), str(a.get("ref") or a.get("reference") or ""), lang, str(a.get("service") or ""), int(number[0]) if number else 0)
+    if r["state"] == "CHOOSE":
+        return _out(r["speech"], "CHOOSE", "Say this and wait. Then call application_status again with service, and with number when they chose one by its place or date.")
     if r["found"]:
         return _out(r["speech"], "ANSWERED", "Say this. Read the reference one character at a time. Never read the phone number.",
                     **{k: r[k] for k in ("ref", "status", "title", "office")})
@@ -426,7 +430,8 @@ _TOOLS = {"identify_caller": _t_identify_caller, "documents_required": _t_docume
 # so a mis-set token never silences the help line. Tools that read or write a caller's own data still need the token.
 _PUBLIC = {"documents_required", "lookup", "handoff", "off_topic", "meeting_question"}
 # Anyone can also fill a form on the website. On a call without the token these need a call_id that /start handed out, and the
-# caller number in the request is ignored: nothing saved on a number is read out, and a status needs the number and the reference, as on /track.
+# caller number in the request is ignored. A status needs a certain number (/start came with the token, or Cheppu placed the call),
+# else the number and the reference, as on /track: anyone can type a number into /start.
 _WITH_CALL = {"start_request", "continue_request", "send_form_link", "application_status", "grievance_status"}
 
 
@@ -438,8 +443,12 @@ def _own_call(tool: str, a: dict) -> dict | None:
         return None
     a = {k: v for k, v in a.items() if k not in ("caller_number", "caller", "phone_number", "user_information")}
     if tool in ("application_status", "grievance_status"):
-        mobile = c.own_mobile or c.candidates.get("mobile")
-        return {**a, "caller_number": mobile} if mobile and (a.get("ref") or a.get("reference")) else None
+        if mobile := c.own_mobile or c.extras.get("dialled"):  # the number is certain, so it is enough
+            return {**a, "caller_number": mobile}
+        mobile = c.candidates.get("mobile")
+        if not mobile:
+            return None
+        return {**a, "caller_number": mobile if a.get("ref") or a.get("reference") else ""}  # no reference yet: it is asked for
     return a
 
 
