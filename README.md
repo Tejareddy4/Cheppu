@@ -6,6 +6,7 @@ Cheppu (Telugu for "tell me") is an open-source, voice-first assistant for villa
 
 Built by **Team Slash** (Teja and Jagadeeswar) for the **India Runs on Voice** hackathon by Scaler and Wispr Flow, December 2026.
 
+- **Demo video (5 min):** <https://youtu.be/dlDbZufvj4E>
 - **Live demo:** <https://cheppu.tejareddy.fun> (kiosk at `/kiosk`, demo data only)
 - **Demo helpline:** +91 79658 63004
 - **License:** [MIT](LICENSE) · **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
