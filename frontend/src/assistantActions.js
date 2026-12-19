@@ -1,6 +1,6 @@
 // A second boundary on navigation: no external destinations, API calls or arbitrary model URLs.
 const STAFF = new Set(['overview', 'desk', 'submissions', 'citizens', 'services', 'forms', 'notices', 'meetings', 'knowledge', 'whatsapp', 'calls', 'quality', 'campaigns', 'ai', 'settings']);
-const PUBLIC = new Set(['services', 'forms', 'meetings', 'notices', 'track', 'contact', 'guide']);
+const PUBLIC = new Set(['kiosk', 'services', 'forms', 'meetings', 'notices', 'track', 'contact', 'guide']);
 const SECTIONS = new Set(['eligibility', 'documents', 'sources']);
 
 export function actionHref(action, audience = 'citizen') {
