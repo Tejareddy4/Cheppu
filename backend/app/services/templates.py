@@ -257,6 +257,7 @@ def register(tid: str, data: dict) -> None:
         "description_en": data.get("description", ""),
         "keywords": en.get("keywords", []),
         "template_id": tid,
+        "source": data.get("source", ""),  # the PDF's file name: a service names its official form by it
         "service": data.get("service", ""),  # the service this form belongs to: same eligibility questions
         "fields": [{"key": f["key"], "kind": f["kind"], "label_en": f["label_en"], "example": f.get("example") or "-", "personal": f.get("personal", False)}
                    for f in data["fields"]],
@@ -304,6 +305,32 @@ def as_letter(c) -> Letter:
                   template_id=tid, values=dict(c.fields))
 
 
+def official_form(service: str) -> str | None:
+    """Template id of the government form this built-in service hands in ("form" in its service.json), while it is switched on."""
+    file = (config.REQUEST_TYPES[service].get("form") or {}).get("file")
+    return next((rt["template_id"] for rt in config.REQUEST_TYPES.values()
+                 if file and rt.get("template_id") and rt.get("service") == service and rt.get("source") == file), None)
+
+
+def service_values(service: str, data: dict, answers: dict) -> dict:
+    """A service's answers under the field keys of its official form: same key, then the service's own map, then the AI for
+    the rest. A blank nobody answered stays empty; nothing is taken from the form's examples."""
+    from app.services import form_agent
+
+    to = config.REQUEST_TYPES[service]["form"].get("map", {})  # "" = this form has no blank for that answer
+    keys = {f["key"] for f in data["fields"]}
+    answers = {k: v for k, v in answers.items() if v and v != "-"}
+    values = {to.get(k, k): v for k, v in answers.items() if to.get(k, k) in keys}
+    rest = {k: v for k, v in answers.items() if k not in to and k not in keys}
+    if rest:
+        free = {"fields": [f for f in data["fields"] if f["key"] not in values]}
+        values = {**form_agent.map_values(free, rest)["values"], **values}
+    for k in keys:  # the same blank printed twice (mandal, mandal_2)
+        if k not in values and (first := re.sub(r"(_2)+$", "", k)) in values:
+            values[k] = values[first]
+    return values
+
+
 # ---- filling ------------------------------------------------------------
 
 _OVERLAY = Template("""<!doctype html><html><head><meta charset="utf-8"><style>
@@ -312,12 +339,37 @@ _OVERLAY = Template("""<!doctype html><html><head><meta charset="utf-8"><style>
 @page { size: {{ w }}pt {{ h }}pt; margin: 0; }
 html, body { margin: 0; padding: 0; }
 .page { position: relative; width: {{ w }}pt; height: {{ h }}pt; overflow: hidden; page-break-after: always; }
-.v { position: absolute; display: flex; align-items: center; white-space: nowrap; overflow: hidden; color: #0a2a8a;
+.v { position: absolute; display: flex; align-items: center; white-space: nowrap; line-height: 1.3; box-sizing: border-box; padding: 0 .2em; color: #0a2a8a;
      font-family: {% for f in fonts %}"Noto {{ loop.index }}", {% endfor %}"Noto Sans", Arial, sans-serif; }
-.v.c { justify-content: center; }
+.v.c { justify-content: center; padding: 0; }
+.v span { flex: none; }
+.v.wrap { white-space: normal; line-height: 1.15; }
+.v.wrap span { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 </style></head><body>
-{% for page in pages %}<div class="page">{% for v in page %}<div class="v{% if v.center %} c{% endif %}" style="left:{{ v.x }}pt;top:{{ v.y }}pt;width:{{ v.w }}pt;height:{{ v.h }}pt;font-size:{{ v.size }}pt">{{ v.text }}</div>{% endfor %}</div>
+{% for page in pages %}<div class="page">{% for v in page %}<div class="v{% if v.center %} c{% endif %}" style="left:{{ v.x }}pt;top:{{ v.y }}pt;width:{{ v.w }}pt;height:{{ v.h }}pt;font-size:{{ v.size }}pt"><span>{{ v.text }}</span></div>{% endfor %}</div>
 {% endfor %}</body></html>""", autoescape=True)
+
+
+# Measured in the browser with the real font, so a short name stays large and a long one gets smaller. A value that would
+# drop under 7pt on one line wraps instead when its blank is tall enough. Whatever is still too big is scaled: never cut off.
+_FIT = """() => {
+  const pt = 96 / 72;
+  for (const el of document.querySelectorAll('.v')) {
+    const span = el.firstElementChild, top = parseFloat(el.style.fontSize);
+    const pad = () => parseFloat(getComputedStyle(el).paddingLeft) * 2;
+    const fits = () => { const r = span.getBoundingClientRect(); return r.width <= el.clientWidth - pad() + .5 && r.height <= el.clientHeight + .5; };
+    const shrink = (low) => { for (let s = top; s >= low; s -= .25) { el.style.fontSize = s + 'pt'; if (fits()) return true; } return false; };
+    if (fits() || shrink(Math.min(7, top))) continue;
+    if (!el.classList.contains('c') && el.clientHeight >= 14 * pt) {
+      el.classList.add('wrap');
+      if (shrink(5)) continue;
+      el.classList.remove('wrap');
+    }
+    const r = span.getBoundingClientRect();
+    span.style.transformOrigin = el.classList.contains('c') ? 'center center' : 'left center';
+    span.style.transform = `scale(${Math.min(1, (el.clientWidth - pad()) / r.width, el.clientHeight / r.height)})`;
+  }
+}"""
 
 
 def _transliterate(values: dict, form_lang: str) -> dict:
@@ -340,9 +392,9 @@ def _transliterate(values: dict, form_lang: str) -> dict:
 
 
 def _put(page: list[dict], box: list[float], text: str, center: bool = False) -> None:
-    """One value in one blank, font shrunk so it fits the blank's width."""
+    """One value in one blank, at the size its height allows; _FIT shrinks or wraps it once the real width is known."""
     x, y, bw, bh = box
-    size = max(6.0, min(11.0, bh * 0.7, bw / max(1, len(text)) * 1.9))
+    size = min(11.0, bh * 0.7)
     page.append({"x": round(x + 1, 1), "y": round(y, 1), "w": round(bw, 1), "h": round(bh, 1),
                  "size": round(size, 1), "text": text, "center": center})
 
@@ -385,9 +437,16 @@ def layout(data: dict, values: dict, n_pages: int) -> list[list[dict]]:
         hit = _option_hit(opts, low) if opts else None
         if hit is not None and hit < len(boxes):  # a printed option matches: tick its empty box
             _put(page, boxes[hit], "✓", center=True)
-        elif opts:
-            continue  # an option row whose answer matches no printed choice: leave the row printed as is
-        clean = re.sub(r"[^0-9a-z]", "", low)
+        if opts:
+            continue  # ticked, or no printed choice matches: never write words over the printed row
+        date_parts = re.split(r"[/.-]", str(v).strip())
+        if len(boxes) == len(date_parts) == 3 and all(x.isdigit() for x in date_parts):  # __ / __ / 20__
+            if boxes[2][2] < boxes[0][2]:  # narrower than the day: the century is already printed
+                date_parts[2] = date_parts[2][-2:]
+            for b, part in zip(boxes, date_parts):
+                _put(page, b, part, center=True)
+            continue
+        clean = re.sub(r"[^0-9A-Za-z]", "", str(v))
         if clean and len(clean) == len(boxes):  # digit cells: one character per bordered box
             for b, ch in zip(boxes, clean):
                 _put(page, b, ch, center=True)
@@ -421,18 +480,7 @@ def fill(tid: str, values: dict, pdf: bytes | None = None, data: dict | None = N
             page = browser.new_page()
             page.set_content(html, wait_until="load")
             page.evaluate("document.fonts.ready")
-            # Shrink any value bigger than its blank — width AND height (Telugu/Indic glyphs are taller
-            # than Latin and would otherwise get their tops clipped). Nothing is ever cut off: the
-            # scale is measured from the real rendered size, and the tick/centered cells stay centered.
-            page.evaluate("""() => {
-              for (const el of document.querySelectorAll('.v')) {
-                const s = Math.min(1, el.clientWidth / el.scrollWidth, el.clientHeight / el.scrollHeight);
-                if (s < 1) {
-                  el.style.transformOrigin = el.classList.contains('c') ? 'center center' : 'left center';
-                  el.style.transform = `scale(${s})`;
-                }
-              }
-            }""")
+            page.evaluate(_FIT)
             # margin 0 is essential: Playwright's default print margins (~0.4in) shift and squeeze the
             # whole overlay, so every value lands offset from its blank.
             overlay = page.pdf(width=f"{w / 72}in", height=f"{h / 72}in", print_background=True,

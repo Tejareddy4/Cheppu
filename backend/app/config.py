@@ -136,6 +136,11 @@ SUPER_ADMIN_EMAIL = os.getenv("SUPER_ADMIN_EMAIL", "").strip().lower()
 SUPER_ADMIN_PASSWORD = os.getenv("SUPER_ADMIN_PASSWORD", "")
 if SUPER_ADMIN_EMAIL:
     ADMIN_EMAILS.add(SUPER_ADMIN_EMAIL)
+# Demo sign-in, printed on the /admin page for anyone to use, so the account is read-only (see auth.require_admin).
+DEMO_ADMIN_EMAIL = os.getenv("DEMO_ADMIN_EMAIL", "").strip().lower()
+DEMO_ADMIN_PASSWORD = os.getenv("DEMO_ADMIN_PASSWORD", "")
+if DEMO_ADMIN_EMAIL in ADMIN_EMAILS:  # never publish a real admin's password
+    DEMO_ADMIN_EMAIL = ""
 # Shared secret the Sarvam phone agent sends as X-Agent-Token.
 AGENT_TOKEN = os.getenv("AGENT_TOKEN", "")
 # Identity verification gate between the confirmed summary and the letter (see services/verify.py).

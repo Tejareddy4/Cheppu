@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 
 import httpx
 import jwt
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
 
 from app import config
 
@@ -34,7 +34,17 @@ def verify(token: str) -> dict:
     return jwt.decode(token, _key(kid), algorithms=["EdDSA"], issuer=_origin(), audience=_origin(), leeway=60)
 
 
-def require_admin(authorization: str | None = Header(default=None)) -> dict:
+# The demo password is public, so that account only reads. The assistant is a POST but changes no records;
+# the WhatsApp connection is a GET but can return the QR code that links a phone.
+_DEMO_MAY_POST = {"/api/admin/chat", "/api/admin/assistant/chat", "/api/admin/kb/search"}
+_DEMO_MAY_NOT_GET = {"/api/whatsapp/connection"}
+
+
+def demo_allowed(method: str, path: str) -> bool:
+    return path not in _DEMO_MAY_NOT_GET if method == "GET" else path in _DEMO_MAY_POST
+
+
+def require_admin(request: Request, authorization: str | None = Header(default=None)) -> dict:
     """FastAPI dependency: 503 when auth is not configured, 401 for a bad token, 403 for a user who is not an admin."""
     if not (config.NEON_AUTH_URL and config.ADMIN_EMAILS):
         raise HTTPException(503, "Admin login is not configured: set NEON_AUTH_URL and ADMIN_EMAILS")
@@ -46,22 +56,29 @@ def require_admin(authorization: str | None = Header(default=None)) -> dict:
         raise HTTPException(401, f"invalid session: {e}") from e
     email = str(claims.get("email", "")).lower()
     # Unverified emails could be anyone's address, so the allowlist only counts verified ones.
-    if email not in config.ADMIN_EMAILS or not claims.get("emailVerified"):
+    demo = bool(config.DEMO_ADMIN_EMAIL) and email == config.DEMO_ADMIN_EMAIL
+    if not (demo or email in config.ADMIN_EMAILS) or not claims.get("emailVerified"):
         raise HTTPException(403, "this account is not an admin")
+    if demo and not demo_allowed(request.method, request.url.path):
+        raise HTTPException(403, "The demo account can look at everything but cannot change it")
     return claims
 
 
 def ensure_super_admin() -> None:
-    """Create the super admin in Neon Auth if missing, and keep its email verified so it can always sign in."""
+    """Create the super admin (and the demo account) in Neon Auth if missing, and keep the email verified so they can always sign in."""
+    _ensure_account(config.SUPER_ADMIN_EMAIL, config.SUPER_ADMIN_PASSWORD, "Super admin")
+    _ensure_account(config.DEMO_ADMIN_EMAIL, config.DEMO_ADMIN_PASSWORD, "Demo")
+
+
+def _ensure_account(email: str, password: str, name: str) -> None:
     from app.services import store
 
-    email, password = config.SUPER_ADMIN_EMAIL, config.SUPER_ADMIN_PASSWORD
     if not (email and password and config.NEON_AUTH_URL and store.PG):
         return
     try:
         # Fails harmlessly when the account already exists. Neon Auth accepts localhost origins (allow_localhost).
-        httpx.post(f"{config.NEON_AUTH_URL}/sign-up/email", json={"email": email, "password": password, "name": "Super admin"},
+        httpx.post(f"{config.NEON_AUTH_URL}/sign-up/email", json={"email": email, "password": password, "name": name},
                    headers={"Origin": "http://localhost"}, timeout=15)
         store._run('UPDATE neon_auth."user" SET "emailVerified"=true, banned=false WHERE lower(email)=?', (email,))
     except Exception as e:  # never block startup on this
-        logging.getLogger("cheppu.auth").warning("super admin setup failed: %s", e)
+        logging.getLogger("cheppu.auth").warning("%s account setup failed: %s", name, e)

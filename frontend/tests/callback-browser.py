@@ -57,7 +57,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / 'callback-receipt.png'))
     print('Receipt and retry checks passed; checking mobile languages', flush=True)
     page.reload()
-    for code in ['en-IN', 'te-IN', *COPY]:
+    for code in ['en-IN', 'te-IN', 'hi-IN', 'ta-IN', 'kn-IN']:
         page.locator('.topbar select').select_option(code)
         for width in [390, 320]:
             page.set_viewport_size({'width': width, 'height': 844})

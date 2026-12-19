@@ -532,9 +532,9 @@ function WhatsApp() {
 
 /* ---------- sign-in and shell ---------- */
 
-function SignIn({ onDone }) {
+function SignIn({ onDone, demo }) {
   const [mode, setMode] = useState('in');
-  const [f, setF] = useState({ name: '', email: '', password: '', otp: '' });
+  const [f, setF] = useState({ name: '', email: demo?.email || '', password: demo?.password || '', otp: '' });
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -571,6 +571,7 @@ function SignIn({ onDone }) {
   return (
     <form className="adm-card adm-login" onSubmit={submit}>
       <h1>Cheppu admin</h1>
+      {demo && mode === 'in' && <div className="adm-demo"><b>Demo sign-in, already filled in</b><span>Email: <code>{demo.email}</code></span><span>Password: <code>{demo.password}</code></span><small>Press Sign in to look around. The demo account cannot change anything.</small></div>}
       {mode === 'up' && <input placeholder="Name" value={f.name} onChange={set('name')} required aria-label="Name" />}
       <input type="email" placeholder="Email" value={f.email} onChange={set('email')} required autoComplete="email" aria-label="Email" />
       {mode === 'otp'
@@ -597,6 +598,7 @@ export default function Admin() {
   const [state, setState] = useState('loading');
   const [me, setMe] = useState(null);
   const [err, setErr] = useState('');
+  const [demo, setDemo] = useState(null);
   const section = usePath().split('/')[2] || 'overview';
   const tab = PAGES[section] ? section : 'overview';
   const go = (t) => navigate(`/admin/${t}`);
@@ -614,7 +616,8 @@ export default function Admin() {
   };
 
   useEffect(() => {
-    fetch('/api/admin/config').then((r) => r.json()).then(({ auth_url }) => {
+    fetch('/api/admin/config').then((r) => r.json()).then(({ auth_url, demo: account }) => {
+      setDemo(account || null);
       if (!auth_url) { setState('off'); return; }
       client = createAuthClient(auth_url);
       check();
@@ -630,7 +633,7 @@ export default function Admin() {
         <Toasts />
         {state === 'loading' && <p className="adm-msg">Loading…</p>}
         {state === 'off' && <p className="adm-card">Admin login is not set up. Set NEON_AUTH_URL and ADMIN_EMAILS in .env. {err}</p>}
-        {state === 'signin' && <SignIn onDone={check} />}
+        {state === 'signin' && <SignIn onDone={check} demo={demo} />}
         {state === 'denied' && <div className="adm-card"><p>This account cannot use admin: {err}</p><button onClick={out}>Sign out</button></div>}
       </div>
     );

@@ -1,6 +1,6 @@
 # Citizen portal and provider fallback
 
-The public site starts at `/`, with services, forms, tracking and `/guide`. The **Chat or speak** button is available on every public page. Chat keeps the last four question/answer pairs as context for grounded answers; it stays in memory and Clear chat removes it. Voice input appears as editable text before Send. Read replies aloud and Slower speech are optional. `/kiosk` remains the guided application flow.
+The public site starts at `/`, with services, forms, tracking and `/guide`. The **Ask Cheppu** button is available on every public page. Chat keeps the last four question/answer pairs as context for grounded answers; it stays in memory and Clear chat removes it. Voice input appears as editable text before Send. Read replies aloud and Slower speech are optional. `/kiosk` remains the guided application flow.
 
 ## What happens when a service fails
 

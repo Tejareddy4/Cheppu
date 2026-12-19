@@ -67,6 +67,7 @@ body{margin:0;background:#f3ece0}
 .adm-table tbody tr:hover{background:rgb(118 118 128 / 6%)}
 .adm-table.num td:nth-child(n+3),.adm-table.num th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 .adm-table pre,.adm-card pre{margin:4px 0;font-size:12px;white-space:pre-wrap}
+.adm-demo{display:grid;gap:4px;padding:12px;background:var(--brand-soft);border-left:4px solid #8f2d1b}.adm-demo code{font-weight:600;user-select:all;overflow-wrap:anywhere}
 .adm-login{width:min(360px,100%)}.adm-login h1{font-size:24px;margin-bottom:6px}
 .adm-pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:600;background:var(--fill);color:var(--ink)}
 .adm-pill.st-good{background:#e2f3e8;color:#17663a}.adm-pill.st-critical{background:#fbe6e4;color:#9e2a23}

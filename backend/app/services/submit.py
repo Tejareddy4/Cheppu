@@ -41,6 +41,8 @@ def link_ok(key: str, until: int, signature: str) -> bool:
 def _send_to_citizen(key: str, mobile: str, pdf: Path, title: str, lang: str) -> str | None:
     """The letter itself, or when the document does not go through, a text with the reference and a link. Returns what went wrong with the document."""
     caption = whatsapp.document_caption(title, lang)
+    if row := store.get_submission(key):  # which office has it now, and whom to ask
+        caption += f"\n\n{cases.contact_text({**row, 'lang': lang})}"
     try:
         evolution.send_document(mobile, pdf, "cheppu-letter.pdf", caption)
         return None

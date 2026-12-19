@@ -276,7 +276,10 @@ def save_record(problem: str, form_id: str, values: dict, lang: str = "", confid
                                 m["values"], letter, d.get("office", ""), "forms"):
         raise RuntimeError("could not save the record")
     cases.open_case(key, form_id, m["values"], "forms", problem)
-    return _record_view(store.get_submission(key))
+    row = store.get_submission(key)
+    if store.mobile10(row["mobile"]):
+        cases._send(row["mobile"], cases.status_message(row))
+    return _record_view(row)
 
 
 def list_records(limit: int = 30) -> list[dict]:

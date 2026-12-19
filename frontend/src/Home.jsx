@@ -14,7 +14,7 @@ export default function Home() {
   const [notices, setNotices] = useState(null);
   const [meetingFailed, setMeetingFailed] = useState(false);
   const [noticeFailed, setNoticeFailed] = useState(false);
-  useEffect(() => { document.title = 'చెప్పు · Cheppu'; }, []);
+  useEffect(() => { document.title = 'Cheppu'; }, []);
   useEffect(() => {
     let active = true;
     setServices(null); setServiceFailed(false);
@@ -34,7 +34,7 @@ export default function Home() {
           <h1>{t('A helping hand for your office work.', 'మీ కార్యాలయ పనులకు ఒక సహాయక హస్తం.')}</h1>
           <p>{t('Tell us what you need. We’ll help you find the service, prepare your papers and take the next step.', 'మీ అవసరం చెప్పండి. సరైన సేవను వెతకడానికి, పత్రాలు సిద్ధం చేసుకోవడానికి, తదుపరి అడుగు వేయడానికి సహాయం చేస్తాం.')}</p>
           <div className="row"><a className="btn gold" href="/kiosk"><Icon name="mic" size={22} />{t('Start by speaking', 'మాట్లాడి ప్రారంభించండి')}</a><a className="btn ghost" href="/services">{t('Browse services', 'సేవలు చూడండి')}</a></div>
-          <p className="hero-caption">{t('11 spoken languages · One question at a time · Typing is always welcome', '11 భాషల్లో మాటలు · ఒక్కో ప్రశ్న · టైప్ కూడా చేయవచ్చు')}</p>
+          <p className="hero-caption">{t('5 spoken languages · One question at a time · Typing is always welcome', '5 భాషల్లో మాటలు · ఒక్కో ప్రశ్న · టైప్ కూడా చేయవచ్చు')}</p>
         </div>
         <figure className="citizen-picture"><img src="/images/meetings/community.webp" width="1672" height="941" fetchPriority="high" alt={t('Illustration of village residents of different ages discussing their needs together', 'వివిధ వయసుల గ్రామ పౌరులు తమ అవసరాలు చర్చిస్తున్న చిత్రణ')} /><figcaption>{t('A place for every voice.', 'ప్రతి మాటకూ ఒక చోటు.')}</figcaption></figure>
       </section>

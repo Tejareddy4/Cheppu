@@ -2,6 +2,7 @@
  "order": 4,
  "title_te": "ఉపాధి పని కార్డు (VB-G RAM G)",
  "title_en": "Rural work card (VB-G RAM G)",
+ "form": {"file": "vb-gram-g-job-card-application.pdf", "map": {"household_adults": ""}},
  "keywords": [
   "జాబ్ కార్డు",
   "జాబ్ కార్డ్",

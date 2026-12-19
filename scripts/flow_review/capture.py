@@ -42,9 +42,9 @@ def authenticate(page):
 
 def public(page):
     go(page, "/")
-    expect(page.locator(".language-welcome")).to_be_visible()
-    shot(page, "01-welcome", "First visit: choose a language", "Choose one of the eleven languages. The selection is saved in the browser.")
-    page.locator('[data-language="en-IN"]').click()
+    expect(page.locator(".chat-tip")).to_be_visible()
+    shot(page, "01-welcome", "First visit: where to start", "The site opens in English. The corner guide points to the chat; the language list is at the top.")
+    page.locator(".chat-tip-close").click()
     for key, path, title in [("02", "/", "Citizen home"), ("03", "/guide", "How it works"), ("04", "/services", "Service catalogue"),
                              ("05", "/services/pension_new", "Service details and evidence"), ("06", "/meetings", "Meetings and agenda"),
                              ("07", "/notices", "Notices and orders"), ("08", "/forms", "Published forms"), ("09", "/contact", "Call and support")]:
@@ -72,7 +72,7 @@ def public(page):
     page.get_by_role("button", name="Delete saved check", exact=True).click()
     expect(page.get_by_role("button", name="Start the check", exact=True)).to_be_visible()
     go(page, "/")
-    page.get_by_role("button", name="Chat or speak", exact=True).click()
+    page.get_by_role("button", name="Ask Cheppu", exact=True).click()
     page.get_by_label("Your question", exact=True).fill("Which documents are needed for an income certificate?")
     page.get_by_role("button", name="Send", exact=True).click()
     expect(page.locator(".chat-answer")).to_have_count(1)

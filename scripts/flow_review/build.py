@@ -19,7 +19,7 @@ manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), enc
 journeys = [
     ("Language and navigation", "Open Home → choose language → browse Guide and Services → change language on mobile.", "Local browser; eleven language options, persistence and blocked-storage recovery tested.", "01–09, 18–19"),
     ("Eligibility", "Services → pension → Start the check → Old age → age 30 → result → Delete saved check.", "Local API; negative result, alternatives and deletion exercised. Rules still need issuing-office review.", "12–13"),
-    ("Citizen questions", "Chat or speak → ask → follow up → inspect answer → delete saved chat.", "Local fallback and fixture context checks; unsupported question, deletion and cancellation tested.", "14–16, 50–57"),
+    ("Citizen questions", "Ask Cheppu → ask → follow up → inspect answer → delete saved chat.", "Local fallback and fixture context checks; unsupported question, deletion and cancellation tested.", "14–16, 50–57"),
     ("Microphone and accessibility", "Speak → denied permission → type instead; use keyboard, larger text, contrast and Telugu.", "Simulated denial plus browser assertions; physical speech accuracy is unmeasured.", "84–86"),
     ("Guided application", "Kiosk → English → describe water problem → confirm → collect details → summary → draft → no changes → PDF.", "Local API through DONE and PDF download. Typed input and mock drafting; no physical microphone.", "20–25"),
     ("Optional ID verification", "Kiosk → pension problem → confirm person → ID gate → Skip the process → continue.", "Local conversation and actual skip action. Live camera and OCR remain untested.", "89–90"),

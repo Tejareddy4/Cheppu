@@ -108,6 +108,10 @@ def _outcomes(cid: str | None = None) -> dict[str, dict]:
 
 
 CALLBACK = "callback:"  # source of the one-call campaign behind a citizen's callback request (services/callbacks.py)
+CASE = "case:"  # "case:<received|rejected>:<request>": the one-call campaign behind a status call (services/case_calls.py)
+# 0: the citizen asked for this call, 1: news about their request, 2: a campaign an admin made
+_KIND = (f"CASE WHEN substr(COALESCE(source, ''), 1, {len(CALLBACK)})='{CALLBACK}' THEN 0 "
+         f"WHEN substr(COALESCE(source, ''), 1, {len(CASE)})='{CASE}' THEN 1 ELSE 2 END")
 _COLS = ("id", "name", "purpose", "lang", "status", "created_at", "created_by", "source")
 
 # ---- event details and FAQ: what the agent answers when a citizen asks back ("what time?", "where?") ----
@@ -218,12 +222,14 @@ def _row(r) -> dict:
     d["auto"] = source.startswith("auto:")
     if source.startswith(CALLBACK):
         d["callback_id"] = source[len(CALLBACK):]
+    if source.startswith(CASE):
+        d["case"] = source[len(CASE):]
     return d
 
 
 def list_all() -> list[dict]:
     counts, outcomes = _counts(), _outcomes()
-    rows = store._run(f"SELECT {', '.join(_COLS)}, details, faq FROM campaigns WHERE substr(COALESCE(source, ''), 1, {len(CALLBACK)})<>? ORDER BY created_at DESC", (CALLBACK,), fetch=True)
+    rows = store._run(f"SELECT {', '.join(_COLS)}, details, faq FROM campaigns WHERE {_KIND}=2 ORDER BY created_at DESC", fetch=True)
     return [{**_row(r), "counts": counts.get(r[0], {}), "outcomes": outcomes.get(r[0], {})} for r in rows]
 
 
@@ -316,6 +322,10 @@ def place_call(call: dict, camp: dict) -> str:
 
 def _finish(call_id: str, status: str, outcome: str | None = None) -> None:
     store._run("UPDATE campaign_calls SET status=?, outcome=COALESCE(?, outcome), updated_at=? WHERE id=?", (status, outcome, time.time(), call_id))
+    rows = store._run("SELECT p.source FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id WHERE c.id=?", (call_id,), fetch=True)
+    if rows and (rows[0][0] or "").startswith(CASE):  # the office sees in the case whether the citizen was reached
+        about, key = rows[0][0][len(CASE):].split(":", 1)
+        store.add_event(key, "call", "", {"status": status, "about": about})
 
 
 def add_optout(mobile: str) -> None:
@@ -365,7 +375,7 @@ def tick(now: datetime | None = None) -> int:
         rows = store._run(
             "SELECT c.id, c.name, c.mobile, c.token, c.campaign_id, c.followup FROM campaign_calls c JOIN campaigns p ON p.id=c.campaign_id "
             "WHERE p.status='running' AND c.status='queued' AND (c.next_at IS NULL OR c.next_at<=?) "
-            f"ORDER BY CASE WHEN substr(COALESCE(p.source, ''), 1, {len(CALLBACK)})=? THEN 0 ELSE 1 END, c.id LIMIT 100", (t, CALLBACK), fetch=True)  # a citizen who asked for a call goes first
+            f"ORDER BY {_KIND}, c.id LIMIT 100", (t,), fetch=True)  # a citizen who asked for a call goes first, then news about a request
         camps: dict[str, dict] = {}
         for cid, name, mobile, token, camp_id, followup in rows:
             if is_optout(mobile):
@@ -383,6 +393,18 @@ def tick(now: datetime | None = None) -> int:
                     log.warning("callback not readable: %s", type(e).__name__)
                     _finish(cid, "failed", "request could not be read")
                     continue
+            if camp.get("case"):
+                from app.services import case_calls
+
+                try:
+                    text = case_calls.message(camp["case"])
+                except Exception as e:
+                    log.warning("case not readable: %s", type(e).__name__)
+                    text = None
+                if not text:  # the decision changed before the call went out
+                    _finish(cid, "failed", "out of date")
+                    continue
+                camp["purpose"] = text
             store._run("UPDATE campaign_calls SET status='calling', attempts=attempts+1, updated_at=? WHERE id=?", (t, cid))
             busy += 1
             try:

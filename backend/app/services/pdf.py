@@ -1,5 +1,6 @@
 """Render the letter HTML with Playwright Chromium (bundled Noto Sans Telugu, so conjuncts shape correctly)."""
 import base64
+import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from app.config import APP_DIR, PDF_DIR
 from app.graph.state import Letter
 from app.services import i18n
 
+log = logging.getLogger("cheppu.pdf")
 _env = Environment(loader=FileSystemLoader(APP_DIR / "templates"), autoescape=select_autoescape(["html"]))
 
 
@@ -50,8 +52,13 @@ def make_pdf(session_id: str, letter: Letter) -> Path:
     if letter.template_id:
         from app.services import templates
 
-        out.write_bytes(templates.fill(letter.template_id, letter.values))
-        return out
+        try:
+            out.write_bytes(templates.fill(letter.template_id, letter.values))
+            return out
+        except Exception as e:
+            if not letter.body:  # an uploaded form has no letter to fall back on
+                raise
+            log.warning("could not fill form %s, printing the letter: %s", letter.template_id, e)
     with sync_playwright() as p:
         browser = p.chromium.launch()
         try:
