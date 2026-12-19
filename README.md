@@ -1,4 +1,32 @@
-# Cheppu
+# Cheppu · చెప్పు
+
+**Speak your problem. Cheppu takes it to the right office.**
+
+Cheppu (Telugu for "tell me") is an open-source, voice-first assistant for villagers. People call a phone line, talk to a kiosk or message on WhatsApp in their own language. Cheppu asks only what is missing, reads the details back, writes a proper letter or fills the official form, routes it to the right department and gives a reference number to track it. Offices get a grievance desk with departments, officers, due dates and a "Is it really fixed?" check with the citizen.
+
+Built by **Team Slash** (Teja and Jagadeeswar) for the **India Runs on Voice** hackathon by Scaler and Wispr Flow, December 2026.
+
+- **Demo video (5 min):** <https://youtu.be/dlDbZufvj4E>
+- **Live demo:** <https://cheppu.tejareddy.fun> (kiosk at `/kiosk`, demo data only)
+- **Demo helpline:** +91 79658 63004
+- **License:** [MIT](LICENSE) · **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
+
+### What it does
+
+| Step | What happens |
+| --- | --- |
+| Listen | Phone in Telugu, Hindi or English (Sarvam Saaras + Bulbul); website and kiosk in 11 Indian languages (Gemini Live for six of them); or WhatsApp |
+| Understand | A LangGraph planner with classifier, extractor, confirmer, question and drafter agents |
+| Confirm | One question at a time, then a read-back before anything is written |
+| Act | PDF letter or filled official form, routed to the right department, with a CH reference |
+| Follow up | Case stages, 21-day due dates, and a WhatsApp "Is the problem really fixed?" check |
+| Stay safe | Danger first (tells the caller to call 112 and marks the case urgent), identity numbers masked |
+
+Every AI step has a fallback: Gemini, Sarvam, OpenAI and Claude are tried in turn where configured, and when no model is available Cheppu still answers from the office's saved records where they cover the question, as described in [FALLBACKS.md](FALLBACKS.md) (`MOCK_MODE` runs with no keys at all).
+
+---
+
+## About this repository
 
 Cheppu is a voice-first letter writer for rural citizens. Pick one of 11 Indian languages, explain the problem aloud, answer a few questions, and get a PDF letter in that language.
 It confirms important details before drafting and provides the suggested office and document checklist.
@@ -329,3 +357,8 @@ Setup:
 3. Set `LEMONSLICE_API_KEY`, `LEMONSLICE_AGENT_ID` (or `LEMONSLICE_IMAGE_URL`), `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env` and on the host, then restart.
 
 She connects on the first tap, and after 90 s of silence she disconnects to save minutes (idle time is billed); the next tap brings her back. With any key missing, or if a session fails, the SVG avatar is used. Add `?avatar=svg` to the URL to force the SVG avatar.
+
+
+## License
+
+Cheppu is released under the [MIT License](LICENSE). Government forms, scheme rules and office details in the demo data come from public sources named on each service page; check them with the office before relying on them.
