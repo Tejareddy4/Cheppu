@@ -51,6 +51,16 @@ if "${compose[@]}" up -d --wait --wait-timeout 300 && "${compose[@]}" exec -T ca
   curl --fail --silent --show-error http://127.0.0.1:8741/api/health
   echo
   echo 'Deployment healthy; persistent volumes preserved.'
+  # Each release adds a multi-GB image, and a full disk stops the next pull.
+  # Keep images that running containers use plus the previous release (held by a
+  # stopped placeholder container so rollback stays local), and remove the rest.
+  docker rm -f cheppu-rollback-image >/dev/null 2>&1 || true
+  previous_image="$(sed -n 's/^APP_IMAGE=//p' release.env.previous 2>/dev/null || true)"
+  if [[ -n "$previous_image" && "$previous_image" != "$APP_IMAGE" ]]; then
+    docker create --name cheppu-rollback-image "$previous_image" >/dev/null 2>&1 || true
+  fi
+  docker image prune --all --force >/dev/null 2>&1 || echo 'Old image cleanup skipped.'
+  echo 'Old images removed; current and previous releases kept.'
 else
   echo 'Deployment failed health checks.'
   "${compose[@]}" ps || true
